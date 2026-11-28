@@ -30,7 +30,7 @@ services:
       HALOGEN_KV_POOL_POSITIONS: "__KV_POOL__"  # 2×CTX — совпадает с авто-выбором движка; иначе KV_POOL_FIT ужал бы до пола (F41)
       HALOGEN_KV_POOL_FIT: "__KV_POOL_FIT__"    # 1 = авто (дефолт образа); 27b-parallel: 0 — аллокатор отказывает, а не ужимает пул
       HALOGEN_MAX_TOK: "__MAX_TOK__"            # дефолт образа 32768; 27b-parallel: 16384 — scratch -4.5 GiB, evictions уходят (F45)
-      HALOGEN_ADMIT_CHUNK: "__ADMIT_CHUNK__"    # дефолт = MAX_TOK; 27b-parallel: 8192 — паузы соседа ~8с вместо ~28с
+      HALOGEN_ADMIT_CHUNK: "__ADMIT_CHUNK__"    # всегда 0 (= свой кусок движка, = MAX_TOK): явное значение рвёт write-behind дискового кэша (F47)
       HALOGEN_CACHE_DIR: /cache       # диск-тир prompt cache (~27 KiB/токен, LRU 64G дефолт)
       HALOGEN_MODEL_ID: "__MODEL_ID__"  # канон llmctl: /v1/models, /health и эхо ответов
     volumes:

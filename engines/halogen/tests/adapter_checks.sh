@@ -31,8 +31,8 @@ scen_h1_registry() {
   [ "$out" = "8|halogen_27b||halogen-qwen3.8-27b" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src 27b-parallel; printf %s "${P_KV_POOL_FIT:-1}"') || return 1
   [ "$out" = "0" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src 27b-parallel; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-32768}"') || return 1
-  [ "$out" = "16384/8192" ] || return 1   # генерация-френдли ключи (F45)
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src 27b-parallel; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-0}"') || return 1
+  [ "$out" = "16384/0" ] || return 1   # F45 (MAX_TOK) + F47 (ADMIT 0: явное значение рвёт write-behind)
   # 27b: алиас, поля 1–9 (draft '-', gate 85 — оценка до первой калибровки),
   # сет halogen_27b (8 файлов, 14 730 644 964 B), roles (main ht4, mmproj
   # vision, draft НЕ существует), модель-канон из P_MODEL_ID
@@ -131,7 +131,7 @@ scen_h3_compose() {
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_POSITIONS: "524288"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_FIT: "1"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_MAX_TOK: "32768"' || return 1           # явный дефолт образа — рендер flash не меняет поведения
-  printf '%s' "$out" | grep -qF 'HALOGEN_ADMIT_CHUNK: "32768"' || return 1
+  printf '%s' "$out" | grep -qF 'HALOGEN_ADMIT_CHUNK: "0"' || return 1            # 0 = свой кусок — иначе движок не пишет диск (F47)
   printf '%s' "$out" | grep -qF 'HALOGEN_VISION_TOWER: ""' || return 1
   printf '%s' "$out" | grep -qF '__BIND__:__PORT__:__PORT__' && return 1   # плейсхолдер не раскрыт → die-ветка не прошла
   printf '%s' "$out" | grep -qF '11435:11435' || return 1
@@ -152,7 +152,7 @@ scen_h3_compose() {
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_POSITIONS: "420000"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_FIT: "0"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_MAX_TOK: "16384"' || return 1
-  printf '%s' "$out" | grep -qF 'HALOGEN_ADMIT_CHUNK: "8192"' || return 1
+  printf '%s' "$out" | grep -qF 'HALOGEN_ADMIT_CHUNK: "0"' || return 1            # F47: 0 = write-behind диска живёт
   printf '%s' "$out" | grep -qF 'HALOGEN_MODEL_ID: "halogen-qwen3.8-27b"' || return 1
   return 0
 }

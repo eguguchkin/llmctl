@@ -58,7 +58,7 @@ halogen_render_compose() {
     KV_POOL="$(( $(profile_field "$prof" 7) * 2 ))" \
     KV_POOL_FIT="$( profile_src "$prof" 2>/dev/null; printf '%s' "${P_KV_POOL_FIT:-1}" )" \
     MAX_TOK="$( profile_src "$prof" 2>/dev/null; printf '%s' "${P_MAX_TOK:-32768}" )" \
-    ADMIT_CHUNK="$( profile_src "$prof" 2>/dev/null; printf '%s' "${P_ADMIT_CHUNK:-32768}" )"
+    ADMIT_CHUNK="$( profile_src "$prof" 2>/dev/null; printf '%s' "${P_ADMIT_CHUNK:-0}" )"
 }
 
 # Purpose: the engine_write_compose hook (contract §2.3; called by the core
