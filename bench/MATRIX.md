@@ -16,6 +16,7 @@
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
 | gufo 0.37 | 68.76 | 20.44 | 14.83 | 50.88 → 493 tok/s | 29.02 | 43.07 |
+| halogen 0.21.0 | 75.53 | 29.62 | 10.54 | 43.34 → 579 tok/s | 42.03 | 50.81 |
 | hipfire 0.4.8 | 92.86 | 15.41 | 30.02 | 34.55 → 726 tok/s | 20.02 | 26.32 |
 
 ## profile flash
