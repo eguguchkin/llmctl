@@ -7,7 +7,7 @@
   "kv_pct": 0,
   "kv_peak": 25166,
   "lookup_pct": 53.25,
-  "metrics_note": "cumulative counters since server start; derived 'avg' — Σтокены/Σвремя прогона (ratio-of-sums)",
+  "metrics_note": "cumulative counters since server start; derived 'avg' — Σtokens/Σrun-time (ratio-of-sums)",
   "prefill_avg": 1548.75,
   "prefill_last": 190.53,
   "q_def": 0,

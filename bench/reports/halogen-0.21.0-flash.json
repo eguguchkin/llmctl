@@ -20,7 +20,7 @@
   "kv_pool_reserved_tokens": 0,
   "kv_pool_waiting": 0,
   "kv_reserved_pct": 0.0,
-  "metrics_note": "halogen /metrics — кумулятивные счётчики с старта сервера",
+  "metrics_note": "halogen /metrics — cumulative counters since the server start",
   "queue_gave_up_total": 0,
   "queue_wait_longest_seconds": 0,
   "queue_waited_total": 0,

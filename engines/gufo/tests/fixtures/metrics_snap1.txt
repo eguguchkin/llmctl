@@ -1,10 +1,10 @@
-# 4.5 watch v2 — фикстура /metrics, снапшот 1 (стабильная база).
-# Числа из task.md Round 2: cache-эффект ровно 99.0 (знаменатель
-# prompt+cached), gen_avg ровно 20.0 (50000/2500), prefill_avg ровно 100.0
-# (10000/100), acceptance ровно 60.0 по ТОКЕНАМ (60000/100000); раунды
-# (drafts=5000) в формулах не участвуют. Полный список ключей —
-# http_server.cpp:1595–1685 (12 счётчиков + 5 gauge); lookup 0/0 → строка
-# prompt-lookup скрыта.
+# 4.5 watch v2 — a /metrics fixture, snapshot 1 (the stable base).
+# The numbers from task.md Round 2: the cache effect exactly 99.0 (the
+# denominator prompt+cached), gen_avg exactly 20.0 (50000/2500),
+# prefill_avg exactly 100.0 (10000/100), the acceptance exactly 60.0 BY
+# TOKENS (60000/100000); the rounds (drafts=5000) do not participate in
+# the formulas. The full key list — http_server.cpp:1595–1685 (12 counters
+# + 5 gauges); lookup 0/0 → the prompt-lookup line is hidden.
 gufo_device_lost_total 0
 llamacpp:prompt_tokens_total 10000
 llamacpp:prompt_tokens_cached_total 990000

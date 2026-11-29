@@ -1,7 +1,7 @@
 {
  "extras": {
   "route_spec": "spec: qwen4 native mtp ",
-  "tau_note": "последняя строка tau= в логах контейнера (не кумулятивная)",
+  "tau_note": "the last tau= line in the container logs (not cumulative)",
   "tau_s": 0.82
  },
  "followup": [

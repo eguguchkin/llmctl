@@ -101,7 +101,7 @@ changing the engines on the machines without the owner's GO.
 ## Acceptance
 
 The battery (faux, counters, mutations) + EXP windows on the machines as
-clean sequences per И2. The first vertical slice: the core skeleton + the
+clean sequences per I2. The first vertical slice: the core skeleton + the
 hipfire adapter, `lctl start hipfire <profile>` end-to-end on a faux
 machine.
 

@@ -10,8 +10,8 @@ case "$1" in
     for a in "$@"; do
       [ "$skip" = 1 ] && { skip=0; continue; }
       case "$a" in
-        -f|--in-pod) skip=1 ;;   # опция со значением (fix-r1: глобалы адаптера до -f)
-        -*) ;;                   # прочие флаги без значения — игнор
+        -f|--in-pod) skip=1 ;;   # an option with a value (fix-r1: the adapter globals before -f)
+        -*) ;;                   # the other valueless flags — ignored
         *) [ -z "$sub" ] && sub="$a" ;;
       esac
     done
@@ -37,7 +37,7 @@ case "$1" in
       *) exit 0 ;;
     esac ;;
   inspect)
-    t=""; for a in "$@"; do t="$a"; done   # последний аргумент — цель inspect
+    t=""; for a in "$@"; do t="$a"; done   # the last argument — the inspect target
     case "$t" in
       *hipfire_*|*gufo_*|*halogen_*)
         # the project container: running after the first successful up

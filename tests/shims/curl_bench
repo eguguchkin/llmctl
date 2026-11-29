@@ -13,7 +13,7 @@ case "$*" in
     if [ -n "${LCTL_FAUX_BENCH_BODY:-}" ]; then
       printf '%s' "$body" | python3 "$(dirname "$0")/bench_body_model.py" >> "$LCTL_FAUX_BENCH_BODY"
     fi
-    printf '{"choices":[{"message":{"content":"ок"}}],"usage":{"prompt_tokens":11,"completion_tokens":22},"timings":{"prompt_ms":120,"predicted_ms":800,"component_cache":{"reuse":"live","prefilled_tokens":5}}}'
+    printf '{"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":11,"completion_tokens":22},"timings":{"prompt_ms":120,"predicted_ms":800,"component_cache":{"reuse":"live","prefilled_tokens":5}}}'
     exit 0 ;;
   *"/metrics"*)
     [ -n "${LCTL_FAUX_METRICS:-}" ] && cat "$LCTL_FAUX_METRICS"

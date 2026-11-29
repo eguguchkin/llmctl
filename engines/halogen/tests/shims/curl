@@ -39,12 +39,12 @@ case "$*" in
     m=$(printf '%s' "$*" | grep -o '"model":"[^"]*"' | head -1 | cut -d'"' -f4)
     case "$*" in
       *'"stream":true'*)
-        printf 'data: {"model":"%s","choices":[{"delta":{"content":"ок"}}]}\n\n' "${m:-m}"
+        printf 'data: {"model":"%s","choices":[{"delta":{"content":"ok"}}]}\n\n' "${m:-m}"
         printf 'data: {"model":"%s","choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' "${m:-m}"
         printf 'data: [DONE]\n\n'
         exit 0 ;;
     esac
-    printf '{"model":"%s","choices":[{"message":{"content":"ок"}}],"timings":{"prompt_n":10,"predicted_n":2,"prompt_ms":5.0,"predicted_ms":20.0,"cache_n":%s,"draft_n":3,"draft_n_accepted":2}}' "${m:-m}" "${LCTL_FAUX_CURL_CACHEN:-0}"
+    printf '{"model":"%s","choices":[{"message":{"content":"ok"}}],"timings":{"prompt_n":10,"predicted_n":2,"prompt_ms":5.0,"predicted_ms":20.0,"cache_n":%s,"draft_n":3,"draft_n_accepted":2}}' "${m:-m}" "${LCTL_FAUX_CURL_CACHEN:-0}"
     exit 0 ;;
 esac
 exit 0

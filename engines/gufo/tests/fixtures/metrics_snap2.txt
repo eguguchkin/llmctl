@@ -1,9 +1,10 @@
-# 4.5 watch v2 — фикстура /metrics, снапшот 2 (live-тик БЕЗ done).
-# Token-счётчики LIVE по чанкам (docs server.md:1557–1558): predicted
-# +300 (=50300), prompt +512 (=10512), cached +512 (=990512 → cache-эффект
-# 98.95 ≤100). Секундные/раунды/draft_tokens/accepted/n_tokens_max — только
-# на done → БЕЗ изменений: decode-пульс +300, prefill +512, drafts +0;
-# gen_avg крип вверх (50300/2500 = 20.12), acceptance заморожена (60.0).
+# 4.5 watch v2 — a /metrics fixture, snapshot 2 (a live tick WITHOUT a done).
+# The token counters are LIVE per chunks (docs server.md:1557–1558):
+# predicted +300 (=50300), prompt +512 (=10512), cached +512 (=990512 →
+# the cache effect 98.95 ≤100). The per-second/rounds/draft_tokens/
+# accepted/n_tokens_max — only on a done → WITHOUT changes: the decode
+# pulse +300, prefill +512, drafts +0; gen_avg creeps up
+# (50300/2500 = 20.12), the acceptance frozen (60.0).
 gufo_device_lost_total 0
 llamacpp:prompt_tokens_total 10512
 llamacpp:prompt_tokens_cached_total 990512

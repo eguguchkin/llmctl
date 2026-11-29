@@ -274,7 +274,7 @@ def cacheverify1(url, model, state_path):
     if not state_path:
         raise StructFail("LCTL_AGENT_STATE is not set — bash must provide the state file path")
     base = [{"role": "system", "content": SYS_SHORT},
-            {"role": "user", "content": "%s\n[маркер %s-cv]\n%s" % (doc_k(5), TAG, CV_Q1)}]
+            {"role": "user", "content": "%s\n[marker %s-cv]\n%s" % (doc_k(5), TAG, CV_Q1)}]
     w1, ans, _ = post(url, model, base, 64, allow_retry=True)  # the run's first request
     w2, ans2, t2 = post(url, model,
                         base + [{"role": "assistant", "content": ans},

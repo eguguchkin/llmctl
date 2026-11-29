@@ -1,12 +1,13 @@
-# 4.2 watch W3 — фикстура /metrics hipfire (формат живого тела 0.4.8:
-# HELP+TYPE, префикс hipfire_, гистограммы _bucket/_sum/_count — каркасный
-# parse_metrics отбрасывает '#' и _bucket). Числа внутренне согласованы и
-# пинятся selfcheck'ом: cache 9000/12000 = 75.0% (prompt_tokens_total
-# ВКЛЮЧАЕТ cached — serve/metrics.rs:339-344 + slots.rs:1895), decode-средн
-# 49.2/2 = 24.6 (совпадает с recent_tok_s /stats), prefill-avg 800/2 =
-# 400.0, τ-средн 9.82/2 = 4.91 → «τ 4.9 (avg)». Draft-пульс — Δspec_cycles
-# из /stats (R-1 арбитраж живым curl 2026-11-23: spec_cycles_total в живом
-# /metrics НЕ существует — в фикстуре её нет сознательно).
+# 4.2 watch W3 — a hipfire /metrics fixture (the live 0.4.8 body format:
+# HELP+TYPE, the hipfire_ prefix, the _bucket/_sum/_count histograms — the
+# frame parse_metrics drops '#' and _bucket). The numbers are internally
+# consistent and pinned by the selfcheck: cache 9000/12000 = 75.0%
+# (prompt_tokens_total INCLUDES cached — serve/metrics.rs:339-344 +
+# slots.rs:1895), the decode avg 49.2/2 = 24.6 (matches the /stats
+# recent_tok_s), the prefill avg 800/2 = 400.0, the τ avg 9.82/2 = 4.91 →
+# "τ 4.9 (avg)". The draft pulse — Δspec_cycles from /stats (the R-1
+# arbitration with a live curl 2026-11-23: spec_cycles_total does NOT
+# exist in a live /metrics — it is deliberately absent from the fixture).
 # HELP hipfire_prompt_tokens_total Prompt tokens of completed chat requests, as reported by the daemon.
 # TYPE hipfire_prompt_tokens_total counter
 hipfire_prompt_tokens_total 12000

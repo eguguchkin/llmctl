@@ -33,7 +33,7 @@ case "$*" in
     m=$(printf '%s' "$*" | grep -o '"model":"[^"]*"' | head -1 | cut -d'"' -f4)
     case "$*" in
       *'"stream":true'*)
-        printf 'data: {"model":"%s","choices":[{"delta":{"content":"ок"}}]}\n\n' "${m:-m}"
+        printf 'data: {"model":"%s","choices":[{"delta":{"content":"ok"}}]}\n\n' "${m:-m}"
         printf 'data: {"model":"%s","choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' "${m:-m}"
         printf 'data: [DONE]\n\n'
         exit 0 ;;
@@ -45,7 +45,7 @@ case "$*" in
     if [ "${LCTL_FAUX_CURL_TIMINGS:-0}" = 1 ]; then
       tim=",\"timings\":{\"prompt_ms\":120,\"predicted_ms\":800,\"predicted_per_second\":130.5,\"cache_n\":3,\"component_cache\":{\"reuse\":\"${LCTL_FAUX_CURL_REUSE:-live}\",\"prefilled_tokens\":5}}"
     fi
-    printf '{"model":"%s","choices":[{"message":{"content":"ок"}}]%s}' "${m:-m}" "$tim"
+    printf '{"model":"%s","choices":[{"message":{"content":"ok"}}]%s}' "${m:-m}" "$tim"
     exit 0 ;;
 esac
 exit 0

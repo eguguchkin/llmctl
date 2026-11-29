@@ -22,8 +22,8 @@
 # Purpose: one call — the syntax (per file), py_compile, the usage
 #   contract, a status refusal on a chunked port; the # fix:<name> marker
 #   inventory; FOR EACH ONE (a scenario fails on a tree copy → the
-#   protection holds; the marker not found → a FAIL «мутация не
-#   применилась», the marker-drift protection). A deliberate exception
+ #   protection holds; the marker not found → a FAIL "the mutation did
+#   not apply", the marker-drift protection). A deliberate exception
 #   (2026-11-25): w38-bootlines / w41 / w33-spec-pulse
 #   (engines/hipfire/py/watch_tui.py) are covered by the panel's
 #   selfcheck pins — no mutations for them on purpose. The SR section —
@@ -67,7 +67,7 @@ fi
 PASS=0 FAIL=0
 ok()  { PASS=$((PASS + 1)); printf 'PASS: %s\n' "$*"; }
 bad() { FAIL=$((FAIL + 1)); printf 'FAIL: %s\n' "$*"; }
-unset CONTAINERS_CONF || true   # env-гигиена: сценарий «файла нет → env чист»
+unset CONTAINERS_CONF || true   # env hygiene: the scenario "no file → the env clean"
 
 ORPHAN_ID="dccea132feedbeef00112233445566778899aabbccddeeff00112233445566"
 
@@ -153,7 +153,7 @@ for b in podman systemctl loginctl sudo; do ln -sf "$FAUX/$b" "$FAUX_NS/$b"; don
 FAUX_BENCH="$TMP/faux-bench"; mkdir -p "$FAUX_BENCH"
 for b in "$FAUX_FULL"/*; do ln -sf "$b" "$FAUX_BENCH/$(basename "$b")"; done
 shim curl_bench "$FAUX_BENCH/curl"
-shim bench_body_model.py "$FAUX_BENCH/bench_body_model.py"   # рядом с curl: шим зовёт "$(dirname "$0")/bench_body_model.py"
+shim bench_body_model.py "$FAUX_BENCH/bench_body_model.py"   # next to curl: the shim calls "$(dirname "$0")/bench_body_model.py"
 chmod +x "$FAUX_BENCH/curl"
 # NOFU: a strict PATH without fuser/lsof and without the system one (the
 #   «no fuser» scenario — a silent degradation); the F3 holder and the up
@@ -179,7 +179,7 @@ done
 # (the source order mirrors the lctl dispatcher: the globals → core/*.sh →
 #  engine_load; the tree under test — LCTL_TREE, the repo by default).
 LCTL_TEST_STACK="$TMP/stack"
-hf() {  # hf <bash-код> — stdout+stderr и rc наружу
+hf() {  # hf <bash code> — stdout+stderr and rc out
   local tree="${LCTL_TREE:-$ROOT}"
   (
     set -euo pipefail
@@ -202,12 +202,12 @@ hf() {  # hf <bash-код> — stdout+stderr и rc наружу
     source "$CORE_DIR/commands.sh"
     source "$CORE_DIR/bench.sh"
     source "$CORE_DIR/autostart.sh"
-    engine_load() {   # зеркальная копия engine_load диспетчера (см. lctl)
+    engine_load() {   # a mirror copy of the dispatcher's engine_load (see lctl)
       local e="$1"
       ADAPTER_DIR="$(dirname "$SELF")/engines/$e"
-      [ -f "$ADAPTER_DIR/adapter.sh" ] || die "адаптер '$e' не найден ($ADAPTER_DIR/adapter.sh нет)"
+      [ -f "$ADAPTER_DIR/adapter.sh" ] || die "adapter '$e' not found ($ADAPTER_DIR/adapter.sh missing)"
       source "$ADAPTER_DIR/adapter.sh"
-      [ "$ENGINE" = "$e" ] || die "адаптер '$e' объявил ENGINE='$ENGINE' — должно совпадать с именем каталога"
+      [ "$ENGINE" = "$e" ] || die "adapter '$e' declared ENGINE='$ENGINE' — must match the directory name"
       UNIT_NAME="$ENGINE-compose"
       STOP_MARKER="$DATA_DIR/$ENGINE/.stopped"
       LOCK_FILE="$DATA_DIR/.lctl.lock"
@@ -251,23 +251,23 @@ f=open(sys.argv[1],"a+")
 fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)
 sys.stderr.write("held\n")
 time.sleep(600)'
-spawn_holder() {  # spawn_holder <lock-path> — печатает pid holder'а
+spawn_holder() {  # spawn_holder <lock-path> — prints the holder's pid
   ( exec -a podman-compose python3 -c "$HOLDER_CODE" "$1" ) >/dev/null 2>&1 &
   echo $!
 }
-lock_is_held() {  # lock_is_held <lock-path> — 0, если flock -n не может взять
+lock_is_held() {  # lock_is_held <lock-path> — 0 if flock -n cannot take it
   ( flock -n 9 ) 9>"$1" 2>/dev/null
   [ $? -ne 0 ]
 }
 
-limits_bytes() {  # limits_bytes <user> <memlock> — ожидаемые байты limits-файла
+limits_bytes() {  # limits_bytes <user> <memlock> — the expected bytes of the limits file
   printf '%s soft memlock %s\n%s hard memlock %s\n' "$1" "$2" "$1" "$2"
 }
 
 # ── the positive scenarios (return 0 = all the asserts hold) ────────────────
 
 # F1: a compose stop failed → the main container's podman stop is called
-#     anyway, the off reached «ВЫКЛ…» with rc 0
+ #     anyway, the off reached "OFF…" with rc 0
 scen_f1_fail() {
   new_stack f1fail; fresh_log
   local out rc
@@ -348,8 +348,8 @@ scen_f3_stale() {
   local lock="$LCTL_TEST_STACK/.data/.lctl.lock" hp out rc
   hp=$(spawn_holder "$lock")
   sleep 2
-  is_dead "$hp" && { echo "holder не дожил до сценария"; return 1; }
-  lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
+  is_dead "$hp" && { echo "the holder did not survive to the scenario"; return 1; }
+  lock_is_held "$lock" || { echo "the holder does not hold the lock (the scenario empty)"; return 1; }
   out=$(LCTL_LOCK_STALE=1 hf 'hf_up_locked' 2>&1); rc=$?
   is_dead "$hp" \
     && ! printf '%s' "$out" | grep -q 'already in progress' \
@@ -362,7 +362,7 @@ scen_f3_fresh() {
   local lock="$LCTL_TEST_STACK/.data/.lctl.lock" hp out rc
   hp=$(spawn_holder "$lock")
   sleep 2
-  lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
+  lock_is_held "$lock" || { echo "the holder does not hold the lock (the scenario empty)"; return 1; }
   out=$(hf 'hf_up_locked' 2>&1); rc=$?
   ! is_dead "$hp" \
     && printf '%s' "$out" | grep -q 'up already in progress — skipping' \
@@ -375,7 +375,7 @@ scen_f3_nofuser() {
   local lock="$LCTL_TEST_STACK/.data/.lctl.lock" hp out rc
   hp=$(spawn_holder "$lock")
   sleep 2
-  lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
+  lock_is_held "$lock" || { echo "the holder does not hold the lock (the scenario empty)"; return 1; }
   out=$(LCTL_LOCK_STALE=1 LCTL_TEST_PATH="$NOFU" hf 'hf_up_locked' 2>&1); rc=$?
   ! is_dead "$hp" \
     && printf '%s' "$out" | grep -q 'up already in progress — skipping' \
@@ -490,7 +490,7 @@ scen_p_c() {
 }
 
 # P-D fresh groups: kfd present, video missing from id -nG → usermod
-# render,video in the journal, the honest «после перезахода» output, rc
+ # render,video in the journal, the honest "after a re-login" output, rc
 # 42; limits/linger/apt not reached
 scen_p_d() {
   new_stack pd; fresh_log
@@ -539,7 +539,7 @@ scen_p_f() {
 
 # P-G a low session memlock: no file + a subshell with a real builtin
 #   ulimit -l 65536 (hard=65536; a lone `ulimit -Hl` in the sandbox gives
-#   EINVAL: cur>max) → rc 42, a warn «Требуется ребут», the file written,
+ #   EINVAL: cur>max) → rc 42, a warn "A reboot is required", the file written,
 #   linger not reached
 scen_p_g() {
   new_stack pg; fresh_log
@@ -863,14 +863,14 @@ scen_s1_use_absorbed() {
 }
 
 # S2 a start no-op (stage 8): deployed, the canon == the profile, the
-#     container running, the render MATCHES → «уже запущено … — рендер
-#     совпадает», ZERO actions: no up call, the units not re-created, the
+ #     container running, the render MATCHES → "already running … — render
+#     matches", ZERO actions: no up call, the units not re-created, the
 #     files byte-identical before/after
 scen_s2_start_noop() {
   new_stack s2; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
   local md5_before; md5_before=$(md5sum "$LCTL_TEST_STACK/.env" "$LCTL_TEST_STACK"/compose*.yml)
-  echo 1 > "$FAUXCNT.upok"      # faux inspect: контейнер running
+  echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
   out=$(hf 'cmd_start 27b' 2>&1); rc=$?
@@ -886,14 +886,14 @@ scen_s2_start_noop() {
 # S2-heal (autostart-heal, 5558e28): deployed, running, the render
 #     matches, BUT the STOP_MARKER is in place (after an lctl stop the
 #     container was raised by hand) → the start FINISHES the autostart
-#     (the units in the faux-systemctl journal, «автозапуск ВКЛ») and
+ #     (the units in the faux-systemctl journal, "autostart ON") and
 #     still answers «already running» — live 2026-11-24
 scen_s2_autostart_heal() {
   new_stack s2heal; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  echo 1 > "$FAUXCNT.upok"      # faux inspect: контейнер running
+  echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
-  touch "$LCTL_TEST_STACK/.data/hipfire/.stopped"   # STOP_MARKER (лейаут ядра)
+  touch "$LCTL_TEST_STACK/.data/hipfire/.stopped"   # the STOP_MARKER (the core layout)
   local out rc
   out=$(hf 'cmd_start 27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
@@ -904,17 +904,17 @@ scen_s2_autostart_heal() {
 }
 
 # S2a the convergence + a recreate (stage 8): running, .env and
-#     compose.local.yml diverge from the render → a WARN «рендер
-#     изменился», the files rewritten (the bytes == a fresh render: an
+ #     compose.local.yml diverge from the render → a WARN "render
+#     changed", the files rewritten (the bytes == a fresh render: an
 #     independent render into a buffer, cmp), apply_profile + up -d
 #     --force-recreate (exactly 1, no plain up) + wait_health (HEALTHY),
-#     the units last, «активно:»
+ #     the units last, "active:"
 scen_s2a_render_converge() {
   new_stack s2a; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  printf 'garbage: ручная правка не переживает start\n' >> "$LCTL_TEST_STACK/.env"
+  printf 'garbage: a manual edit does not survive a start\n' >> "$LCTL_TEST_STACK/.env"
   printf 'garbage: not-a-compose\n' > "$LCTL_TEST_STACK/compose.local.yml"
-  echo 1 > "$FAUXCNT.upok"      # faux inspect: контейнер running
+  echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b' 2>&1); rc=$?
@@ -929,7 +929,7 @@ scen_s2a_render_converge() {
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 1 ] || return 1
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 0 ] || return 1
-  grep -qF 'config set memory.max_seq' "$FAUXLOG" || return 1   # apply_profile пройден
+  grep -qF 'config set memory.max_seq' "$FAUXLOG" || return 1   # the apply_profile passed
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
   printf '%s' "$out" | grep -q 'autostart ON' || return 1
@@ -945,18 +945,18 @@ scen_s2a_render_converge() {
 scen_s2b_no_recreate() {
   new_stack s2b; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  printf 'garbage: ручная правка\n' >> "$LCTL_TEST_STACK/.env"
-  echo 1 > "$FAUXCNT.upok"      # faux inspect: контейнер running
+  printf 'garbage: a manual edit\n' >> "$LCTL_TEST_STACK/.env"
+  echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b --no-recreate' 2>&1); rc=$?
-  [ "$rc" = 0 ] || return 1     # флаг на развёрнутом стеке НЕ die (не мутатор)
+  [ "$rc" = 0 ] || return 1     # the flag on a deployed stack does NOT die (not a mutator)
   local ref="$TMP/s2b-ref"; rm -rf "$ref"; mkdir -p "$ref"
   hf "set_models_dir 27b; render_env_to '$ref/.env' 27b \"\$(profile_field 27b 1)\"; engine_write_compose '$ref'" >/dev/null 2>&1 || return 1
-  cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1        # запись выполнена
+  cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1        # the write done
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 0 ] || return 1
   [ "$(ups_count)" = 0 ] || return 1
-  ! grep -q 'config set' "$FAUXLOG" || return 1                 # apply_profile не звался
+  ! grep -q 'config set' "$FAUXLOG" || return 1                 # apply_profile not called
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'stack not recreated' || return 1
   printf '%s' "$out" | grep -q 'stop && lctl start' || return 1
@@ -969,14 +969,14 @@ scen_s2b_no_recreate() {
 }
 
 # S2c a cold one + a diff (stage 8): the stack not running, .env diverges
-#     → a WARN «стек поднимется с новым рендером», a write, exactly 1
+ #     → a WARN "the stack will come up with the new render", a write, exactly 1
 #     PLAIN up (cmd_up; without
 #     force-recreate), HEALTHY
 scen_s2c_cold_diff() {
   new_stack s2c; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  printf 'garbage: ручная правка\n' >> "$LCTL_TEST_STACK/.env"
-  : > "$FAUXLOG"                # upok сброшен → контейнер НЕ running
+  printf 'garbage: a manual edit\n' >> "$LCTL_TEST_STACK/.env"
+  : > "$FAUXLOG"                # the upok reset → the container NOT running
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b' 2>&1); rc=$?
   local ref="$TMP/s2c-ref"; rm -rf "$ref"; mkdir -p "$ref"
@@ -985,7 +985,7 @@ scen_s2c_cold_diff() {
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'the stack will come up with the new render' || return 1
-  [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 1 ] || return 1         # ровно 1 обычный up
+  [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 1 ] || return 1         # exactly 1 ordinary up
   [ "$(grep -c 'force-recreate' "$FAUXLOG")" = 0 ] || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
   [ "$rc" = 0 ]
@@ -1210,8 +1210,8 @@ scen_k3_off_now() {
   grep -qF 'systemctl --user disable --now hipfire-compose.service hipfire-compose-watchdog.timer' "$FAUXLOG"
 }
 
-# K-4 the «достаточно» branch: the session exactly at the 8388608
-#     threshold → the file written, a WARN «достаточно», rc 0 (we
+ # K-4 the "enough" branch: the session exactly at the 8388608
+#     threshold → the file written, a WARN "enough", rc 0 (we
 #     continue), linger reached
 scen_k4_enough() {
   new_stack k4a; fresh_log
@@ -1224,7 +1224,7 @@ scen_k4_enough() {
     && grep -q 'enable-linger' "$FAUXLOG"
 }
 
-# K-4 the «unlimited» branch: a PASS without any WARN (neither «достаточно» nor «ребут»)
+ # K-4 the "unlimited" branch: a PASS without any WARN (neither "enough" nor "reboot")
 scen_k4_unlimited() {
   new_stack k4b; fresh_log
   local lim="$TMP/limits-k4b.conf" out rc
@@ -1239,7 +1239,7 @@ scen_k4_unlimited() {
 # K-4 the «below the threshold» branch DISTINGUISHING from the old gate: a
 #     4194304 session at MEMLOCK=2097152 — the old gate (a comparison
 #     against MEMLOCK) would have passed it (rc 0), the new one (the
-#     8388608 threshold) → a file + a WARN «ребут» + exit 42
+ #     8388608 threshold) → a file + a WARN "reboot" + exit 42
 scen_k4_below() {
   new_stack k4c; fresh_log
   local lim="$TMP/limits-k4c.conf" out rc
@@ -1283,7 +1283,7 @@ scen_k2_rerender() {
 check_markers() {
   local m
   for m in off-stop orphan-heal lock-reclaim pod-infra containers-conf preflight-pkgs gpu-gate gpu-groups gpu-limits bootstrap-guard uninstall-v2 health-path off-now memlock-gate compose-rerender render-converge no-recreate autostart-heal bench-version bench-gate bench-md5 bench-model bench-report bench-overwrite; do
-    grep -rq "# fix:$m" "$ROOT/core" || { echo "маркер # fix:$m отсутствует"; return 1; }
+    grep -rq "# fix:$m" "$ROOT/core" || { echo "the # fix:$m marker missing"; return 1; }
   done
   [ "$(grep -c '# fix:off-stop'    "$ROOT/core/autostart.sh")" = 1 ] || return 1
   [ "$(grep -c '# fix:orphan-heal' "$ROOT/core/autostart.sh")" = 2 ] || return 1
@@ -1294,7 +1294,7 @@ check_markers() {
     c=$(grep -c '# fix:containers-conf' "$ROOT/core/$f" 2>/dev/null) || c=0
     s=$((s + c))
   done
-  [ "$s" = 1 ] || return 1   # только export в core/stack.sh — копии conf упразднены
+  [ "$s" = 1 ] || return 1   # only the export in core/stack.sh — the conf copies abolished
   [ "$(grep -c '# fix:preflight-pkgs' "$ROOT/core/stack.sh")" = 2 ] || return 1
   [ "$(grep -c '# fix:gpu-gate'       "$ROOT/core/stack.sh")" = 1 ] || return 1
   [ "$(grep -c '# fix:gpu-groups'     "$ROOT/core/stack.sh")" = 1 ] || return 1
@@ -1306,7 +1306,7 @@ check_markers() {
     c=$(grep -c '# fix:health-path' "$ROOT/core/$f" 2>/dev/null) || c=0
     h=$((h + c))
   done
-  [ "$h" = 2 ] || return 1   # curl в wait_health + curl в cmd_status
+  [ "$h" = 2 ] || return 1   # a curl in wait_health + a curl in cmd_status
   [ "$(grep -c '# fix:off-now'        "$ROOT/core/autostart.sh")" = 1 ] || return 1
   [ "$(grep -c '# fix:memlock-gate'   "$ROOT/core/stack.sh")" = 7 ] || return 1
   [ "$(grep -c '# fix:compose-rerender' "$ROOT/core/commands.sh")" = 1 ] || return 1
@@ -1326,16 +1326,16 @@ check_markers() {
 # with the marker (or an explicit sed expression for a unit mutant), a
 # PER-FILE bash -n of the mutant (mutant_parses — the multi-file bug
 # fix), the scenario must FAIL.
-tree_sh_list() {  # tree_sh_list <dir> — все скрипты дерева (.sh + диспетчер lctl), NUL-раздельно
+tree_sh_list() {  # tree_sh_list <dir> — all the tree's scripts (.sh + the lctl dispatcher), NUL-separated
   find "$1" -name .git -prune -o -type f \( -name '*.sh' -o -name lctl \) -print0
 }
-mutant_parses() {  # mutant_parses <dir> — rc 0 = КАЖДЫЙ .sh дерева парсится
+mutant_parses() {  # mutant_parses <dir> — rc 0 = EVERY .sh of the tree parses
   # (the known battery bug: `bash -n a.sh b.sh` validated only the first file)
   local f
   while IFS= read -r -d '' f; do bash -n "$f" 2>/dev/null || return 1; done < <(tree_sh_list "$1")
   return 0
 }
-mutant_marker() {  # mutant_marker <имя> <маркер> → путь мутанта | '' (маркер не найден)
+mutant_marker() {  # mutant_marker <name> <marker> → the mutant path | '' (no marker found)
   local dst="$TMP/mut-$1"
   rm -rf "$dst"; mkdir -p "$dst"
   cp -a "$ROOT/lctl" "$ROOT/core" "$ROOT/engines" "$dst/" || { echo ''; return; }
@@ -1343,7 +1343,7 @@ mutant_marker() {  # mutant_marker <имя> <маркер> → путь мута
   find "$dst/core" -name '*.sh' -exec sed -i "/# fix:$2/d" {} +
   echo "$dst"
 }
-mutant_sed() {  # mutant_sed <имя> <файл-от-ROOT> <sed-expr> → путь | '' (нет цели)
+mutant_sed() {  # mutant_sed <name> <file-from-ROOT> <sed-expr> → the path | '' (no target)
   local dst="$TMP/mut-$1" rel="$2"
   rm -rf "$dst"; mkdir -p "$dst"
   cp -a "$ROOT/lctl" "$ROOT/core" "$ROOT/engines" "$dst/" || { echo ''; return; }
@@ -1351,14 +1351,14 @@ mutant_sed() {  # mutant_sed <имя> <файл-от-ROOT> <sed-expr> → пут
   sed -i "$3" "$dst/$rel"
   echo "$dst"
 }
-check_mutation() {  # check_mutation <лейбл> <путь|''> <сценарий…>
+check_mutation() {  # check_mutation <label> <path|''> <scenario…>
   local label="$1" dst="$2"; shift 2
-  if [ -z "$dst" ]; then bad "мутация $label: маркер не найден (дрейф маркеров)"; return; fi
+  if [ -z "$dst" ]; then bad "mutation $label: no marker found (a marker drift)"; return; fi
   if ! mutant_parses "$dst"; then
-    bad "мутация $label: мутант не парсится"; return
+    bad "mutation $label: the mutant does not parse"; return
   fi
-  local prev="${LCTL_TREE:-$ROOT}"; LCTL_TREE="$dst"   # $ROOT эквивалентен unset для hf
-  if "$@"; then bad "мутация $label: сценарий прошёл на мутанте — защита не держит"; else ok "мутация $label: сценарий упал — защита держит"; fi
+  local prev="${LCTL_TREE:-$ROOT}"; LCTL_TREE="$dst"   # $ROOT is equivalent to unset for hf
+  if "$@"; then bad "mutation $label: the scenario passed on the mutant — the protection does not hold"; else ok "mutation $label: the scenario fell — the protection holds"; fi
   LCTL_TREE="$prev"
 }
 
@@ -1369,84 +1369,84 @@ scen_bashn_second() {
   local dst="$TMP/syn2" first f
   rm -rf "$dst"; mkdir -p "$dst"
   cp -a "$ROOT/lctl" "$ROOT/core" "$ROOT/engines" "$dst/" || return 1
-  printf 'then\n' >> "$dst/engines/hipfire/adapter.sh"   # непарный then — честная синтакс-ошибка
+  printf 'then\n' >> "$dst/engines/hipfire/adapter.sh"   # an unpaired then — an honest syntax error
   first=$(find "$dst" -type f \( -name '*.sh' -o -name lctl \) -print | sort | head -1)
-  [ "$first" = "$dst/engines/hipfire/adapter.sh" ] && { echo "негатив-тест вырожден: поломанный файл оказался первым"; return 1; }
-  mutant_parses "$ROOT" || return 1        # здоровое дерево парсится целиком
-  ! mutant_parses "$dst"                   # поломка НЕпервого файла видна гарде
+  [ "$first" = "$dst/engines/hipfire/adapter.sh" ] && { echo "the negative test degenerated: the broken file turned out to be the first"; return 1; }
+  mutant_parses "$ROOT" || return 1        # the healthy tree parses whole
+  ! mutant_parses "$dst"                   # a non-first file's breakage is visible to the guard
 }
 
 # ═════════════════════════════════════════════════════════════════════════════
-echo "== 0. AGENTS-четыре: bash -n ПОФАЙЛОВО / py_compile / usage rc=1 / status --json на чанковом порту"
+echo "== 0. the AGENTS four: bash -n PER-FILE / py_compile / the usage rc=1 / status --json on a bogus port"
 n_sh=0 syn_err=0
 while IFS= read -r -d '' f; do
   n_sh=$((n_sh + 1))
   if ! bash -n "$f" 2>"$TMP/syn.err"; then syn_err=1; bad "bash -n $f: $(cat "$TMP/syn.err")"; fi
 done < <(tree_sh_list "$ROOT")
-[ "$syn_err" = 0 ] && ok "bash -n пофайлово: все скрипты дерева ($n_sh файлов; мультифайл-баг батареи починен)"
+[ "$syn_err" = 0 ] && ok "bash -n per-file: all the tree's scripts ($n_sh files; the battery's multi-file bug fixed)"
 py_err=0
 while IFS= read -r -d '' f; do
   if ! PYTHONPYCACHEPREFIX="$TMP/pycache" python3 -m py_compile "$f" 2>"$TMP/py.err"; then
     py_err=1; bad "py_compile $f: $(tail -1 "$TMP/py.err")"
   fi
 done < <(find "$ROOT"/core "$ROOT"/engines -type f -name '*.py' -print0)
-[ "$py_err" = 0 ] && ok "python3 -m py_compile {core,engines}/*/py/*.py (пофайлово, вкл. watch-каркас)"
+[ "$py_err" = 0 ] && ok "python3 -m py_compile {core,engines}/*/py/*.py (per-file, incl. the watch frame)"
 out=$(bash "$ROOT/lctl" 2>&1); rc=$?
-if [ "$rc" = 1 ] && [ -n "$out" ]; then ok "bare-вызов: usage напечатан, rc=1"; else bad "bare-вызов: rc=$rc (нужен 1 + usage)"; fi
+if [ "$rc" = 1 ] && [ -n "$out" ]; then ok "the bare call: the usage printed, rc=1"; else bad "the bare call: rc=$rc (1 + the usage needed)"; fi
 out=$(HOME="$TMP/home" LCTL_ENGINE=hipfire LCTL_PORT=1 bash "$ROOT/lctl" status --json 2>&1); rc=$?
 if [ -n "$out" ] && ! printf '%s' "$out" | grep -qiE 'traceback|internal error|syntax error'; then
-  ok "status --json на чанковом порту: корректный отказ, не краш (rc=$rc)"
+  ok "status --json on a bogus port: a correct refusal, no crash (rc=$rc)"
 else
-  bad "status --json на чанковом порту: подозрительный вывод (rc=$rc)"; printf '%s\n' "$out" | tail -3
+  bad "status --json on a bogus port: a suspicious output (rc=$rc)"; printf '%s\n' "$out" | tail -3
 fi
 
-echo "== 1. инвентарь маркеров # fix:<имя> (защита от дрейфа)"
-if check_markers; then ok "23 имени маркеров на месте, счёт по локациям верен (containers-conf: 1 — export в core/stack.sh; health-path: 2 — wait_health+cmd_status; memlock-gate: 7; render-converge: stack_files+commands по 1; no-recreate: commands ×2; bench-шестёрка: по 1 в core/bench.sh)"; else bad "инвентарь маркеров: $(check_markers 2>&1)"; fi
+echo "== 1. the # fix:<name> marker inventory (the drift protection)"
+if check_markers; then ok "23 marker names in place, the per-location counts correct (containers-conf: 1 — the export in core/stack.sh; health-path: 2 — wait_health+cmd_status; memlock-gate: 7; render-converge: stack_files+commands 1 each; no-recreate: commands ×2; the bench six: 1 each in core/bench.sh)"; else bad "the marker inventory: $(check_markers 2>&1)"; fi
 
-echo "== 2. F1 off: явный podman stop основного контейнера"
-if scen_f1_fail; then ok "F1: compose stop rc 1 → podman stop hipfire_hipfire_1 вызван, off дошёл до «ВЫКЛ» rc 0"; else bad "F1 позитив (compose stop fail)"; fi
-if scen_f1_happy; then ok "F1: happy compose stop rc 0 → podman stop тоже вызван (безвреден)"; else bad "F1 позитив (happy)"; fi
+echo "== 2. F1 off: an explicit podman stop of the main container"
+if scen_f1_fail; then ok "F1: a compose stop rc 1 → podman stop hipfire_hipfire_1 called, the off reached \"OFF\" rc 0"; else bad "F1 positive (a compose stop fail)"; fi
+if scen_f1_happy; then ok "F1: a happy compose stop rc 0 → podman stop also called (harmless)"; else bad "F1 positive (happy)"; fi
 
-echo "== 3. F2 storage-сирота: самолечение + retry up"
-if scen_f2_locked; then ok "F2: hf_up_locked — сирота удалена (delete-container ID), ровно 2 up, rc 0"; else bad "F2 позитив (hf_up_locked)"; fi
-if scen_f2_devsafe; then ok "F2: hf_up_devsafe — сирота удалена, ровно 2 up, rc 0"; else bad "F2 позитив (hf_up_devsafe)"; fi
-if scen_up_happy; then ok "F2: happy up без аномалий — ровно 1 up, rc 0, хил не звался"; else bad "F2 позитив (happy up)"; fi
-if scen_f2_cap; then ok "F2: кап HEAL_MAX=1 — второй хил НЕ случился (1 delete, 2 up, rc≠0)"; else bad "F2 кап"; fi
-if scen_f2_nobin; then ok "F2: containers-storage нет — WARN с ручной командой, delete НЕ вызван"; else bad "F2 Variant B (нет бинаря)"; fi
-if scen_f2_guard; then ok "F2: ID видит libpod — «не сирота», delete НЕ вызван"; else bad "F2 guard (libpod видит ID)"; fi
+echo "== 3. F2 the storage orphan: self-heal + a retry up"
+if scen_f2_locked; then ok "F2: hf_up_locked — the orphan removed (delete-container ID), exactly 2 ups, rc 0"; else bad "F2 positive (hf_up_locked)"; fi
+if scen_f2_devsafe; then ok "F2: hf_up_devsafe — the orphan removed, exactly 2 ups, rc 0"; else bad "F2 positive (hf_up_devsafe)"; fi
+if scen_up_happy; then ok "F2: a happy up without anomalies — exactly 1 up, rc 0, the heal not called"; else bad "F2 positive (a happy up)"; fi
+if scen_f2_cap; then ok "F2: the HEAL_MAX=1 cap — the second heal did NOT happen (1 delete, 2 ups, rc≠0)"; else bad "F2 cap"; fi
+if scen_f2_nobin; then ok "F2: containers-storage missing — a WARN with the manual command, delete NOT called"; else bad "F2 variant B (no binary)"; fi
+if scen_f2_guard; then ok "F2: the ID is seen by libpod — \"not an orphan\", delete NOT called"; else bad "F2 guard (libpod sees the ID)"; fi
 
-echo "== 4. F3 lock: реклейм зависших держателей (настоящие flock/fuser/ps)"
-if scen_f3_stale; then ok "F3: stale-holder убит (kill -9), up прошёл, «пропуска» нет"; else bad "F3 позитив (stale)"; fi
-if scen_f3_fresh; then ok "F3: fresh-holder не тронут — «up уже выполняется — пропуск», up не звался"; else bad "F3 позитив (fresh)"; fi
-if scen_f3_nofuser; then ok "F3: нет fuser в PATH — тихая деградация к прежнему skip"; else bad "F3 позитив (нет fuser)"; fi
+echo "== 4. F3 the lock: reclaiming stuck holders (real flock/fuser/ps)"
+if scen_f3_stale; then ok "F3: the stale holder killed (kill -9), the up passed, no \"skip\""; else bad "F3 positive (stale)"; fi
+if scen_f3_fresh; then ok "F3: the fresh holder not touched — \"up already in progress — skipping\", the up not called"; else bad "F3 positive (fresh)"; fi
+if scen_f3_nofuser; then ok "F3: no fuser in PATH — a silent degradation to the old skip"; else bad "F3 positive (no fuser)"; fi
 
-echo "== 5. F4 pod: пустой INFRA ID → пересоздание до up"
-if scen_f4_empty; then ok "F4: pod rm -f pod_hipfire ДО compose up, up прошёл rc 0"; else bad "F4 позитив (пустой INFRA)"; fi
-if scen_f4_full; then ok "F4: INFRA ID непуст — rm нет, up прошёл"; else bad "F4 позитив (здоровый pod)"; fi
-if scen_f4_absent; then ok "F4: pod нет (inspect rc 1) — no-op, up прошёл"; else bad "F4 позитив (pod отсутствует)"; fi
+echo "== 5. F4 the pod: an empty INFRA ID → a recreation before the up"
+if scen_f4_empty; then ok "F4: a pod rm -f pod_hipfire BEFORE the compose up, the up passed rc 0"; else bad "F4 positive (an empty INFRA)"; fi
+if scen_f4_full; then ok "F4: the INFRA ID non-empty — no rm, the up passed"; else bad "F4 positive (a healthy pod)"; fi
+if scen_f4_absent; then ok "F4: no pod (an inspect rc 1) — a no-op, the up passed"; else bad "F4 positive (the pod absent)"; fi
 
-echo "== 6. F5 CONTAINERS_CONF: доставка + env-контракт compose()"
-if scen_f5_deliver; then ok "F5: cmd_autostart отрендерил юниты с Environment на core/tpl-conf и LCTL_ENGINE"; else bad "F5 позитив (cmd_autostart)"; fi
-if scen_f5_env; then ok "F5: compose() — env выставлен при файле, UNSET при отсутствии"; else bad "F5 позитив (env-контракт)"; fi
+echo "== 6. F5 CONTAINERS_CONF: the delivery + the compose() env contract"
+if scen_f5_deliver; then ok "F5: cmd_autostart rendered the units with an Environment at core/tpl-conf and LCTL_ENGINE"; else bad "F5 positive (cmd_autostart)"; fi
+if scen_f5_env; then ok "F5: compose() — the env set with the file, UNSET without it"; else bad "F5 positive (the env contract)"; fi
 
-echo "== 7. preflight: apt-пятёрка + GPU-подготовка (гейт/группы/limits.d)"
-if scen_p_a; then ok "P-A: pkgs-missing — apt-пятёрка одним списком (5 имён), update перед install, rc 0"; else bad "P-A позитив (apt-пятёрка)"; fi
-if scen_p_b; then ok "P-B: pkgs-present — apt-get в журнале 0 раз, rc 0"; else bad "P-B позитив (всё на месте — apt не звался)"; fi
-if scen_p_c; then ok "P-C: не-GPU — info-пропуск + die, ноль мутаций"; else bad "P-C позитив (гейт)"; fi
-if scen_p_d; then ok "P-D: группы свежие — usermod render,video, «после перезахода», rc 42"; else bad "P-D позитив (группы)"; fi
-if scen_p_e; then ok "P-E: limits-файла нет — создан, байты == рендер, rc 0, linger вызван"; else bad "P-E позитив (запись limits)"; fi
-if scen_p_f; then ok "P-F: limits idempotent — равен → install 0 раз; чужой → переписан"; else bad "P-F позитив (cmp-idempotence)"; fi
-if scen_p_g; then ok "P-G: низкий memlock сессии (настоящий ulimit) — rc 42, warn «ребут», файл записан"; else bad "P-G позитив (низкий ulimit)"; fi
-if scen_p_h; then ok "P-H: полный no-op — rc 0, в журнале нет apt/usermod/install/linger"; else bad "P-H позитив (happy no-op)"; fi
+echo "== 7. preflight: the apt five + the GPU prep (the gate/the groups/limits.d)"
+if scen_p_a; then ok "P-A: pkgs-missing — the apt five in one list (5 names), an update before the install, rc 0"; else bad "P-A positive (the apt five)"; fi
+if scen_p_b; then ok "P-B: pkgs-present — apt-get 0 times in the journal, rc 0"; else bad "P-B positive (everything in place — apt not called)"; fi
+if scen_p_c; then ok "P-C: a non-GPU — an info skip + a die, zero mutations"; else bad "P-C positive (the gate)"; fi
+if scen_p_d; then ok "P-D: fresh groups — usermod render,video, \"after a re-login\", rc 42"; else bad "P-D positive (the groups)"; fi
+if scen_p_e; then ok "P-E: no limits file — created, the bytes == the render, rc 0, linger called"; else bad "P-E positive (the limits write)"; fi
+if scen_p_f; then ok "P-F: the limits idempotent — equal → install 0 times; foreign → rewritten"; else bad "P-F positive (the cmp idempotence)"; fi
+if scen_p_g; then ok "P-G: a low session memlock (a real ulimit) — rc 42, a warn \"reboot\", the file written"; else bad "P-G positive (a low ulimit)"; fi
+if scen_p_h; then ok "P-H: a full no-op — rc 0, no apt/usermod/install/linger in the journal"; else bad "P-H positive (a happy no-op)"; fi
 
-echo "== 8. мутации: вырезание по маркерам на КОПИИ дерева → сценарий падает (bash -n мутанта ПОФАЙЛОВО)"
+echo "== 8. the mutations: cutting by the markers on a COPY of the tree → the scenario falls (the mutant's bash -n PER-FILE)"
 check_mutation "off-stop" "$(mutant_marker off-stop off-stop)" scen_f1_fail
 d=$(mutant_marker orphan-heal orphan-heal)
 if [ -n "$d" ]; then
   check_mutation "orphan-heal" "$d" scen_f2_locked
   check_mutation "orphan-heal(devsafe)" "$d" scen_f2_devsafe
 else
-  bad "мутация orphan-heal: маркер не найден (дрейф маркеров)"
+  bad "mutation orphan-heal: no marker found (a marker drift)"
 fi
 check_mutation "lock-reclaim" "$(mutant_marker lock-reclaim lock-reclaim)" scen_f3_stale
 check_mutation "pod-infra" "$(mutant_marker pod-infra pod-infra)" scen_f4_empty
@@ -1454,7 +1454,7 @@ check_mutation "containers-conf" "$(mutant_marker containers-conf containers-con
 if grep -q 'Environment=CONTAINERS_CONF' "$ROOT/core/tpl/systemd/lctl-compose.service.tpl"; then
   check_mutation "containers-conf-unit" "$(mutant_sed containers-conf-unit core/tpl/systemd/lctl-compose.service.tpl '/Environment=CONTAINERS_CONF/d')" scen_f5_deliver
 else
-  bad "мутация containers-conf-unit: Environment-строки нет в tpl (дрейф)"
+  bad "mutation containers-conf-unit: no Environment line in the tpl (a drift)"
 fi
 check_mutation "preflight-pkgs" "$(mutant_marker preflight-pkgs preflight-pkgs)" scen_p_a
 check_mutation "gpu-gate" "$(mutant_marker gpu-gate gpu-gate)" scen_p_c
@@ -1474,24 +1474,24 @@ check_mutation "in-pod" "$(mutant_sed in-pod engines/gufo/adapter.sh '/# fix:in-
 if grep -q '# fix:w2-health-parse' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w2-health-parse" "$(mutant_sed w2-health-parse engines/hipfire/py/watch_tui.py '/# fix:w2-health-parse/d')" scen_w2_panel
 else
-  bad "мутация w2-health-parse: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w2-health-parse: no marker in watch_tui.py (a drift)"
 fi
 # the W3 mutation: a cut of the REAL ` | ` load-summary format regexps
-#     (the «Роут: нет данных» defect) → the summary pins of the
+ #     (the "Route: no data" defect) → the summary pins of the
 #     selfcheck/scenario fail
 if grep -q '# fix:w3-summary-parse' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w3-summary-parse" "$(mutant_sed w3-summary-parse engines/hipfire/py/watch_tui.py '/# fix:w3-summary-parse/d')" scen_w2_panel
 else
-  bad "мутация w3-summary-parse: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w3-summary-parse: no marker in watch_tui.py (a drift)"
 fi
 # the W3.2 mutations (the §5 layout): a cut of the draft_positions
 #     aggregate (accepted %) — the aggregate's selfcheck pins fail; a cut
 #     of uptime_from_log (the gufo uptime from the first -t stamp) — the
-#     uptime/средн pins of the selfcheck fail
+ #     uptime/avg pins of the selfcheck fail
 if grep -q '# fix:w32-draft-agg' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w32-draft-agg" "$(mutant_sed w32-draft-agg engines/hipfire/py/watch_tui.py '/# fix:w32-draft-agg/d')" scen_w2_panel
 else
-  bad "мутация w32-draft-agg: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w32-draft-agg: no marker in watch_tui.py (a drift)"
 fi
 # the A mutation: a cut of the canon_catalog call (the canon-ID not
 #     written into the hipfire local catalog's models.toml) → the catalog
@@ -1499,17 +1499,17 @@ fi
 if grep -q '# fix:canon-alias' "$ROOT/engines/hipfire/engine.sh"; then
   check_mutation "canon-alias" "$(mutant_sed canon-alias engines/hipfire/engine.sh '/# fix:canon-alias/d')" scen_a_apply_profile
 else
-  bad "мутация canon-alias: маркера нет в engine.sh (дрейф)"
+  bad "mutation canon-alias: no marker in engine.sh (a drift)"
 fi
 if grep -q '# fix:w42-smoke-core' "$ROOT/core/commands.sh"; then
   check_mutation "w42-smoke-core" "$(mutant_marker w42-smoke-core w42-smoke-core)" scen_a_smoke
 else
-  bad "мутация w42-smoke-core: маркера нет в core/commands.sh (дрейф)"
+  bad "mutation w42-smoke-core: no marker in core/commands.sh (a drift)"
 fi
 if grep -q '# fix:w43-smoke-vision' "$ROOT/core/commands.sh"; then
   check_mutation "w43-smoke-vision" "$(mutant_marker w43-smoke-vision w43-smoke-vision)" scen_a_smoke_novision
 else
-  bad "мутация w43-smoke-vision: маркера нет в core/commands.sh (дрейф)"
+  bad "mutation w43-smoke-vision: no marker in core/commands.sh (a drift)"
 fi
 # the W mutation: a cut of the lanes override (compose_scheme ignores
 #     summary.lanes — «1 ×» instead of the real fn-lanes parallelism) →
@@ -1517,110 +1517,110 @@ fi
 if grep -q '# fix:w40-lanes' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w40-lanes" "$(mutant_sed w40-lanes engines/hipfire/py/watch_tui.py '/# fix:w40-lanes/d')" scen_w2_panel
 else
-  bad "мутация w40-lanes: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w40-lanes: no marker in watch_tui.py (a drift)"
 fi
 if grep -q '# fix:w32-uptime' "$ROOT/engines/gufo/py/watch_engine.py"; then
   check_mutation "w32-uptime" "$(mutant_sed w32-uptime engines/gufo/py/watch_engine.py '/# fix:w32-uptime/d')" scen_w1_selfcheck
 else
-  bad "мутация w32-uptime: маркера нет в watch_engine.py (дрейф)"
+  bad "mutation w32-uptime: no marker in watch_engine.py (a drift)"
 fi
 # the W3.2.1 mutation (p.5): a cut of the cache budgets' env seam (the
 #     cache_dir from LCTL_WATCH_HIPFIRE_CACHE_DIR) → collect dead → the
-#     env-stub scenario «12 GiB (budget) / used-скан» fails
+ #     the env-stub scenario "12 GiB (budget) / a used scan" fails
 if grep -q '# fix:w321-cache-env' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w321-cache-env" "$(mutant_sed w321-cache-env engines/hipfire/py/watch_tui.py '/# fix:w321-cache-env/d')" scen_w2_cache_env
 else
-  bad "мутация w321-cache-env: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w321-cache-env: no marker in watch_tui.py (a drift)"
 fi
 # the W3.3 mutations (the methodologies revision, dashboard-layout §5 v2):
 #     SessionBase (the active window's base not pinned → all the session
 #     rows «—»), hold (the W3.2.2/3/4 consolidation: a cut of the hold
-#     patches → a quiet tick melts), done (gen-посл not parsed from the
+ #     patches → a quiet tick melts), done (gen-last not parsed from the
 #     log), slot-branch (the multi_slot «—» removed), gufo-window (the
-#     session ratio-of-sums cut), the K_LAT pairs (the hipfire gen-средн
+ #     session ratio-of-sums cut), the K_LAT pairs (the hipfire gen-avg
 #     degrades — a NameError, the protection is not silent)
 if grep -q '# fix:w33-session-base' "$ROOT/core/py/watch/watch_frame.py"; then
   check_mutation "w33-session-base" "$(mutant_sed w33-session-base core/py/watch/watch_frame.py '/# fix:w33-session-base/d')" scen_w2_panel
 else
-  bad "мутация w33-session-base: маркера нет в watch_frame.py (дрейф)"
+  bad "mutation w33-session-base: no marker in watch_frame.py (a drift)"
 fi
 if grep -q '# fix:w33-hold' "$ROOT/engines/gufo/py/watch.py"; then
   check_mutation "w33-hold-gufo" "$(mutant_sed w33-hold-gufo engines/gufo/py/watch.py '/# fix:w33-hold/d')" scen_w1_selfcheck
 else
-  bad "мутация w33-hold-gufo: маркера нет в watch.py (дрейф)"
+  bad "mutation w33-hold-gufo: no marker in watch.py (a drift)"
 fi
 if grep -q '# fix:w33-hold' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w33-hold-hipfire" "$(mutant_sed w33-hold-hipfire engines/hipfire/py/watch_tui.py '/# fix:w33-hold/d')" scen_w2_panel
 else
-  bad "мутация w33-hold-hipfire: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w33-hold-hipfire: no marker in watch_tui.py (a drift)"
 fi
 if grep -q '# fix:w33-done-parse' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w33-done-parse" "$(mutant_sed w33-done-parse engines/hipfire/py/watch_tui.py '/# fix:w33-done-parse/d')" scen_w2_panel
 else
-  bad "мутация w33-done-parse: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w33-done-parse: no marker in watch_tui.py (a drift)"
 fi
 if grep -q '# fix:w33-slot-branch' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w33-slot-branch" "$(mutant_sed w33-slot-branch engines/hipfire/py/watch_tui.py '/# fix:w33-slot-branch/d')" scen_w2_panel
 else
-  bad "мутация w33-slot-branch: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w33-slot-branch: no marker in watch_tui.py (a drift)"
 fi
 if grep -q '# fix:w33-gufo-window' "$ROOT/engines/gufo/py/watch_engine.py"; then
   check_mutation "w33-gufo-window" "$(mutant_sed w33-gufo-window engines/gufo/py/watch_engine.py '/# fix:w33-gufo-window/d')" scen_w1_selfcheck
 else
-  bad "мутация w33-gufo-window: маркера нет в watch_engine.py (дрейф)"
+  bad "mutation w33-gufo-window: no marker in watch_engine.py (a drift)"
 fi
 if grep -q '# fix:w33-lat-keys' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w33-lat-keys" "$(mutant_sed w33-lat-keys engines/hipfire/py/watch_tui.py '/# fix:w33-lat-keys/d')" scen_w2_panel
 else
-  bad "мутация w33-lat-keys: маркера нет в watch_tui.py (дрейф)"
+  bad "mutation w33-lat-keys: no marker in watch_tui.py (a drift)"
 fi
 
-echo "== 9. лейаут .data/<engine>/ + §A-автомат start/stop: N1–N7, e2e-диспетчер, switch, порт-конфликт, env-model"
-if scen_n1_bootstrap; then ok "N1: bootstrap первого start — конвейер, юниты ПОСЛЕ smoke/check_route (R1), маркер снят, .env LCTL_*/.data-пути/юниты/симлинк/статус-строка"; else bad "N1 bootstrap-happy"; fi
-if scen_n2_idempotent; then ok "N2: повторный start на развёрнутом стеке — без конвейера (нет apt/usermod/sudo-install и podman run), юниты+up"; else bad "N2 bootstrap-idempotent"; fi
-if scen_n3_guard; then ok "N3: guard cmd_start на развёрнутом стеке — --port/--bind и --no-autostart → die с подсказкой, ноль действий"; else bad "N3 start-мутаторы-guard"; fi
-if scen_n4_prepopulated; then ok "N4: bootstrap с готовым .data/hipfire/models (мигра-механика) — maунт .data, файлы целы, pull образа пропущен"; else bad "N4 готовые модели"; fi
-if scen_n5_uninstall; then ok "N5: uninstall v2 — юниты/linger/limits/down сняты; клон и .data/hipfire целы; без purge — rmi и rm моделей нет"; else bad "N5 uninstall-v2"; fi
-if scen_n6_purge; then ok "N6: uninstall --purge-models --purge-image — .data/hipfire/models удалена, profiles целы, rmi вызван"; else bad "N6 purge-флаги"; fi
-if scen_n7_layout_statics; then ok "N7: статика лейаута (.gitignore/.data-глобалы engine_load/lock в .data/tpl-conf/watchdog в logs/без sync_tree) + запуск из подкаталога клона"; else bad "N7 статика+подкаталог"; fi
-if scen_n10_e2e_dispatcher; then ok "N10: faux end-to-end через реальный диспетчер — start hipfire 27b: позиционные аргументы, конвейер, юниты последними, .env канон"; else bad "N10 e2e-диспетчер"; fi
-if scen_n11_switch; then ok "N11: §A-1 switch — start при активном другом = честный off stub (его контейнер) ДО первого up, канон переписан на hipfire"; else bad "N11 switch"; fi
-if scen_n12_port_conflict; then ok "N12: чужой слушатель на порту → bootstrap-фаза start die с подсказкой до первого up; свободный порт — конвейер идёт"; else bad "N12 порт-конфликт"; fi
-if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — write_env hipfire flash: HIPFIRE_MODEL в .env == LCTL_MODEL == реестровая модель профиля (не дефолт compose)"; else bad "N13 env-model"; fi
+echo "== 9. the .data/<engine>/ layout + the §A start/stop automat: N1–N7, the e2e dispatcher, the switch, the port conflict, env-model"
+if scen_n1_bootstrap; then ok "N1: the first start's bootstrap — the pipeline, the units AFTER the smoke/check_route (R1), the marker taken, the .env LCTL_*/.data paths/units/symlink/status line"; else bad "N1 bootstrap-happy"; fi
+if scen_n2_idempotent; then ok "N2: a repeated start on a deployed stack — no pipeline (no apt/usermod/sudo-install and podman run), the units+up"; else bad "N2 bootstrap-idempotent"; fi
+if scen_n3_guard; then ok "N3: the cmd_start guard on a deployed stack — --port/--bind and --no-autostart → a die with a hint, zero actions"; else bad "N3 start mutators guard"; fi
+if scen_n4_prepopulated; then ok "N4: a bootstrap with a ready .data/hipfire/models (the migration mechanics) — the .data mounted, the files intact, the image pull skipped"; else bad "N4 ready models"; fi
+if scen_n5_uninstall; then ok "N5: the uninstall v2 — the units/linger/limits/down removed; the clone and .data/hipfire intact; without a purge — no rmi and no model rm"; else bad "N5 uninstall-v2"; fi
+if scen_n6_purge; then ok "N6: uninstall --purge-models --purge-image — .data/hipfire/models deleted, the profiles intact, rmi called"; else bad "N6 purge flags"; fi
+if scen_n7_layout_statics; then ok "N7: the layout statics (.gitignore/the .data globals/the engine_load lock in .data/the tpl-conf/the watchdog in logs/no sync_tree) + a run from a clone subdirectory"; else bad "N7 statics+subdirectory"; fi
+if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatcher — start hipfire 27b: the positional arguments, the pipeline, the units last, the .env canon"; else bad "N10 e2e dispatcher"; fi
+if scen_n11_switch; then ok "N11: the §A-1 switch — a start with another one active = an honest off stub (its container) BEFORE the first up, the canon rewritten to hipfire"; else bad "N11 switch"; fi
+if scen_n12_port_conflict; then ok "N12: a foreign listener on the port → the start's bootstrap phase dies with a hint before the first up; a free port — the pipeline goes"; else bad "N12 port conflict"; fi
+if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — the write_env hipfire flash: HIPFIRE_MODEL in .env == LCTL_MODEL == the profile's registry model (not the compose default)"; else bad "N13 env-model"; fi
 
-echo "== 10. мутации лейаута + негатив-тест починки bash -n"
+echo "== 10. the layout mutations + the negative test of the bash -n fix"
 check_mutation "bootstrap-guard" "$(mutant_marker bootstrap-guard bootstrap-guard)" scen_n3_guard
 check_mutation "uninstall-v2" "$(mutant_marker uninstall-v2 uninstall-v2)" scen_n6_purge
 check_mutation "uninstall-v1-clone-rm" "$(mutant_sed uninstall-rm core/commands.sh 's/^  cmd_off || true$/&\n  rm -rf "${STACK_DIR:?}"/')" scen_n5_uninstall
 if grep -q '^HIPFIRE_MODEL=' "$ROOT/engines/hipfire/tpl/env/env.tpl"; then
   check_mutation "env-model" "$(mutant_sed env-model engines/hipfire/tpl/env/env.tpl '/^HIPFIRE_MODEL=/d')" scen_n13_env_model
 else
-  bad "мутация env-model: HIPFIRE_MODEL-строки нет в env.tpl (дрейф)"
+  bad "mutation env-model: no HIPFIRE_MODEL line in env.tpl (a drift)"
 fi
-if scen_bashn_second; then ok "негатив bash -n: поломка ВТОРОГО файла ловится гарде mutant_parses (легаси пропускал, rc 0)"; else bad "негатив bash -n (синтакс-ошибка не в первом файле)"; fi
+if scen_bashn_second; then ok "the bash -n negative: a SECOND file's breakage caught by the mutant_parses guard (the legacy skipped it, rc 0)"; else bad "the bash -n negative (the syntax error not in the first file)"; fi
 
-echo "== 11. 1.2 автомат §A: use-поглощение / no-op / stop / pull / verb-алиасы"
-if scen_s1_use_absorbed; then ok "S1: start с другим профилем = §A-4 use-поглощение — канон переписан, cfgset, recreate, юниты последними, статус-строка"; else bad "S1 use-поглощение"; fi
-if scen_s2_start_noop; then ok "S2: start no-op — канон==profile, running, рендер совпадает → «уже запущено — рендер совпадает», ноль compose/systemctl, файлы md5-идентичны до/после"; else bad "S2 start no-op"; fi
-if scen_s2_autostart_heal; then ok "S2-heal: autostart-heal — running + STOP_MARKER (ручной старт после stop) → cmd_start доделывает автозапуск (systemctl enable в журнале, «автозапуск ВКЛ») и отвечает «уже запущено», без up"; else bad "S2-heal autostart-heal"; fi
-if scen_s2a_render_converge; then ok "S2a: конвергенция рендера (этап 8) — running + дифф (.env/compose.local.yml) → WARN «рендер изменился», файлы == свежему рендеру (cmp с независимым буфером), apply_profile + force-recreate (ровно 1, обычного up нет), HEALTHY, юниты последними, «активно:»"; else bad "S2a render-converge"; fi
-if scen_s2b_no_recreate; then ok "S2b: --no-recreate — запись канонических байтов выполнена, recreate НЕ вызван (0 up, 0 cfgset, 0 юнитов), WARN с «stop && start» и честной причиной (env-дрифт), повторный start без флага → «рендер совпадает» (зазор флага), флаг на развёрнутом стеке НЕ die"; else bad "S2b no-recreate"; fi
-if scen_s2c_cold_diff; then ok "S2c: холодный + дифф — WARN «стек поднимется с новым рендером», .env переписан (мусор исчез), ровно 1 обычный up (без force-recreate), HEALTHY"; else bad "S2c cold-diff"; fi
-if scen_s3_stop_empty; then ok "S3: stop на пустой машине — «не запущено», rc 0, ноль действий"; else bad "S3 stop пустая"; fi
-if scen_s4_stop_active; then ok "S4: stop активного — честный off его адаптером (podman stop + linger off + юниты)"; else bad "S4 stop активного"; fi
-if scen_s5_pull_prefetch; then ok "S5: pull prefetch — сет на месте БЕЗ .env/юнитов/старта (ups 0)"; else bad "S5 pull prefetch"; fi
-if scen_s5b_pull_dispatcher; then ok "S5b: pull через диспетчер — позиционные <engine> <profile>, prefetch без .env/юнитов (регрессия раунда 2)"; else bad "S5b pull-диспетчер"; fi
-if scen_s6_verb_aliases; then ok "S6: verb-алиасы переходного периода — on/install|use|switch → cmd_start, off --engine → engine_off_foreign, stop → cmd_stop"; else bad "S6 verb-алиасы"; fi
-if scen_s7_own_canon_survives; then ok "S7: чужие юниты при своём каноне — off чужого по юнитам; кастомный порт/bind задан легитимно (PORT/BIND-глобалы → write_env) и переживает start как канонический рендер БЕЗ ложного recreate (нет WARN), ensure §A-3: 1 up, «активно:» с 0.0.9:11444 (этап 8)"; else bad "S7 свой канон переживает старт"; fi
+echo "== 11. the 1.2 §A automat: the use absorption / a no-op / stop / pull / the verb aliases"
+if scen_s1_use_absorbed; then ok "S1: a start with another profile = the §A-4 use absorption — the canon rewritten, a cfgset, a recreate, the units last, the status line"; else bad "S1 use absorption"; fi
+if scen_s2_start_noop; then ok "S2: a start no-op — canon==profile, running, the render matches → \"already running — render matches\", zero compose/systemctl, the files md5-identical before/after"; else bad "S2 start no-op"; fi
+if scen_s2_autostart_heal; then ok "S2-heal: the autostart heal — running + a STOP_MARKER (a manual start after a stop) → cmd_start finishes the autostart (a systemctl enable in the journal, \"autostart ON\") and answers \"already running\", without an up"; else bad "S2-heal autostart-heal"; fi
+if scen_s2a_render_converge; then ok "S2a: the render convergence (stage 8) — running + a diff (.env/compose.local.yml) → a WARN \"render changed\", the files == a fresh render (a cmp with an independent buffer), an apply_profile + a force-recreate (exactly 1, no ordinary up), HEALTHY, the units last, \"active:\""; else bad "S2a render-converge"; fi
+if scen_s2b_no_recreate; then ok "S2b: --no-recreate — the canonical bytes written, a recreate NOT called (0 ups, 0 cfgsets, 0 units), a WARN with \"stop && start\" and the honest reason (an env drift), a repeated start without the flag → \"render matches\" (the flag gap), the flag on a deployed stack does NOT die"; else bad "S2b no-recreate"; fi
+if scen_s2c_cold_diff; then ok "S2c: a cold one + a diff — a WARN \"the stack will come up with the new render\", the .env rewritten (the garbage gone), exactly 1 ordinary up (without a force-recreate), HEALTHY"; else bad "S2c cold-diff"; fi
+if scen_s3_stop_empty; then ok "S3: a stop on an empty machine — \"not running\", rc 0, zero actions"; else bad "S3 stop empty"; fi
+if scen_s4_stop_active; then ok "S4: a stop of the active one — an honest off by its adapter (a podman stop + linger off + the units)"; else bad "S4 stop of the active"; fi
+if scen_s5_pull_prefetch; then ok "S5: a pull prefetch — the set in place WITHOUT a .env/units/start (0 ups)"; else bad "S5 pull prefetch"; fi
+if scen_s5b_pull_dispatcher; then ok "S5b: a pull via the dispatcher — the positional <engine> <profile>, a prefetch without a .env/units (the round-2 regression)"; else bad "S5b pull dispatcher"; fi
+if scen_s6_verb_aliases; then ok "S6: the transitional verb aliases — on/install|use|switch → cmd_start, off --engine → engine_off_foreign, stop → cmd_stop"; else bad "S6 verb aliases"; fi
+if scen_s7_own_canon_survives; then ok "S7: foreign units with the own canon — the foreign off by the units; a custom port/bind set legitimately (the PORT/BIND globals → write_env) and surviving a start as the canonical render WITHOUT a false recreate (no WARN), the §A-3 ensure: 1 up, \"active:\" with 0.0.9:11444 (stage 8)"; else bad "S7 the own canon survives the start"; fi
 
-echo "== 12. K-волна (task 3.1 §2): health-path / off-now / memlock-gate / compose-rerender"
-if scen_k1_health_default; then ok "K-1: wait_health hipfire curls ДЕФОЛТНЫЙ /health (HEALTH_PATH-зеркало; gufo-оверрайд — адаптерный тест)"; else bad "K-1 health-путь дефолт"; fi
-if scen_k3_off_now; then ok "K-3: cmd_off → systemctl --user disable --now (юнит+таймер гаснут немедленно, mirror 95bf4e4)"; else bad "K-3 off-now"; fi
-if scen_k4_enough; then ok "K-4: memlock ровно на пороге 8388608 → файл + WARN «достаточно», rc 0, linger достигнут"; else bad "K-4 достаточно"; fi
-if scen_k4_unlimited; then ok "K-4: memlock unlimited → PASS без WARN, rc 0"; else bad "K-4 unlimited"; fi
-if scen_k4_below; then ok "K-4: сессия ниже порога (4194304 < 8388608; старый гейт сравнивал с MEMLOCK и пропустил бы) → файл + WARN «ребут» + rc 42"; else bad "K-4 ниже порога"; fi
-if scen_k4_unknown; then ok "K-4: memlock нечитаем («?») → файл + WARN «ПЕРЕЛОГИНЬСЯ» + rc 42"; else bad "K-4 нечитаемый"; fi
-if scen_k2_rerender; then ok "K-2: use — испорченный compose.yml восстановлен перерендером engine_write_compose до compose up"; else bad "K-2 compose-rerender"; fi
+echo "== 12. the K wave (task 3.1 §2): health-path / off-now / memlock-gate / compose-rerender"
+if scen_k1_health_default; then ok "K-1: the wait_health hipfire curls the DEFAULT /health (the HEALTH_PATH mirror; the gufo override — an adapter test)"; else bad "K-1 the default health path"; fi
+if scen_k3_off_now; then ok "K-3: cmd_off → systemctl --user disable --now (the unit+timer go out immediately, mirror 95bf4e4)"; else bad "K-3 off-now"; fi
+if scen_k4_enough; then ok "K-4: the memlock exactly at the 8388608 threshold → a file + a WARN \"enough\", rc 0, the linger reached"; else bad "K-4 enough"; fi
+if scen_k4_unlimited; then ok "K-4: a memlock unlimited → a PASS without a WARN, rc 0"; else bad "K-4 unlimited"; fi
+if scen_k4_below; then ok "K-4: the session below the threshold (4194304 < 8388608; the old gate compared against MEMLOCK and would have passed) → a file + a WARN \"reboot\" + rc 42"; else bad "K-4 below the threshold"; fi
+if scen_k4_unknown; then ok "K-4: the memlock unreadable (\"?\") → a file + a WARN \"RE-LOGIN\" + rc 42"; else bad "K-4 unreadable"; fi
+if scen_k2_rerender; then ok "K-2: use — a corrupted compose.yml restored by an engine_write_compose re-render before the compose up"; else bad "K-2 compose-rerender"; fi
 
 # ── 2.2 the render_tpl die cosmetics (sub-stage 2.2): an unexpanded
 #     placeholder → die prints the TEMPLATE PATH (after the shift 2 the
@@ -1631,12 +1631,12 @@ if scen_k2_rerender; then ok "K-2: use — испорченный compose.yml в
 scen_render_die_tplpath() {
   local out rc dst prev="${LCTL_TREE:-$ROOT}"
   new_stack die22
-  printf 'канон: __RENDER_DIE__ хвост\n' > "$LCTL_TEST_STACK/broken.tpl"
+  printf 'canon: __RENDER_DIE__ tail\n' > "$LCTL_TEST_STACK/broken.tpl"
   out=$(hf 'render_tpl "$STACK_DIR/broken.tpl" "$STACK_DIR/out.yml" MODELS_DIR=models STATE_DIR=prof' 2>&1); rc=$?
-  [ "$rc" != 0 ] || return 1                                  # die → процесс вышел
+  [ "$rc" != 0 ] || return 1                                  # a die → the process exited
   printf '%s' "$out" | grep -q 'unexpanded placeholders' || return 1
-  printf '%s' "$out" | grep -q 'broken\.tpl' || return 1      # имя файла шаблона в сообщении
-  ! printf '%s' "$out" | grep -qE '[A-Z0-9_]+=' || return 1   # KV-пара после shift не протекла
+  printf '%s' "$out" | grep -q 'broken\.tpl' || return 1      # the template file name in the message
+  ! printf '%s' "$out" | grep -qE '[A-Z0-9_]+=' || return 1   # no KV pair leaked after the shift
   # the mutation: a cut of tpl_path="$1" + die back onto $1 (the old bug)
 #     → the message must degrade to the KV pair → the scenario on the
 #     mutant must fail
@@ -1647,17 +1647,17 @@ scen_render_die_tplpath() {
   out=$(hf 'render_tpl "$STACK_DIR/broken.tpl" "$STACK_DIR/out.yml" MODELS_DIR=models STATE_DIR=prof' 2>&1); rc=$?
   LCTL_TREE="$prev"
   [ "$rc" != 0 ] || return 1
-  printf '%s' "$out" | grep -qE 'MODELS_DIR=models' || return 1   # старый баг воспроизведён мутантом
+  printf '%s' "$out" | grep -qE 'MODELS_DIR=models' || return 1   # the old bug reproduced by the mutant
 }
 
-echo "== 12a. 2.2 die-косметика render_tpl: путь шаблона в die (позитив + мутация — один ok, счётчик 133→134)"
-if scen_render_die_tplpath; then ok "2.2: die при нераскрытом __KEY__ печатает broken.tpl (не KV-пару); мутация «вырез tpl_path=» — сценарий упал"; else bad "2.2 die-путь шаблона"; fi
+echo "== 12a. 2.2 the render_tpl die cosmetics: the template path in the die (a positive + a mutation — one ok, the counter 133→134)"
+if scen_render_die_tplpath; then ok "2.2: a die at an unexpanded __KEY__ prints broken.tpl (not a KV pair); the mutation \"the tpl_path= cut\" — the scenario fell"; else bad "2.2 the template die path"; fi
 
-echo "== 13. W0 watch-каркас (ядро): cmd_watch-гварды + selfcheck каркаса + R6-статика"
-if scen_w0_cmd_watch; then ok "W0: cmd_watch — кривой --interval/аргумент → die; exec-ветка W2 (TICKS=1 — один тик): faux /health+/stats+/metrics на :11435 → [engine] plain rc 0; env-шов LCTL_WATCH_ENGINE (grep ядра + Watch.engine=engine-x); длинная лог-строка не роняет plain; роутер+гвардия на месте"; else bad "W0 cmd_watch-гварды"; fi
-if scen_w0_selfcheck; then ok "W0: selfcheck каркаса 94/94 — глифы/цвета/«—»-инвариант (все fmt*, вкл. fmt_uptime/fmt_int_sep/fmt_pct «58.0 %»), status-bar с именем движка, log_clip + log_lines_fit (D3), D5-константы (отступ 1 перед буллетом), dir_size_bytes, схема v2 'Engine' (плоские ряды §1) + 'Metrics' (7 рядов §1), железо (CPU первой)/скорость (title 'Speed'), wire-примитивы (parse_metrics/Deltas/sparkline/TZ + podman-RFC3339), LogStreamer с -t, шапка «engine · ip:порт · model» addr-сегментом (W3.2.2, primary_ip + LCTL_WATCH_IP-шов)"; else bad "W0 selfcheck каркаса"; fi
-if scen_w0_r6_watch; then ok "W0: R6-статика W3 — grep gufo|hipfire по core/py/watch/ пуст (граница каркас↔адаптер)"; else bad "W0 R6-статика каркаса"; fi
-if scen_core_r6_static; then ok "Core-R6: grep gufo|hipfire|halogen по lctl + core/*.sh + smoke_resp/systemd/containers.tpl пуст (имена движков — только engines/<имя>/)"; else bad "Core-R6 статика ядра"; fi
+echo "== 13. W0 the watch frame (the core): the cmd_watch guards + the frame selfcheck + the R6 statics"
+if scen_w0_cmd_watch; then ok "W0: cmd_watch — a broken --interval/argument → a die; the W2 exec branch (TICKS=1 — one tick): faux /health+/stats+/metrics on :11435 → [engine] plain rc 0; the LCTL_WATCH_ENGINE env seam (a core grep + Watch.engine=engine-x); a long log line does not drop the plain; the router+the guards in place"; else bad "W0 the cmd_watch guards"; fi
+if scen_w0_selfcheck; then ok "W0: the frame selfcheck 94/94 — the glyphs/the colors/the \"-\" invariant (all the fmt*, incl. fmt_uptime/fmt_int_sep/fmt_pct \"58.0 %\"), the status bar with the engine name, log_clip + log_lines_fit (D3), the D5 constants (an indent of 1 before the bullet), dir_size_bytes, the v2 'Engine' scheme (the flat §1 rows) + 'Metrics' (7 §1 rows), the hardware (the CPU first)/the speed (the 'Speed' title), the wire primitives (parse_metrics/Deltas/sparkline/TZ + podman-RFC3339), the LogStreamer with -t, the header \"engine · ip:port · model\" as the addr segment (W3.2.2, primary_ip + the LCTL_WATCH_IP seam)"; else bad "W0 the frame selfcheck"; fi
+if scen_w0_r6_watch; then ok "W0: the R6 statics W3 — the gufo|hipfire grep over core/py/watch/ empty (the frame↔adapter boundary)"; else bad "W0 the frame R6 statics"; fi
+if scen_core_r6_static; then ok "Core-R6: the gufo|hipfire|halogen grep over lctl + core/*.sh + smoke_resp/systemd/containers.tpl empty (the engine names — only engines/<name>/)"; else bad "Core-R6 the core statics"; fi
 
 # ── the B wave (task 7.1): bench — the router/gates/e2e+rewrite/md5 gate/deadline/ ─
 #    the golden snapshot/R6 hygiene. The faux server — $FAUX_BENCH (a curl
@@ -1666,8 +1666,8 @@ if scen_core_r6_static; then ok "Core-R6: grep gufo|hipfire|halogen по lctl + 
 #    stack $LCTL_TEST_STACK/bench/reports/.
 
 # B the router: the usage line/case list/arm/source in place; on a clean
-#     clone the real dispatcher → rc!=0 with a clear «движок не определён
-#     … lctl start»
+ #     clone the real dispatcher → rc!=0 with a clear "engine not resolved
+#     … lctl start"
 scen_b_router_usage() {
   sed -n '/^# === USAGE-BEGIN ===$/,/^# === USAGE-END ===$/p' "$ROOT/lctl" | grep -q 'bench' || return 1
   grep -qF '|watch|bench) ;;' "$ROOT/lctl" || return 1
@@ -1705,10 +1705,10 @@ scen_b_flags() {
   return 0
 }
 
-# B the gates: no .env → die «стек не установлен»; a health failure (a
-#     curl rc 7) → die «стек не поднят» and ZERO generation requests;
-#     loading_model → die «модель ещё грузится» (a gate WITHOUT waiting —
-#     lctl start/up's business)
+ # B the gates: no .env → die "stack not installed"; a health failure (a
+#     curl rc 7) → die "stack not up" and ZERO generation requests;
+#     loading_model → die "the model is still loading" (a gate WITHOUT
+#     waiting — lctl start/up's business)
 scen_b_gate_noenv() {
   new_stack b1noenv
   local out rc
@@ -1722,7 +1722,7 @@ scen_b_gate_dead() {
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFAIL=1 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'stack not up' || return 1
-  ! grep -q 'chat/completions' "$FAUXLOG"   # ноль requests генерации — bench не начался
+  ! grep -q 'chat/completions' "$FAUXLOG"   # zero generation requests — the bench did not start
 }
 
 scen_b_gate_loading() {
@@ -1738,7 +1738,7 @@ scen_b_gate_loading() {
 # B the e2e+rewrite (a FILE-based assert): a healthy faux → the report
 #     written to bench/reports/hipfire-0.4.8-27b.md, the header (the
 #     date/engine/version/profile/model/md5/parameters), all the sections,
-#     the И-hygiene (no host), the requests' model = the canon; a repeated
+ #     the I-hygiene (no host), the requests' model = the canon; a repeated
 #     run — a REWRITE (one header, no timestamp copies)
 scen_b_e2e_overwrite() {
   new_stack b2e2e
@@ -1760,10 +1760,10 @@ scen_b_e2e_overwrite() {
   grep -q '^## 2. Short prose request' "$report" || return 1
   grep -q '^## 3. Agent session' "$report" || return 1
   grep -q '^## 4. Parallel load' "$report" || return 1
-  grep -qE '^\| 2 \| [0-9]' "$report" || return 1   # parallel-2 отмерял: строка батча с числами
-  grep -qE '^\| 4 \| [0-9]' "$report" || return 1   # parallel-4 отмерял
-  ! grep -q 'not run' "$report" || return 1      # полный прогон: ВСЕ секции с данными (поймает молчаливый пропуск сценария — T1-класс)
-  ! grep -q 'bench_run:' <<<"$out" || return 1       # раннер не ругался на кривые argv (rc 2 без set -e в условном контексте — T1)
+  grep -qE '^\| 2 \| [0-9]' "$report" || return 1   # the parallel-2 measured: a batch line with numbers
+  grep -qE '^\| 4 \| [0-9]' "$report" || return 1   # the parallel-4 measured
+  ! grep -q 'not run' "$report" || return 1      # a full run: ALL the sections with data (catches a silent scenario skip — the T1 class)
+  ! grep -q 'bench_run:' <<<"$out" || return 1       # the runner did not complain about the broken argv (an rc 2 without set -e in a conditional context — T1)
   grep -q '^## Engine metrics (adapter)' "$report" || return 1
   ! grep -qE '192\.168\.|hostname|HOSTNAME' "$report" || return 1
   grep -q 'qwen3.8:27b-mq4-xts' "$TMP/bench-body.log" || return 1
@@ -1772,11 +1772,11 @@ scen_b_e2e_overwrite() {
   [ "$rc" = 0 ] || return 1
   [ "$(grep -c '^# bench ' "$report")" = 1 ] || return 1
   [ "$(grep -c '^- date: ' "$report")" = 1 ] || return 1
-  [ "$(ls -1 "$LCTL_TEST_STACK/bench/reports" | wc -l)" = 2 ] || return 1   # .md + .json-снапшот
+  [ "$(ls -1 "$LCTL_TEST_STACK/bench/reports" | wc -l)" = 2 ] || return 1   # the .md + the .json snapshot
   [ -f "${report%.md}.json" ] || return 1
   printf '%s' "$out" | grep -q 'matrix: ' || return 1
   grep -q '^# bench matrix' "$LCTL_TEST_STACK/bench/MATRIX.md" || return 1
-  grep -q '^| hipfire 0.4.8 ' "$LCTL_TEST_STACK/bench/MATRIX.md" || return 1   # комбинация в матрице
+  grep -q '^| hipfire 0.4.8 ' "$LCTL_TEST_STACK/bench/MATRIX.md" || return 1   # the combination in the matrix
   [ "$(grep -c '^# bench matrix' "$LCTL_TEST_STACK/bench/MATRIX.md")" = 1 ] || return 1
   return 0
 }
@@ -1818,11 +1818,11 @@ scen_b_model_hook() {
     LCTL_FAUX_BENCH_BODY="$TMP/bench-body.log" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" \
     hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
-  grep -q 'qwen3.8-27b-IQ4_XS-pure' "$TMP/bench-body.log" || return 1   # имя из load_completed
-  ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # НЕ имя gguf (LCTL_MODEL)
+  grep -q 'qwen3.8-27b-IQ4_XS-pure' "$TMP/bench-body.log" || return 1   # the name from load_completed
+  ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # NOT a gguf name (LCTL_MODEL)
   grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
   grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
-  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1   # полный прогон gufo (T1-класс)
+  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1   # a full gufo run (the T1 class)
   ! grep -q 'bench_run:' <<<"$out" || return 1
 }
 
@@ -1837,7 +1837,7 @@ scen_b_version_guard() {
 }
 
 # B the deadline: LCTL_BENCH_MAX_S=0 → the deadline before the first
-#     request: rc 0, a report with the truncation mark, the «не выполнен»
+ #     request: rc 0, a report with the truncation mark, the "not run"
 #     sections, no measurement tables
 scen_b_deadline() {
   new_stack b4dl
@@ -1873,8 +1873,9 @@ scen_b_golden_snapshot() {
 scen_b_r6_hygiene() {
   ! grep -rqE 'gufo|hipfire|tau|/metrics' "$ROOT/core/bench.sh" "$ROOT/core/py/bench/" || return 1
   ! grep -rqE '192\.168\.|hostname|HOSTNAME' "$ROOT/core/bench.sh" "$ROOT/core/py/bench/" || return 1
-  # канон каталогов (аудит 2026-11-27): tpl — только render_tpl-шаблоны и
-  # статические ассеты; исполняемый python живёт в py/ — ни одного .py в tpl
+  # the directory canon (the 2026-11-27 audit): tpl — only the render_tpl
+  # templates and the static assets; the executable python lives in py/ —
+  # not a single .py in tpl
   ! find "$ROOT/core/tpl" "$ROOT"/engines/*/tpl -name '*.py' | grep -q . || return 1
   return 0
 }
@@ -1914,23 +1915,23 @@ scen_b_matrix() {
   return 0
 }
 
-echo "== B. bench (этап 7.1): роутер/флаги/гейты/e2e+перепись/md5/модель/версия/дедлайн/golden/R6"
-if scen_b_router_usage; then ok "B0: bench в usage/case/arm/source диспетчера; пустой клон → rc!=0 «движок не определён … lctl start»"; else bad "B0 роутер"; fi
-if scen_b_flags; then ok "B0: флаги — --runs abc/0/21, --parallel 9/2,x, неизвестный → die; --help → rc 0"; else bad "B0 флаги"; fi
-if scen_b_gate_noenv; then ok "B1: .env нет → die «стек не установлен — сначала 'lctl start'»"; else bad "B1 гейт no-env"; fi
-if scen_b_gate_dead; then ok "B1: health-отказ → die «стек не поднят…», ноль requests генерации"; else bad "B1 гейт dead"; fi
-if scen_b_gate_loading; then ok "B1: loading_model → die «модель ещё грузится» (БЕЗ ожидания — bench не виснет молча)"; else bad "B1 гейт loading"; fi
-if scen_b_e2e_overwrite; then ok "B2: e2e на faux — отчёт hipfire-0.4.8-27b.md (+ .json-снапшот + bench/MATRIX.md с комбинацией), шапка/4 секции/extras/гигиена-без-хоста, модель=канон, повторный прогон ПЕРЕЗАПИСЫВАЕТ"; else bad "B2 e2e+перепись"; fi
-if scen_b_md5_warn; then ok "B3: битая фикстура (копия дерева) → WARN «сравнимость под вопросом», прогон дошёл до отчёта"; else bad "B3 md5-гейт"; fi
-if scen_b_model_hook; then ok "B3: gufo-хуки — запросы с именем из load_completed (НЕ gguf), extras gen_avg/route_spec в отчёте gufo-0.37-27b.md"; else bad "B3 bench-хуки gufo"; fi
-if scen_b_version_guard; then ok "B3: ENGINE_VERSION вне ^[A-Za-z0-9._-]+$ → die (версия идёт в имя отчёта)"; else bad "B3 версия-гвард"; fi
-if scen_b_deadline; then ok "B4: LCTL_BENCH_MAX_S=0 → rc 0, отчёт с «ПРОГОН ОБОРВАН», секции «не выполнен», замеров нет"; else bad "B4 дедлайн"; fi
-if scen_b_golden_snapshot; then ok "B5: golden-снапшот bench_report.py — байт-в-байт (дата из env — детерминизм)"; else bad "B5 golden-снапшот"; fi
-if scen_b_json_snapshot; then ok "B6: bench_report argv[1] → .json-снапшот (meta=env, строки verbatim, extras)"; else bad "B6 json-снапшот"; fi
-if scen_b_matrix; then ok "B6: bench_matrix — latest-по-дате (stale проигрывает), английский генерат (префилл/пар-колонки), разнобой дней помечен, битый файл → warn, рендер детерминирован"; else bad "B6 матрица"; fi
-if scen_b_r6_hygiene; then ok "B5: R6-гигиена — core/bench.sh + core/py/bench без gufo|hipfire|tau|/metrics и без хоста"; else bad "B5 R6-гигиена"; fi
+echo "== B. the bench (stage 7.1): the router/the flags/the gates/the e2e+overwrite/the md5/the model/the version/the deadline/the golden/the R6"
+if scen_b_router_usage; then ok "B0: bench in the dispatcher's usage/case/arm/source; an empty clone → rc!=0 \"engine not resolved … lctl start\""; else bad "B0 router"; fi
+if scen_b_flags; then ok "B0: the flags — --runs abc/0/21, --parallel 9/2,x, an unknown one → a die; --help → rc 0"; else bad "B0 flags"; fi
+if scen_b_gate_noenv; then ok "B1: no .env → die \"stack not installed — run 'lctl start' first\""; else bad "B1 the no-env gate"; fi
+if scen_b_gate_dead; then ok "B1: a health failure → die \"stack not up…\", zero generation requests"; else bad "B1 the dead gate"; fi
+if scen_b_gate_loading; then ok "B1: loading_model → die \"the model is still loading\" (WITHOUT waiting — the bench does not hang silently)"; else bad "B1 the loading gate"; fi
+if scen_b_e2e_overwrite; then ok "B2: an e2e on the faux — the hipfire-0.4.8-27b.md report (+ a .json snapshot + a bench/MATRIX.md with the combination), the header/4 sections/extras/no-host hygiene, the model=canon, a repeated run OVERWRITES"; else bad "B2 e2e+overwrite"; fi
+if scen_b_md5_warn; then ok "B3: a broken fixture (a tree copy) → a WARN \"comparability is in question\", the run reached the report"; else bad "B3 the md5 gate"; fi
+if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.37-27b.md report"; else bad "B3 the gufo bench hooks"; fi
+if scen_b_version_guard; then ok "B3: an ENGINE_VERSION outside ^[A-Za-z0-9._-]+$ → a die (the version goes into the report name)"; else bad "B3 the version guard"; fi
+if scen_b_deadline; then ok "B4: LCTL_BENCH_MAX_S=0 → rc 0, a report with \"RUN CUT OFF\", the sections \"not run\", no measurements"; else bad "B4 deadline"; fi
+if scen_b_golden_snapshot; then ok "B5: the bench_report.py golden snapshot — byte-for-byte (the date from env — the determinism)"; else bad "B5 the golden snapshot"; fi
+if scen_b_json_snapshot; then ok "B6: bench_report argv[1] → a .json snapshot (meta=env, the lines verbatim, the extras)"; else bad "B6 the json snapshot"; fi
+if scen_b_matrix; then ok "B6: bench_matrix — the latest by date (a stale one loses), an English output (the prefill/par columns), a day scatter marked, a broken file → a warn, the render deterministic"; else bad "B6 matrix"; fi
+if scen_b_r6_hygiene; then ok "B5: the R6 hygiene — core/bench.sh + core/py/bench without gufo|hipfire|tau|/metrics and without a host"; else bad "B5 the R6 hygiene"; fi
 
-echo "== B7. bench-мутации (маркеры core/bench.sh → соответствующий B-сценарий падает)"
+echo "== B7. the bench mutations (the core/bench.sh markers → the matching B scenario falls)"
 check_mutation "bench-version"   "$(mutant_marker bench-version bench-version)"   scen_b_version_guard
 check_mutation "bench-gate"      "$(mutant_marker bench-gate bench-gate)"          scen_b_gate_dead
 check_mutation "bench-md5"       "$(mutant_marker bench-md5 bench-md5)"            scen_b_md5_warn
@@ -1941,7 +1942,7 @@ check_mutation "bench-matrix"    "$(mutant_marker bench-matrix bench-matrix)"   
 
 # ── SR (task 3.2): the gufo/flash smoke race — the parse_route poll in engine_smoke ─
 # The live window defect (2026-11-23): HEALTHY after 95 s, then a FATAL
-# «в логе нет model= из load_completed» on a HEALTHY server (a bench
+ # "no model= from load_completed in the log" on a HEALTHY server (a bench
 # passed on it): the load_completed line is flushed exactly at the ready
 # boundary, the smoke read the log in one read before the flush (the
 # ready↔log race). The fix — a poll in the adapter
@@ -1970,7 +1971,7 @@ scen_sr1_late_flush() {
     bash -c "$(declare -f hf); hf 'engine_smoke'" 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-sr1 rc=$rc: $(tail -3 <<<"$out")" >&2; return 1; }
   printf '%s' "$out" | grep -q 'SMOKE: OK' || return 1
-  [ "$(grep -c 'podman logs' "$FAUXLOG")" = 2 ] || return 1   # ровно 2 чтения: пусто → model=
+  [ "$(grep -c 'podman logs' "$FAUXLOG")" = 2 ] || return 1   # exactly 2 reads: empty → model=
   # the mutation: the poll cut → a die on the first empty read → the run fails
   dst=$(mutant_sed smoke-race engines/gufo/health.sh '/# fix:smoke-race/d')
   [ -n "$dst" ] || return 1
@@ -1986,13 +1987,13 @@ scen_sr1_late_flush() {
   return 0
 }
 
-echo "== SR. смоук-гонка gufo/flash (fix:smoke-race, task 3.2): поздний flush + мутация — один ok"
-if scen_sr1_late_flush; then ok "SR: поздний flush — poll parse_route дозаполнил ROUTE_MODEL (1-е чтение лога пусто, 2-е с model=), SMOKE: OK, die не звался, timeout 120; мутация «вырез poll» — die на первом пустом чтении, прогон упал"; else bad "SR смоук-гонка (позитив+мутация)"; fi
+echo "== SR. the gufo/flash smoke race (fix:smoke-race, task 3.2): a late flush + a mutation — one ok"
+if scen_sr1_late_flush; then ok "SR: a late flush — the poll parse_route filled ROUTE_MODEL in (the 1st log read empty, the 2nd with model=), SMOKE: OK, no die called, timeout 120; the mutation \"the poll cut\" — a die at the first empty read, the run fell"; else bad "SR the smoke race (a positive+mutation)"; fi
 
-echo "== A. adapter-секции (engines/*/tests/*.sh)"
+echo "== A. the adapter sections (engines/*/tests/*.sh)"
 for fn in $ADAPTER_FUNCS; do
   "$fn"
 done
 
-printf 'ИТОГО: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"
+printf 'TOTAL: PASS=%s FAIL=%s\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]
