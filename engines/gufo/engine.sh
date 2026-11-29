@@ -98,7 +98,9 @@ gufo_probe() {
       printf '%s\n' "step $step: OK — canon" | tee -a "$journal"
       return 0
     fi
-    if podman logs "$CONTAINER" 2>&1 | grep -q 'load_failed'; then
+    # fix:failpattern-pipe (core mirror): without -q — see health.sh: the rc must
+    # answer "found / not found", not "the producer died by SIGPIPE"
+    if podman logs "$CONTAINER" 2>&1 | grep 'load_failed' >/dev/null 2>&1; then
       verdict="load_failed (admission/load refusal)"
     else
       verdict="timeout 180s"

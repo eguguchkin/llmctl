@@ -58,7 +58,10 @@ gufo_wait_load() {
       echo "the load finished after ${i}s"
       return 0
     fi
-    if [ "$i" -ge "$lf" ] && podman logs "$CONTAINER" 2>&1 | grep -q 'load_failed'; then
+    # fix:failpattern-pipe (core mirror): grep -q exits at the FIRST match —
+    # podman dies by SIGPIPE under pipefail and rc 141 turns "found" into
+    # "not found"; without -q the stream drains to EOF, the rc is honest
+    if [ "$i" -ge "$lf" ] && podman logs "$CONTAINER" 2>&1 | grep 'load_failed' >/dev/null 2>&1; then
       warn "load_failed in the container log (after ${i}s) — exiting early, the log tail:"
       podman logs --tail 30 "$CONTAINER" 2>&1 | tail -30 || true
       return 1
