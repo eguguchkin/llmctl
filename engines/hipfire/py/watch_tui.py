@@ -175,7 +175,7 @@ def parse_done_line(buf):
 
 def spec_conf_compact(facet):
     # @returns string  # the load summary's spec facet compressed to
-    #   «<имя> K=<N>» / «<имя> block=<N>» («qwen4 native mtp K=7, …» →
+    #   "<name> K=<N>" / "<name> block=<N>" ("qwen4 native mtp K=7, …" →
     #   «mtp K=7»; «dflash (draft …, block 8)» → «dflash block=8» — the
     #   dflash facet carries no K=, EXP-016 2026-11-24; layout §1 — the
     #   short form, the full facet stays in the Logs); neither K= nor
@@ -328,7 +328,7 @@ def compose_scheme(health, stats_json, metrics, summary,
         tau_done = (done or (None, None))[1]
         k = spec_draft_k((summary or {}).get('spec'))
         spec_pct = (tau_done / k * 100.0) if tau_done is not None and k else None
-    # slots — the REAL parallelism (layout §1 «N = параллелизм»):
+    # slots — the REAL parallelism (layout §1 "N = the parallelism"):
     #     multi-slot — the slot tape; standard — 1 (the engine decodes one
     #     request, slot_concurrency=1 — mod.rs:1991; it used to show the
     #     config tape «4 ×» — read as 4-way parallelism, the user's
@@ -344,14 +344,14 @@ def compose_scheme(health, stats_json, metrics, summary,
         slots = tape if ms else 1
     ctx_tape = tape if (tape is not None and not ms and tape != 1) else None
     lanes = (summary or {}).get('lanes')
-    if lanes:                               # fix:w40-lanes — fn-lanes = реальный параллелизм (саппресс «ленты» standby-конфига multi-slot)
+    if lanes:                               # fix:w40-lanes — fn-lanes = the real parallelism (suppresses the multi-slot standby config's "tape")
         slots, ctx_tape = lanes, None
     tau = (_div(w.get(K_TAU_S), w.get(K_TAU_C))
            if w.get(K_TAU_C) else None)
     return {
         'uptime_sec': uptime,
         'spec_conf': spec_conf_compact((summary or {}).get('spec')),
-        # slots — РЕАЛЬНЫЙ параллелизм (см. выше); ctx_tape — tape на standard
+        # slots — the REAL parallelism (see above); ctx_tape — the tape on standard
         'slots': slots,
         'ctx_tape': ctx_tape,
         'ctx_tokens': lc.get('max_seq'),
@@ -372,7 +372,7 @@ def compose_scheme(health, stats_json, metrics, summary,
         'queue_depth': sj.get('queue_depth'),
         'queue_capacity': m.get(K_QCAP),
         'ttft_s': (ttft / 1000.0) if ttft is not None else None,
-        'ttft_win': ttft_win,  # v2 c1+c2: the dual «контейнер (avg) · сессия (win)»
+        'ttft_win': ttft_win,  # v2 c1+c2: the dual "container (avg) · session (win)"
         'gen_total': m.get(K_COMPLETION),
     }
 
@@ -406,7 +406,7 @@ class HipfireEng:
         self._ms_route = False    # a multi-slot route (e1): the histograms = a wall fallback → «—»
         # The Hold carriers (the W3.3 consolidation of W3.2.2/3/4; the
         # frame's Hold):
-        self.h_gen = watch_frame.Hold()      # gen-средн
+        self.h_gen = watch_frame.Hold()      # gen-avg
         self.h_pf_avg = watch_frame.Hold()   # prefill-avg
         self.h_pf_last = watch_frame.Hold()  # prefill-last
         self.h_ttft = watch_frame.Hold()     # the ttft window (dual)
@@ -565,7 +565,7 @@ class HipfireEng:
         self._summary['lanes'] = parse_lanes(lines)   # fix:w40-lanes
         route = dict(self._summary)
         route['model'] = self.health.get('model') or ''
-        # the done line — gen-посл (a lag ≤1 tick: route_conf runs after
+        # the done line — gen-last (a lag ≤1 tick: route_conf runs after
         #     apply_tick); the line unchanged/the buffer rotated → the
         #     cache keeps it
         self._done = parse_done_line(buf) or self._done  # fix:w33-done-parse
@@ -630,7 +630,7 @@ def selfcheck_engine():
     # spec facet compression, the draft aggregate (empty/the aggregate/no
     # field), the scheme v2 W3.3 (the active window: the gen-avg
     # lat−ttft, the mean-of-rates prefill, the ttft dual, the τ window,
-    # the done-line gen-посл), the done-parse (the [req anchor, the bench
+    # the done-line gen-last), the done-parse (the [req anchor, the bench
     # isolation, the rotation), the pulses (unchanged), the v2 hold
     # semantics (the Δcount gates, the seed (a), the recreate), the
     # slot-branch (e1), the dead-server branch, the plain pins, the empty
@@ -653,73 +653,73 @@ def selfcheck_engine():
     fx_log = open(os.path.join(fx, 'watch_log.txt')).read().splitlines()
 
     # ── the health-JSON parser: the live /health fixture (0.4.7, mq4-xts) ──
-    ck('health fixture: status ok + модель mq4-xts',
+    ck('health fixture: status ok + the mq4-xts model',
        fx_h.get('status') == 'ok' and fx_h.get('model') == 'qwen3.8:27b-mq4-xts')
-    ck('health fixture: healthy (loading_model пуст)', healthy(fx_h) is True)
+    ck('health fixture: healthy (loading_model empty)', healthy(fx_h) is True)
 
     # ── the parsers' edges: garbage/non-object/None → {} (no crash) ────────
-    ck('parse_health: мусор/пусто → {}',
+    ck('parse_health: garbage/empty → {}',
        parse_health('garbage') == {} and parse_health('') == {})
-    ck('parse_health: не-объект (массив) → {}', parse_health('[1,2]') == {})
-    ck('parse_stats: мусор/пусто → {}', parse_stats_json('') == {}
+    ck('parse_health: a non-object (an array) → {}', parse_health('[1,2]') == {})
+    ck('parse_stats: garbage/empty → {}', parse_stats_json('') == {}
        and parse_stats_json('not json') == {})
 
     # ── the load summary parser: the REAL ` | ` format (recon-live §3) ─────
     r = parse_summary(fx_log)
-    ck('summary fixture: spec-фасет verbatim (mtp K=7, n-gram)',
+    ck('summary fixture: the spec facet verbatim (mtp K=7, n-gram)',
        r['spec'] == 'qwen4 native mtp K=7, n-gram copy lane on')
     ck('summary fixture: kv «q8 (vmm backend, automatic)»',
        r['kv'] == 'q8 (vmm backend, automatic)')
-    ck('summary fixture: context 262144 (хвост-скобки фасета вне значения)',
+    ck('summary fixture: context 262144 (the facet trailing brackets are outside the value)',
        r['ctx'] == '262144')
-    ck('summary: строки нет → все "" (до загрузки — норма)',
+    ck('summary: no line → all "" (before the load — normal)',
        parse_summary(['boot', 'listening']) ==
        {'spec': '', 'kv': '', 'ctx': ''})
     r2 = parse_summary(fx_log + [
         '2026-11-23 08:00:00 [INFO] hipfire load summary: m2.gguf (qwen4) '
         '| spec: plain | kv: q4 | context: 163840 (user-set) | placement: x | prefill: y'])
-    ck('summary: последний побеждает (recreate)', r2 == {'spec': 'plain', 'kv': 'q4',
+    ck('summary: the last one wins (recreate)', r2 == {'spec': 'plain', 'kv': 'q4',
                                                          'ctx': '163840'})
     r3 = parse_summary([
         '2026-11-24T09:14:51.123456789+03:00 '
         '2026-11-24 09:14:50 [INFO] hipfire load summary: '
         'qwen3.8-27b-mq4-xts (qwen4) | spec: qwen4 native mtp K=7, '
         'n-gram copy lane on | kv: q8 (vmm) | context: 262144'])
-    ck('summary: строка С podman-штампом (+offset-форма, живая EXP-014) → '
-       'spec фасет извлечён (парсер prefix-агностичен: substring-guard + '
-       're.search, ^-якорей нет — W3.2.1 приёмка)',
+    ck('summary: a line WITH a podman stamp (the +offset form, live EXP-014) '
+       '→ the spec facet extracted (the parser is prefix-agnostic: a '
+       'substring guard + re.search, no ^ anchors — the W3.2.1 acceptance)',
        r3['spec'] == 'qwen4 native mtp K=7, n-gram copy lane on'
        and r3['kv'] == 'q8 (vmm)' and r3['ctx'] == '262144'
        and spec_conf_compact(r3['spec']) == 'mtp K=7')
 
     # ── the spec facet compression (layout §1: «mtp K=7») ──────────────────
-    ck('spec_conf: фасет сжимается до «mtp K=7»',
+    ck('spec_conf: the facet compacts to "mtp K=7"',
        spec_conf_compact('qwen4 native mtp K=7, n-gram copy lane on') == 'mtp K=7')
-    ck('spec_conf: без K= → фасет verbatim (старый образ)',
+    ck('spec_conf: without K= → the facet verbatim (an old image)',
        spec_conf_compact('plain') == 'plain')
-    ck('spec_conf: пусто → "" (рендер «—»)', spec_conf_compact('') == '')
+    ck('spec_conf: empty → "" (renders as "-")', spec_conf_compact('') == '')
 
     # ── lanes (fix:w40-lanes): the staging boot line → the real parallelism ─
-    ck('parse_lanes: «fn-lanes staged … lanes=4» → 4 (last wins), без строки → None',
+    ck('parse_lanes: "fn-lanes staged … lanes=4" → 4 (last wins), no line → None',
        parse_lanes(['boot', 'qwen4 fn-lanes staged: topology=single lanes=4 row_budget=4',
                     'qwen4 fn-lanes staged: topology=single lanes=2 row_budget=4']) == 2
        and parse_lanes(['boot', 'listening']) is None)
     sch_l = compose_scheme(fx_h, fx_s, fx_m,
                            dict(parse_summary(fx_log), lanes=4))
-    ck('scheme lanes=4: slots=4 (реальный параллелизм), ctx_tape=None '
-       '(«tape» standby-конфига multi-slot саппрессится)',
+    ck('scheme lanes=4: slots=4 (the real parallelism), ctx_tape=None '
+       '(the multi-slot standby config "tape" is suppressed)',
        sch_l['slots'] == 4 and sch_l['ctx_tape'] is None)
 
     # ── the draft aggregate (fix:w32-draft-agg) ────────────────────────────
-    ck('draft-агрегат: пусто (прод-арбитраж) → None → «—»',
+    ck('draft aggregate: empty (the prod arbitration) → None → "-"',
        draft_acceptance_pct(fx_s) is None)
-    ck('draft-агрегат: Σaccepted/Σoffered по позициям (60+30)/(100+50) = 60.0',
+    ck('draft aggregate: Σaccepted/Σoffered per position (60+30)/(100+50) = 60.0',
        abs(draft_acceptance_pct({'draft_positions': [
            {'offered': 100, 'accepted': 60},
            {'offered': 50, 'accepted': 30}]}) - 60.0) < 1e-9)
-    ck('draft-агрегат: поля нет (старый образ) → None',
+    ck('draft aggregate: no field (an old image) → None',
        draft_acceptance_pct({}) is None)
-    ck('draft-агрегат: Σoffered=0 → None (деление на 0)',
+    ck('draft aggregate: Σoffered=0 → None (division by 0)',
        draft_acceptance_pct({'draft_positions': [{'offered': 0, 'accepted': 0}]})
        is None)
 
@@ -733,75 +733,78 @@ def selfcheck_engine():
            K_PREFILL_C: 2.0, K_TAU_S: 4.9, K_TAU_C: 1.0}
     sch = compose_scheme(fx_h, fx_s, fx_m, parse_summary(fx_log),
                          window=w_f, done=(55.6, 4.91))
-    ck('scheme fixture: конфиг — uptime 3138, slots 1 (standard: реальный '
-       'параллелизм, mod.rs:1991) + tape 4 из caps, ctx 262144, kv q8 (vmm), '
+    ck('scheme fixture: the config — uptime 3138, slots 1 (standard: the real '
+       'parallelism, mod.rs:1991) + tape 4 from caps, ctx 262144, kv q8 (vmm), '
        'spec «mtp K=7»',
        sch['uptime_sec'] == 3138 and sch['slots'] == 1
        and sch['ctx_tape'] == 4
        and sch['ctx_tokens'] == 262144 and sch['kv_mode'] == 'q8 (vmm)'
        and sch['spec_conf'] == 'mtp K=7')
-    ck('scheme v2 (амendment 11): одиночный запрос — gen-средн '
-       '150/(2800ms/1000) = 53.57 (НЕ 150/300c = 0.5 — wall не знаменатель); '
-       'gen-посл = done-line 55.6 (НЕ recent_tok_s 24.6 — анти-пин источника)',
+    ck('scheme v2 (amendment 11): a single request — gen-avg '
+       '150/(2800ms/1000) = 53.57 (NOT 150/300s = 0.5 — wall is not the '
+       'denominator); gen-last = the done-line 55.6 (NOT recent_tok_s 24.6 '
+       '— the anti-pin of the source)',
        abs(sch['gen_avg'] - 150 / 2.8) < 1e-9
        and sch['gen_last'] == 55.6)
-    ck('scheme v2: prefill-avg = mean-of-rates гистограммы 1000/2 = 500.0 '
-       '(Σprefill-времени нет — оговорка §5 v2); "last" сырьём None '
-       '(тиковый Δ кладёт apply_tick)',
+    ck('scheme v2: prefill-avg = the mean-of-rates of the histogram 1000/2 = '
+       '500.0 (no Σprefill-time — the §5 v2 caveat); "last" is None raw '
+       '(the per-tick Δ is placed by apply_tick)',
        abs(sch['prefill_avg'] - 500.0) < 1e-9
        and sch['prefill_last'] is None)
-    ck('scheme fixture: cache 9000 of 12000, 75.0 % (prompt ВКЛЮЧАЕТ cached — OQ-1)',
+    ck('scheme fixture: cache 9000 of 12000, 75.0 % (the prompt INCLUDES cached — OQ-1)',
        sch['cache_cached'] == 9000.0 and sch['cache_total'] == 12000.0
        and abs(sch['cache_pct'] - 75.0) < 1e-9)
     ck('scheme fixture: accepted 70.1 % — fallback tau/K (draft_positions [] '
-       'на сериале — fn_batch lane-only, EXP-016 2026-11-24; done tau 4.91, '
-       'K=7 из фасета; параллельный: точный Σ/Σ приоритетен), τ 4.9 '
-       '(session 4.9/1; согласованность: done tau 4.91 == hist mean 9.82/2)',
+       'on the serial — fn_batch lane-only, EXP-016 2026-11-24; done tau '
+       '4.91, K=7 from the facet; parallel: the exact Σ/Σ takes priority), '
+       'τ 4.9 (session 4.9/1; the consistency: done tau 4.91 == the hist '
+       'mean 9.82/2)',
        sch['spec_pct'] is not None
        and abs(sch['spec_pct'] - 4.91 / 7 * 100) < 1e-9
        and abs(sch['tau'] - 4.9) < 1e-9)
     ck('scheme fixture: queue 0 of 4 (depth /stats + capacity /metrics)',
        sch['queue_depth'] == 0 and sch['queue_capacity'] == 4.0)
-    ck('spec_conf_compact: dflash-фасет сжимается («block N» без K=)',
+    ck('spec_conf_compact: a dflash facet compacts ("block N" without K=)',
        spec_conf_compact('dflash (draft qwen38-27b-dflash-mq4.hfq, block 8)')
        == 'dflash block=8')
-    ck('spec_draft_k: K= / block N / без спекулятора',
+    ck('spec_draft_k: K= / block N / no speculator',
        spec_draft_k('qwen4 native mtp K=7, n-gram copy lane on') == 7
        and spec_draft_k('dflash (draft q.hfq, block 8)') == 8
        and spec_draft_k('off (no speculator armed)') is None)
-    ck('sum_done_windows: Σокон done-строк фикстуры = 123',
+    ck('sum_done_windows: the Σwindows of the fixtures done lines = 123',
        sum_done_windows(fx_log) == 123)
     eng4 = HipfireEng()
     eng4.hist['drafts'].append(0)
     eng4.route_conf(fx_log)
     eng4.route_conf(fx_log + ['[req chatcmpl-e16] drafter=mtp tau=5.0 '
                               'tok/s=60.0 decode (100 tok, 33 windows)'])
-    ck('серийный drafts-пульс: route_conf патчит hist нового окна (33 цикл)',
+    ck('the serial drafts pulse: route_conf patches the hist of the new window (33 cycles)',
        eng4.hist['drafts'][-1] == 33)
-    ck('scheme fixture: generatedерировано 5000, accepted = prompt 12000 (включает '
-       'cached — семантика hipfire); device_lost не в схеме hipfire',
+    ck('scheme fixture: generated 5000, accepted = prompt 12000 (includes '
+       'cached — the hipfire semantics); device_lost is not in the hipfire '
+       'scheme',
        sch['gen_total'] == 5000.0 and sch['in_total'] == 12000.0
        and 'device_lost' not in sch)
-    ck('scheme: /metrics пуст → in_total None (базовый ряд без «accepted»)',
+    ck('scheme: /metrics empty → in_total None (the base row without "accepted")',
        (lambda s: s['in_total'] is None)(
            compose_scheme(fx_h, fx_s, {}, parse_summary(fx_log))))
-    ck('scheme fixture: cache RAM/диск «—» (env-шва нет — батарея без stub)',
+    ck('scheme fixture: the cache RAM/disk "-" (no env seam — the battery without a stub)',
        sch['cache_ram'] == '' and sch['cache_disk'] == '')
-    ck('scheme: /metrics пуст (сбой только metrics) → метрики «—», конфиг жив',
+    ck('scheme: /metrics empty (only metrics fails) → the metrics "-", the config alive',
        (lambda s: s['cache_pct'] is None and s['tau'] is None
         and s['gen_avg'] is None and s['spec_conf'] == 'mtp K=7'
         and s['queue_capacity'] is None)(
            compose_scheme(fx_h, fx_s, {}, parse_summary(fx_log))))
-    ck('scheme: пустой /stats (старый образ R-4) → uptime/gen/queue «—», '
-       'конфиг из лога/caps жив',
+    ck('scheme: an empty /stats (an old image R-4) → uptime/gen/queue "-", '
+       'the config from the log/caps alive',
        (lambda s: s['uptime_sec'] is None and s['gen_avg'] is None
         and s['gen_last'] is None and s['queue_depth'] is None
         and s['spec_conf'] == 'mtp K=7' and s['slots'] == 1
         and s['ctx_tape'] == 4)(
            compose_scheme(fx_h, {}, fx_m, parse_summary(fx_log))))
-    ck('scheme: health без полей → slots «—», не краш',
+    ck('scheme: health without fields → slots "-", no crash',
        compose_scheme({}, {}, {}, {})['slots'] is None)
-    ck('scheme: деление на 0 (пустые counters до первого done) → None',
+    ck('scheme: division by 0 (empty counters before the first done) → None',
        compose_scheme(fx_h, fx_s, watch_frame.parse_metrics(
            'hipfire_prompt_tokens_total 0\n'
            'hipfire_cached_prompt_tokens_total 0\n'), {})['cache_pct'] is None)
@@ -809,11 +812,11 @@ def selfcheck_engine():
     # ── the cache budgets from the config (the env seam's arguments; the disk used — a scan) ─
     sch_b = compose_scheme(fx_h, fx_s, fx_m, {},
                            12884901888, 34359738368, 3435973837)
-    ck('бюджеты из конфига (W3.2.1 п.5): RAM «12.0 GiB (budget)», диск '
-       'used+бюджет «3.2 / 32.0 GiB (budget)»',
+    ck('the budgets from the config (W3.2.1 item 5): RAM "12.0 GiB '
+       '(budget)", disk used+budget "3.2 / 32.0 GiB (budget)"',
        sch_b['cache_ram'] == '12.0 GiB (budget)'
        and sch_b['cache_disk'] == '3.2 / 32.0 GiB (budget)')
-    ck('бюджет диска без used → бюджет-only; used без бюджета → only used',
+    ck('a disk budget without used → budget-only; used without a budget → only used',
        compose_scheme(fx_h, fx_s, fx_m, {}, None, 34359738368,
                       None)['cache_disk'] == '32.0 GiB (budget)'
        and compose_scheme(fx_h, fx_s, fx_m, {}, None, None,
@@ -824,22 +827,24 @@ def selfcheck_engine():
     #     gen-avg's denominator = Σdecode-ms (lat−ttft), the /stats uptime
     #     is not part of it
     w_2min = {K_COMPLETION: 300.0, K_LAT_S: 6480.0, K_TTFT_S: 480.0}
-    ck('v2 «2 min работы из 5» ≡ «5 min непрерывных»: 300/(6480−480)/1000 = '
-       'ровно 50.0 при любом uptime /stats (анти-пин lifetime-знаменателя)',
+    ck('v2 "2 min of work out of 5" ≡ "5 min continuous": 300/(6480−480)/1000 '
+       '= exactly 50.0 at any /stats uptime (the anti-pin of the lifetime '
+       'denominator)',
        compose_scheme(fx_h, {'uptime_sec': 120}, fx_m, {}, window=w_2min)
        ['gen_avg'] == 50.0
        and compose_scheme(fx_h, {'uptime_sec': 300}, fx_m, {}, window=w_2min)
        ['gen_avg'] == 50.0
        and compose_scheme(fx_h, {'uptime_sec': 99999}, fx_m, {},
                           window=w_2min)['gen_avg'] == 50.0)
-    ck('v2 prefill-avg: mean-of-rates по запросам сессии (1000/2 = 500, '
-       '2000/4 = 500 — агрегатор ≠ ratio-of-sums, оговорка A5/§5 v2)',
+    ck('v2 prefill-avg: mean-of-rates over the session requests (1000/2 = '
+       '500, 2000/4 = 500 — the aggregator ≠ ratio-of-sums, the A5/§5 v2 '
+       'caveat)',
        compose_scheme(fx_h, fx_s, fx_m, {}, window={
            K_PREFILL_S: 1000.0, K_PREFILL_C: 2.0})['prefill_avg'] == 500.0
        and compose_scheme(fx_h, fx_s, fx_m, {}, window={
            K_PREFILL_S: 2000.0, K_PREFILL_C: 4.0})['prefill_avg'] == 500.0)
-    ck('v2 fail-visible: Δ(lat−ttft) ≤ 0 (расхождение счётчиков апстрима) '
-       '→ gen-средн «—» (не тихая ложь); Δcount=0 → «—» (session пусто)',
+    ck('v2 fail-visible: Δ(lat−ttft) ≤ 0 (an upstream counter divergence) → '
+       'gen-avg "-" (not a silent lie); Δcount=0 → "-" (session empty)',
        compose_scheme(fx_h, fx_s, fx_m, {}, window={
            K_COMPLETION: 150.0, K_LAT_S: 200.0,
            K_TTFT_S: 300.0})['gen_avg'] is None
@@ -850,48 +855,48 @@ def selfcheck_engine():
     eng = HipfireEng()
     snap1 = {'engine_ok': True, 'metrics': fx_m, 'stats_json': fx_s}
     d1 = eng.apply_tick(snap1)
-    ck('пульс тик1: базы нет → все None',
+    ck('pulse tick1: no base → all None',
        d1 == {'prefill': None, 'decode': None, 'drafts': None})
     m2 = dict(fx_m)
     m2[K_COMPLETION] = 5300.0
     m2[K_PROMPT] = 12500.0
     snap2 = {'engine_ok': True, 'metrics': m2, 'stats_json': fx_s}
     d2 = eng.apply_tick(snap2)
-    ck('пульс тик2 (done-движение): decode +300, prefill +500 '
-       '(Δprompt−cached: cached стоит), spec-циклы стоят → drafts 0',
+    ck('pulse tick2 (done movement): decode +300, prefill +500 '
+       '(Δprompt−cached: cached stands), the spec cycles stand → drafts 0',
        d2 == {'prefill': 500, 'decode': 300, 'drafts': 0})
     sj3 = dict(fx_s, spec_cycles=10)
     snap3 = {'engine_ok': True, 'metrics': m2, 'stats_json': sj3}
     d3 = eng.apply_tick(snap3)
-    ck('пульс тик3: done-пульс drafts +10 = Δspec_cycles из /stats '
+    ck('pulse tick3: the done pulse drafts +10 = Δspec_cycles from /stats '
        '(fix:w3-r1-cycles)',
        d3 == {'prefill': 0, 'decode': 0, 'drafts': 10})
     m_c = dict(m2)
     m_c[K_PROMPT] = 13000.0
     m_c[K_CACHED] = 9500.0   # prompt and cached move together (cache hits)
     dc = eng.apply_tick({'engine_ok': True, 'metrics': m_c, 'stats_json': sj3})
-    ck('пульс: cache-хиты НЕ считаются prefill-работой (prompt+500, cached+500 '
+    ck('pulse: cache hits do NOT count as prefill work (prompt+500, cached+500 '
        '→ prefill 0)',
        dc == {'prefill': 0, 'decode': 0, 'drafts': 0})
     m_n = dict(m_c)
     m_n[K_PROMPT] = 12000.0  # Δ(prompt−cached) < 0 — never happens on a live one
     dn = eng.apply_tick({'engine_ok': True, 'metrics': m_n, 'stats_json': sj3})
-    ck('пульс: отрицательный Δ(prompt−cached) → None (recreate/reset), '
-       'decode/drafts — обычные дельты (0)',
+    ck('pulse: a negative Δ(prompt−cached) → None (recreate/reset), '
+       'decode/drafts — ordinary deltas (0)',
        dn['prefill'] is None and dn['decode'] == 0 and dn['drafts'] == 0)
     df = eng.apply_tick({'engine_ok': True, 'metrics': None, 'stats_json': sj3})
-    ck('пульс: сбой /metrics → decode/prefill reset, draft-пульс живёт '
-       '(источник /stats)',
+    ck('pulse: a /metrics failure → decode/prefill reset, the draft pulse '
+       'lives (the /stats source)',
        df == {'prefill': None, 'decode': None, 'drafts': 0})
     sj_neg = dict(fx_s, spec_cycles=3)   # a recreate → Δ < 0
     dx = eng.apply_tick({'engine_ok': True, 'metrics': m2, 'stats_json': sj_neg})
     do = eng.apply_tick({'engine_ok': True, 'metrics': m2, 'stats_json': {}})
-    ck('пульс: отрицательный Δspec_cycles (recreate) → None; /stats без '
-       'поля (старый образ) → None («—»), не краш',
+    ck('pulse: a negative Δspec_cycles (recreate) → None; /stats without '
+       'the field (an old image) → None ("-"), no crash',
        dx['drafts'] is None and do['drafts'] is None)
     eng.apply_tick({'engine_ok': False})
     r4 = eng.apply_tick({'engine_ok': True, 'metrics': m2, 'stats_json': fx_s})
-    ck('пульс: мёртвый тик — reset всех баз; после поднятия ложных дельт нет',
+    ck('pulse: a dead tick — all bases reset; after the raise no false deltas',
        r4 == {'prefill': None, 'decode': None, 'drafts': None})
 
     # ── W3.3 v2: the hold semantics (the W3.2.2/3/4 consolidation, the Δcount gates) ──
@@ -911,45 +916,45 @@ def selfcheck_engine():
     s1 = sch_v2()
     eng2.apply_tick({'engine_ok': True, 'metrics': fx_m, 'stats_json': fx_s,
                      'scheme': s1})
-    ck('hold v2 seed (амendment 10, (а)): тик1 — база session, Δcount None → '
-       'все ряды «—» (старт при простое; seed НЕ делается)',
+    ck('hold v2 seed (amendment 10, (a)): tick1 — the session base, Δcount '
+       'None → all rows "-" (a start at idle; NO seed is made)',
        all(s1[k] is None for k in s1))
     s2 = sch_v2()
     s2.update({'gen_avg': 50.0, 'prefill_avg': 1000.0, 'prefill_last': 1000.0,
-               'ttft_win': 0.48, 'tau': 5.0})  # сырые compose_scheme тика работы
+               'ttft_win': 0.48, 'tau': 5.0})  # the raw compose_scheme of a work tick
     eng2.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s2})
-    ck('hold v2 тик с работой (Δlat/pf/ttft/tau count>0): все ряды приняты',
+    ck('hold v2 a tick with work (Δlat/pf/ttft/tau count>0): all rows accepted',
        s2['gen_avg'] == 50.0 and s2['prefill_avg'] == 1000.0
        and s2['prefill_last'] == 1000.0 and s2['ttft_win'] == 0.48
        and s2['tau'] == 5.0)
     s3 = sch_v2()  # a quiet tick: the session did not move → raw «—» (0/0)
     eng2.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s3})
-    ck('hold v2 тихий тик (амendment 7): ДЕРЖИТ все ряды точно (не «—», '
-       'не пересчёт; Δcount=0 — «завершённых нет»)',
+    ck('hold v2 a quiet tick (amendment 7): HOLDS all rows exactly (not "-", '
+       'not a recalculation; Δcount=0 — "no completions")',
        s3['gen_avg'] == 50.0 and s3['prefill_avg'] == 1000.0
        and s3['prefill_last'] == 1000.0 and s3['ttft_win'] == 0.48
        and s3['tau'] == 5.0)
     s4 = sch_v2()
     eng2.apply_tick({'engine_ok': True, 'metrics': None, 'stats_json': fx_s,
                      'scheme': s4})
-    ck('hold v2 fail-тик /metrics: держит (база session сохраняется — '
-       'reset только recreate)',
+    ck('hold v2 a /metrics fail tick: holds (the session base is kept — '
+       'only recreate resets)',
        s4['gen_avg'] == 50.0 and s4['prefill_last'] == 1000.0
        and s4['ttft_win'] == 0.48 and s4['tau'] == 5.0)
     eng2.apply_tick({'engine_ok': False})  # a recreate → a session+holds reset
     s5 = sch_v2()
     eng2.apply_tick({'engine_ok': True, 'metrics': fx_m, 'stats_json': fx_s,
                      'scheme': s5})
-    ck('hold v2 после recreate (амendment 13): кэши сброшены → «—»; '
-       'база перефиксируется без ложных дельт',
+    ck('hold v2 after a recreate (amendment 13): the caches dropped → "-"; '
+       'the base re-fixes without false deltas',
        all(s5[k] is None for k in s5))
     s6 = sch_v2()
     s6.update({'gen_avg': 53.6})
     eng2.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s6})
-    ck('hold v2 после recreate на тике работы: свежее accepted (перефиксация)',
+    ck('hold v2 after a recreate on a work tick: a fresh accepted (the re-fix)',
        s6['gen_avg'] == 53.6)
 
     # ── W3.3 e1: the slot-branch (multi_slot «—» without fallbacks) ─────────
@@ -962,10 +967,10 @@ def selfcheck_engine():
                'prefill_last': 1000.0, 'ttft_win': 0.48, 'tau': 5.0})
     eng3.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s7})
-    ck('slot-branch (амendment 6/A3 + fix 2: предикат — route multi-slot из '
-       'caps.mode, НЕ slots>1 — slots = ёмкость очереди): gen-средн/посл/'
-       'prefill/τ ровно «—» (hist = wall-fallback / done-строк нет / не '
-       'кормится), ttft-окно жив (per-attempt)',
+    ck('the slot branch (amendment 6/A3 + fix 2: the predicate is the '
+       'multi-slot route from caps.mode, NOT slots>1 — slots = the queue '
+       'capacity): gen-avg/last/prefill/τ exactly "-" (hist = wall-fallback '
+       '/ no done lines / not fed), the ttft window alive (per-attempt)',
        s7['gen_avg'] is None and s7['gen_last'] is None
        and s7['prefill_avg'] is None and s7['prefill_last'] is None
        and s7['ttft_win'] == 0.48 and s7['tau'] is None)
@@ -982,41 +987,43 @@ def selfcheck_engine():
                'prefill_last': 1000.0, 'ttft_win': 0.48, 'tau': 5.0})
     eng5.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s8})
-    ck('27b-single регресс (fix 2): standard-route при слотах 4 — все ряды '
-       'живые (gen-средн/посл, prefill, τ, ttft; прежний предикат slots>1 '
-       'валидил их на одиночных профилях)',
+    ck('the 27b-single regression (fix 2): a standard-route at slots 4 — all '
+       'rows alive (gen-avg/last, prefill, τ, ttft; the old slots>1 predicate '
+       'validated them on the single profiles)',
        s8['gen_avg'] == 50.0 and s8['gen_last'] == 55.6
        and s8['prefill_avg'] == 1000.0 and s8['prefill_last'] == 1000.0
        and s8['ttft_win'] == 0.48 and s8['tau'] == 5.0)
 
-    # ── W3.3: the done-parse (the gen-посл from the log; the bench isolation; the rotation) ─
+    # ── W3.3: the done-parse (the gen-last from the log; the bench isolation; the rotation) ─
     done_ln = ('2026-11-23T07:13:10.900000000Z 2026-11-23 07:13:10 [INFO] '
                '[req chatcmpl-2-4548] drafter=mtp tau=4.91 tok/s=55.6 decode '
                '(728 tok, 123 windows)')
-    ck('done-parse (амendment 5): fixture-строка → (55.6, 4.91); лог-фикстура '
-       '→ та же пара; tau-line == hist mean (согласованность фикстуры)',
+    ck('done-parse (amendment 5): a fixture line → (55.6, 4.91); the log '
+       'fixture → the same pair; the tau-line == the hist mean (the fixture '
+       'consistency)',
        parse_done_line([done_ln]) == (55.6, 4.91)
        and parse_done_line(fx_log) == (55.6, 4.91)
        and abs(4.91 - 9.82 / 2) < 1e-9)
-    ck('done-parse: буфер без [req → None (multi_slot by design / старт); '
-       'bench-синтетика «inference τ=13.18» НЕ матчится (якорь [req)',
+    ck('done-parse: a buffer without [req → None (multi_slot by design / a '
+       'start); the bench synthetic "inference τ=13.18" does NOT match (the '
+       '[req anchor)',
        parse_done_line(['boot', 'listening']) is None
        and parse_done_line(['… inference τ=13.18 (bench) …']) is None)
-    ck('done-parse: done-строка РАНЬШЕ bench-строки — берётся [req-строка '
-       '(якорь изолирует bench, не режет done)',
+    ck('done-parse: a done line EARLIER than the bench line — the [req line '
+       'is taken (the anchor isolates bench, does not cut done)',
        parse_done_line([done_ln,
                         '2026-11-23 07:14:00 [INFO] inference τ=13.18'])
        == (55.6, 4.91))
     eng4 = HipfireEng()
     eng4.route_conf([done_ln])
     eng4.route_conf(['a routine line — the buffer rotated it out'])  # the done line rotated out
-    ck('done-parse: ротация буфера НЕ сбрасывает cache (hold до следующей done)',
+    ck('done-parse: a buffer rotation does NOT reset the cache (hold until the next done)',
        eng4._done == (55.6, 4.91))
 
     # ── the dead-server branch + rows/plain on the fixture numbers ─────────
     ep = watch_frame.CommonEnginePanel(); ep.bind(watch_frame.Glyphs(True))
     mp = watch_frame.MetricsPanel(); mp.bind(watch_frame.Glyphs(True))
-    ck('rows: мёртвый сервер — ровно «unreachable» (обе панели), plain пуст',
+    ck('rows: a dead server — exactly "unreachable" (both panels), plain empty',
        ep.rows({'engine_ok': False}) == [('unreachable', '')]
        and mp.rows({'engine_ok': False}) == [('unreachable', '')]
        and ep.plain_lines({'engine_ok': False}, '12:00:00') == []
@@ -1025,24 +1032,24 @@ def selfcheck_engine():
             'stats_json': fx_s, 'metrics': fx_m, 'scheme': sch,
             'gpu': None, 'cpu_t': None,
             'mem': {'available_gib': 45.2, 'total_gib': 60.4}}
-    ck('шапка: `lctl watch │ hipfire · <ext-ip>:<порт> · <модель>` целиком '
-       '(лейаут §1, W3.2.2; статус-бар каркаса с addr-сегментом)',
+    ck('header: `lctl watch │ hipfire · <ext-ip>:<port> · <model>` whole '
+       '(the §1 layout, W3.2.2; the frames status bar with the addr segment)',
        (lambda l: l == 'lctl watch │ hipfire · 10.0.0.9:11435 · '
         'qwen3.8:27b-mq4-xts')(watch_frame.status_bar_layout(
             140, 2, 'hipfire', 'qwen3.8:27b-mq4-xts', False,
             addr='10.0.0.9:11435')[0]))
-    ck('rows движок: лейблы == константам каркаса (плоские ряды §1, без '
-       'подзаголовка Конфигурация; Device lost скрыт — источника нет)',
+    ck('engine rows: the labels == the frame constants (flat §1 rows, no '
+       'Configuration subtitle; Device lost hidden — no source)',
        [x[0] for x in ep.rows(snap)] == list(watch_frame.ENGINE_ROWS))
-    ck('rows метрики: лейблы == константе METRICS_ROWS (7 рядов §1)',
+    ck('metrics rows: the labels == the METRICS_ROWS constant (7 §1 rows)',
        [x[0] for x in mp.rows(snap)] == list(watch_frame.METRICS_ROWS))
-    ck('plain движок (полный пин формата W3.2/W3.3: standard — параллелизм 1 '
-       '+ «(tape 4)» из serve.multi_slot_slots)',
+    ck('plain engine (the full W3.2/W3.3 format pin: standard — parallelism 1 '
+       '+ "(tape 4)" from serve.multi_slot_slots)',
        ep.plain_lines(snap, '12:00:00')[0] ==
        '12:00:00 [engine] uptime 52 min | spec mtp K=7'
        ' | ctx 1 × 262 144 tok (tape 4) | kv q8 (vmm) | cache-ram — | cache-disk —')
-    ck('plain метрики (полный пин формата W3.3 v2: gen-посл = done 55.6, '
-       'ttft dual, τ-окно)',
+    ck('plain metrics (the full W3.3 v2 format pin: gen-last = done 55.6, '
+       'the ttft dual, the τ window)',
        mp.plain_lines(snap, '12:00:00')[0] ==
        '12:00:00 [metrics] gen 53.6 (avg) · 55.6 (last) tok/s'
        ' | prefill 500.0 (avg) · — (last) tok/s'
@@ -1050,8 +1057,8 @@ def selfcheck_engine():
        ' | spec accepted 70.1 % · τ 4.9 tok/cycle | queue 0 of 4 requests'
        ' | ttft 0.24 s (avg) · 0.20 s (win)'
        ' | generated 5.0k tok · accepted 12.0k')
-    ck('plain: dead /metrics — метрики «—», конфиг жив (тик не dead; '
-       'gen-посл = done жив, dual-часть "win" «—»)',
+    ck('plain: a dead /metrics — the metrics "-", the config alive (the tick '
+       'is not dead; gen-last = done alive, the dual "win" part "-")',
        mp.plain_lines(dict(snap, metrics=None,
                            scheme=compose_scheme(fx_h, fx_s, {},
                                                  parse_summary(fx_log),
@@ -1063,11 +1070,11 @@ def selfcheck_engine():
 
     # ── the entry point's panel composition + the layout rows ──────────────
     panels = build_panels()
-    ck('панели точки входа: [Движок, Железо, Метрики, Скорость] '
-       '(Queue·Tau удалена — лейаут §1)',
+    ck('the entry-point panels: [Engine, Hardware, Metrics, Speed] '
+       '(Queue·Tau removed — the §1 layout)',
        [type(p).__name__ for p in panels] ==
        ['CommonEnginePanel', 'HwPanel', 'MetricsPanel', 'SpeedPanel'])
-    ck('ряды лейаута: 1/1/2/3 (Метрики без .row — дефолт каркаса)',
+    ck('layout rows: 1/1/2/3 (Metrics without .row — the frame default)',
        [getattr(p, 'row', 2) for p in panels] == [1, 1, 2, 3])
 
     # ── an empty LCTL_WATCH_CONTAINER: no engine default in the core (R6) ──
@@ -1075,7 +1082,7 @@ def selfcheck_engine():
     os.environ.pop('LCTL_WATCH_CONTAINER', None)
     try:
         w_e = watch_frame.Watch([watch_frame.HwPanel()], eng=None)
-        ck('Watch: container пуст без env (дефолта движка нет — R6)',
+        ck('Watch: the container empty without env (no engine default — R6)',
            w_e.container == '')
     finally:
         if old_c is not None:

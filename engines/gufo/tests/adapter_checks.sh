@@ -545,8 +545,8 @@ scen_w1_plain() {
   printf '%s' "$m1" | grep -q 'cache 990.0k of 1.0M tok from cache (99.0 %)' || return 1
   printf '%s' "$m1" | grep -q 'accepted 60.0 % · τ — tok/cycle' || return 1  # W3.3 v2: тик1 — база session → τ «—» (seed (а))
   printf '%s' "$m1" | grep -q 'queue 0 requests | ttft — | generated 50.0k tok' || return 1
-  grep -q '| RAM ' <<<"$(grep ' \[железо\] ' <<<"$out" | head -1)" || return 1
-  ! grep -q 'lost' <<<"$(grep ' \[железо\] ' <<<"$out" | head -1)" || return 1  # W3: lost — в Конфигурации «Движка»
+  grep -q '| RAM ' <<<"$(grep ' \[hardware\] ' <<<"$out" | head -1)" || return 1
+  ! grep -q 'lost' <<<"$(grep ' \[hardware\] ' <<<"$out" | head -1)" || return 1  # W3: lost — в Конфигурации «Движка»
   ! grep -qi 'lookup' <<<"$out" || return 1                # prompt-lookup — ряда в схеме нет
   ! grep -q 'prompt_state' <<<"$out" || return 1           # не читаются (claim-раннеры)
   ! grep -q '?' <<<"$out" || return 1                      # инвариант W3: «?» не существует

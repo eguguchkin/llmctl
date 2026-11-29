@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Purpose: the halogen panel's entry point of `lctl watch` (Ф3b;
+# Purpose: the halogen panel's entry point of `lctl watch` (F3b;
 #   ENGINE_WATCH_TUI, the frame core/py/watch/watch_frame.py —
 #   PYTHONPATH is set by the adapter's engine_watch_env, the battery sets
 #   it directly). The metrics are CALIBRATED live against the response
@@ -37,7 +37,7 @@
 #
 #   The "Speed" pulse: decode = Δdraft_tokens_accepted, prefill =
 #   Δprompt_tokens_total, drafts = Δdraft_tokens_total (the drafts'
-#   proposals — no cycle counter → the honest pulse_units «черн. tok/tick»).
+#   proposals — no cycle counter → the honest pulse_units "draft tok/tick").
 #
 # Side effects: see watch_frame.main_loop (every tick — GET /health +
 #   GET /metrics + GET /cache via curl from PATH; TUI — the podman logs
@@ -400,7 +400,7 @@ def build_scheme(health, metrics, max_entries, ram_cap_mb, uptime, spec,
                   if metrics.get(K_PROMPT_S) and metrics.get(K_REQS) else None,
         'queue_depth': _int(metrics.get('halogen:kv_pool_waiting_for_room')),
         'queue_capacity': _int(health.get('slots')),
-        'pulse_units': ('tok/tick', 'tok/tick', 'черн. tok/tick'),
+        'pulse_units': ('tok/tick', 'tok/tick', 'draft tok/tick'),
     }
 
 
@@ -430,7 +430,7 @@ def selfcheck_engine():
                         '10 rounds, commit 5.10/round | prompt 27023, '
                         'prefill 12.59s = 2147 t/s | detok 16us/tok | '
                         'pool 144128/524288 27% | think off')
-    ck('парсер uncached: поля', r1 and r1['gen_last'] == 106.47
+    ck('the uncached parser: the fields', r1 and r1['gen_last'] == 106.47
        and r1['tau'] == 5.10 and r1['cached'] == 0 and r1['new'] == 27023
        and r1['prefill_last'] == 2147.0 and r1['prompt'] == 27023)
     # variant 2 cached (the R3 calibration)
@@ -439,19 +439,19 @@ def selfcheck_engine():
                         '(27008 cached, 99.9%), prefill 0.09s (16 new) | '
                         'detok 20us/tok | pool 144128/524288 27% | think off'
                         ' | disk: restored 27008 rows in 195 ms')
-    ck('парсер cached: поля', r2 and r2['gen_last'] == 67.04
+    ck('the cached parser: the fields', r2 and r2['gen_last'] == 67.04
        and r2['tau'] == 2.33 and r2['cached'] == 27008
        and r2['cached_pct'] == 99.9 and r2['new'] == 16
        and r2['prefill_s'] == 0.09)
-    ck('парсер cached: rate = new/Xs', abs(r2['prefill_last'] - 177.8) < 0.1)
+    ck('the cached parser: rate = new/Xs', abs(r2['prefill_last'] - 177.8) < 0.1)
     # variant 3 short (the R1 calibration)
     r3 = parse_req_line('serve_api: mtp 3 tok in 0.03s = 89.55 t/s | '
                         '1 rounds, commit 3.00/round | prompt 16, '
                         'prefill 0.08s (16 new) | detok 85us/tok | '
                         'pool 116992/524288 22% | think off')
-    ck('парсер короткая: new=prompt', r3 and r3['new'] == 16
+    ck('the short-line parser: new=prompt', r3 and r3['new'] == 16
        and r3['cached'] == 0 and r3['tau'] == 3.0)
-    ck('парсер: не-req строка', parse_req_line('INFO: 200 OK') is None)
+    ck('the parser: a non-req line', parse_req_line('INFO: 200 OK') is None)
     # route_conf: the uptime from the first -t stamp + spec + _last
     # (separate runs)
     ts_now = time.time()
@@ -460,25 +460,25 @@ def selfcheck_engine():
     ts_line = '2026-11-26T17:30:00.000000000+03:00 '
     eng = HalogenEng()
     route, conf = eng.route_conf([boot, ts_line + 'serve_api: mtp 3 tok'])
-    ck('route_conf: route канон (резерв без /health)', route.get('model') == MODEL_CANON
+    ck('route_conf: the route canon (the reserve without /health)', route.get('model') == MODEL_CANON
        and conf == {})
     eng = HalogenEng()
     eng._model = 'halogen-qwen3.8-27b'
     route, conf = eng.route_conf([boot, ts_line + 'serve_api: mtp 3 tok'])
-    ck('route_conf: модель из /health (пер-профильный канон)',
+    ck('route_conf: the model from /health (the per-profile canon)',
        route.get('model') == 'halogen-qwen3.8-27b' and conf == {})
-    ck('route_conf: uptime ≈ now−метка',
+    ck('route_conf: uptime ≈ now−stamp',
        eng._uptime is not None
        and abs(eng._uptime - (ts_now - wf.podman_ts_epoch(
            ts_line + 'serve_api: mtp 3 tok'))) < 5)
     eng = HalogenEng()
     eng.route_conf([boot])
-    ck('route_conf: spec из boot-строки', eng._spec == 'mtp+ngram K=7')
+    ck('route_conf: spec from the boot line', eng._spec == 'mtp+ngram K=7')
     eng = HalogenEng()
     eng.route_conf(['x', 'serve_api: mtp 3 tok in 0.03s = 89.55 t/s | '
                         '1 rounds, commit 3.00/round | prompt 16, '
                         'prefill 0.08s (16 new)'])
-    ck('route_conf: req-строка → _last', eng._last is not None
+    ck('route_conf: a req line → _last', eng._last is not None
        and eng._last['gen_last'] == 89.55)
     # scheme: the cumulatives + (last) + the /cache gauges (the
     # calibration numbers)
@@ -493,47 +493,47 @@ def selfcheck_engine():
                'halogen:cache_disk_budget_bytes': 68719476736}
     sch = build_scheme(health, metrics, 28, 1624, 3600.0,
                        'mtp+ngram K=7', r2)
-    ck('scheme: слоты/ctx', sch['slots'] == 4 and sch['ctx_tokens'] == 262144)
+    ck('scheme: the slots/ctx', sch['slots'] == 4 and sch['ctx_tokens'] == 262144)
     ck('scheme: kv bf16', sch['kv_mode'] == 'bf16 (16 bit)')
-    ck('scheme: spec строка', sch['spec_conf'] == 'mtp+ngram K=7')
-    ck('scheme: cache-ram с потолком из boot-строки',
+    ck('scheme: the spec line', sch['spec_conf'] == 'mtp+ngram K=7')
+    ck('scheme: cache-ram with the cap from the boot line',
        sch['cache_ram'] == '9 of 28 entries · %d of ~1624 MB'
        % (545861556 // 1048576))
-    ck('scheme: без потолка — cap_mb суффикс',
+    ck('scheme: without a cap — the cap_mb suffix',
        build_scheme(health, metrics, 28, None, 3600.0, None, None)
        .get('cache_ram') == '9 of 28 entries · %d MB · ≤57 MB/req'
        % (545861556 // 1048576))
     eng_b = HalogenEng(); eng_b._boot = None
     os.environ.pop('LCTL_WATCH_CONTAINER', None)
     merged = eng_b._boot_merge(['a', 'b'])
-    ck('_boot_merge: нет контейнера → буфер как есть, без retry',
+    ck('_boot_merge: no container → the buffer as is, without a retry',
        merged == ['a', 'b'] and eng_b._boot == [])
     mc = R_RAM_CAP.search('flash_serve: prompt cache ON, resume-anywhere '
                           '(28 entries, snapshot every request, chunk 32768, '
                           '58 MiB each at ctx 262144): warm not bitwise')
-    ck('boot-парсер потолка RAM-кэша', mc is not None
+    ck('the boot parser of the RAM cache cap', mc is not None
        and int(mc.group(1)) == 28 and int(mc.group(2)) == 58)
     ck('scheme: cache-disk', sch['cache_disk'] == '9.3 / 64.0 GiB')
-    ck('scheme: spec-pct кумулятив', sch['spec_pct'] == 82.3)  # 144/175
-    ck('scheme: cache кумулятив == token_hit_rate',
+    ck('scheme: spec-pct cumulative', sch['spec_pct'] == 82.3)  # 144/175
+    ck('scheme: the cache cumulative == token_hit_rate',
        sch['cache_pct'] == 78.8 and sch['cache_cached'] == 101759
        and sch['cache_total'] == 129135)
-    ck('scheme: generated кумулятив + accepted = знаменатель кэша (gufo-семантика)',
+    ck('scheme: generated cumulative + accepted = the cache denominator (the gufo semantics)',
        sch['gen_total'] == 216 and sch['in_total'] == sch['cache_total']
        and sch['in_total'] == 129135)
-    ck('scheme: (last) из строки', sch['gen_last'] == 67.04
+    ck('scheme: (last) from the line', sch['gen_last'] == 67.04
        and sch['tau'] == 2.33
        and abs(sch['prefill_last'] - 177.8) < 0.1)
-    ck('scheme: ttft (avg) кумулятив 13/5=2.6',
+    ck('scheme: ttft (avg) cumulative 13/5=2.6',
        sch['ttft_s'] == 2.6)
     ck('scheme: queue', sch['queue_depth'] == 1
        and sch['queue_capacity'] == 4)
-    ck('scheme: pulse_units честные',
-       sch['pulse_units'][2] == 'черн. tok/tick')
-    ck('scheme: max_entries нет → cache-ram без резерва, с капом',
+    ck('scheme: honest pulse_units',
+       sch['pulse_units'][2] == 'draft tok/tick')
+    ck('scheme: no max_entries → cache-ram without a reserve, with a cap',
        build_scheme(health, metrics, None, 1624, 3600.0, None, None)
        .get('cache_ram') == '9 entries · 520 of ~1624 MB')
-    ck('scheme: /metrics без гейджей → cache-ram «—»',
+    ck('scheme: /metrics without the gauges → cache-ram "-"',
        build_scheme(health, {k: v for k, v in metrics.items()
                              if 'cache_' not in k}, 28, None, 3600.0,
                     None, None).get('cache_ram') is None)
@@ -544,7 +544,7 @@ def selfcheck_engine():
     snap = {'engine_ok': True, 'scheme': build_scheme(
         health, m, 28, None, 3600.0, None, None), 'metrics': m}
     d = eng2.apply_tick(snap)
-    ck('apply_tick: база session → дельт-ключи есть, gen-средн «—»',
+    ck('apply_tick: the session base → the delta keys present, gen-avg "-"',
        'decode' in d and snap['scheme'].get('gen_avg') is None)
     m2 = dict(m)
     m2[K_PRED] = 616.0; m2[K_PRED_S] = 8.0   # Δ400/Δ5.0 → 80.0 tok/s
@@ -555,16 +555,16 @@ def selfcheck_engine():
     snap['metrics'] = m2
     snap['scheme'] = build_scheme(health, m2, 28, None, 3600.0, None, None)
     d = eng2.apply_tick(snap)
-    ck('apply_tick: gen(avg) 80.0 (Δ400/Δ5с)', snap['scheme']['gen_avg'] == 80.0)
+    ck('apply_tick: gen(avg) 80.0 (Δ400/Δ5s)', snap['scheme']['gen_avg'] == 80.0)
     ck('apply_tick: prefill(avg) 2000.0', snap['scheme']['prefill_avg'] == 2000.0)
     ck('apply_tick: ttft (win) 8.00 s', snap['scheme']['ttft_win'] == 8.0)
-    ck('apply_tick: generated-кумулятив не перезаписывается',
+    ck('apply_tick: the generated cumulative is not overwritten',
        snap['scheme']['gen_total'] == 616)
-    ck('apply_tick: пульсы', d.get('decode') == 400 and d.get('prefill') == 16000
+    ck('apply_tick: the pulses', d.get('decode') == 400 and d.get('prefill') == 16000
        and d.get('drafts') == 0)
     snap2 = {'engine_ok': False, 'scheme': None, 'metrics': {}}
     eng2.apply_tick(snap2)
-    ck('apply_tick: мёртвый → hist [0,400,0]',
+    ck('apply_tick: dead → hist [0,400,0]',
        eng2.hist['decode'] == deque([0, 400, 0]))
     # the frame panels consume the scheme without «?» (the W3 invariant)
     gl = wf.Glyphs(True)
@@ -573,33 +573,33 @@ def selfcheck_engine():
         p.bind(gl)
     snap3 = {'engine_ok': True, 'scheme': sch}
     engine_lines = panels[0].plain_lines(snap3, '12:00:00')
-    ck('plain движок: spec/ctx/kv', any(
+    ck('plain engine: spec/ctx/kv', any(
         'spec mtp+ngram K=7' in ln and '262 144' in ln
         and 'kv bf16 (16 bit)' in ln for ln in engine_lines))
-    ck('plain движок: cache-ram с резервом и потолком', any(
+    ck('plain engine: cache-ram with a reserve and a cap', any(
         'cache-ram 9 of 28 entries · 520 of ~1624 MB' in ln
         for ln in engine_lines))
     metrics_lines = panels[2].plain_lines(snap3, '12:00:00')
-    ck('plain метрики: (last) живые с тика 1', any(
+    ck('plain metrics: (last) alive from tick 1', any(
         '67.0 (last) tok/s' in ln and '177.8 (last) tok/s' in ln
         for ln in metrics_lines))
-    ck('plain метрики: τ 2.3 (fmt1)', 'τ 2.3 tok/cycle' in metrics_lines[0])
-    ck('plain метрики: cache кумулятив 78.8 %',
+    ck('plain metrics: τ 2.3 (fmt1)', 'τ 2.3 tok/cycle' in metrics_lines[0])
+    ck('plain metrics: the cache cumulative 78.8 %',
        '78.8 %' in metrics_lines[0])
-    ck('plain метрики: ttft 2.60 s', '2.60 s' in metrics_lines[0])
+    ck('plain metrics: ttft 2.60 s', '2.60 s' in metrics_lines[0])
     speed_lines = panels[3].plain_lines(
         snap3, '12:00:00', deltas={'decode': 400, 'prefill': 16000,
                                    'drafts': 400})
-    ck('plain скорость: единицы черн. tok/tick',
-       'drafts +400 (черн. tok/tick)' in speed_lines[0])
+    ck('plain speed: the draft tok/tick units',
+       'drafts +400 (draft tok/tick)' in speed_lines[0])
     gufo_speed = panels[3].plain_lines(
         {'scheme': {}}, '12:00:00', deltas={'decode': 1, 'prefill': 2,
                                             'drafts': 3})
-    ck('plain скорость: дефолт каркаса (без units) — gufo-текст',
+    ck('plain speed: the frame default (without units) — the gufo text',
        'drafts +3 (cycles/tick)' in gufo_speed[0])
     joined = '\n'.join(engine_lines + metrics_lines)
-    ck('plain: «?» не существует', '?' not in joined)
-    ck('состав рядов [Движок, Железо | Метрики | Скорость]',
+    ck('plain: a "?" does not exist', '?' not in joined)
+    ck('the row composition [Engine, Hardware | Metrics | Speed]',
        [getattr(p, 'row', 2) for p in panels] == [1, 1, 2, 3])
 
     for name in fails:

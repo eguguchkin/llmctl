@@ -12,7 +12,7 @@
 #   primitives (parse_metrics, TZ conversion, Deltas, sparkline), the
 #   shared v2 scheme: "Engine" (Uptime + a multi-line Configuration) and
 #   "Metrics" (7 shared rows, METRICS_ROWS), "Hardware" v2.1 (CPU first),
-#   "Speed" (the "Speed" title, the pulse — in the docstring), «Логи»
+#   "Speed" (the "Speed" title, the pulse — in the docstring), "Logs"
 #   (the title on the frame — D6), dir_size_bytes (a dir used-scan — the
 #   adapter env seam), TUI (curses)/plain renders, the loop/interval/pause/
 #   keys, dead-server degradation, selfcheck.
@@ -21,7 +21,7 @@
 #   row 1 — the shoulders (the adapter registers "Engine" before "Hardware"),
 #   row 2 — "Metrics" (MetricsPanel without .row — the default; the
 #   mechanism is kept for future dialects), row 3 — "Speed", the tail —
-#   the «Логи» block. Within a row the order = the registration order.
+#   the "Logs" block. Within a row the order = the registration order.
 #   No engine names in the frame (R6).
 #
 #   PANELS — duck-typed objects (registered by the adapter's ENGINE_WATCH_TUI
@@ -53,7 +53,7 @@
 #   (the default is engine dialect, not core; the entry point setdefaults
 #   it), LCTL_WATCH_INTERVAL (def 2; float; <0.05 — battery without
 #   sleeps), LCTL_WATCH_CONTAINER (required for logs: no engine default in
-#   the core — R6; empty = the streamer is silent, the «Логи» block prints
+#   the core — R6; empty = the streamer is silent, the "Logs" block prints
 #   the diagnostics), LCTL_WATCH_ENGINE (the engine name for the header;
 #   passed by the core, the frame does not interpret the value). MODEL is
 #   not read by the frame (the model — from the log, the route_conf
@@ -96,13 +96,13 @@ FRAME_SPARK_UTF = '▁▂▃▄▅▆▇█'
 FRAME_SPARK_ASCII = ' .:-=+*#'
 
 # The v2 scheme (layout §1, names 1:1): row 1 "Engine" — FLAT rows (the
-# «Конфигурация» subtitle and the indents are gone — ratified 2026-11-24);
+# the "Configuration" subtitle and the indents are gone — ratified 2026-11-24);
 # "Metrics" — a shared 7-row block for BOTH engines (the only differences
-# are «—»; «Межслотовый cache» removed — ratified, the counter lives in the
-# engine). The «Статус» row removed (D4: the header bullet is the only
+# are "-"; the "inter-slot cache" row removed — ratified, the counter lives in the
+# engine). The "Status" row removed (D4: the header bullet is the only
 # indicator).
-ENGINE_ROWS = ('Аптайм', 'Speculation', 'Контекст', 'KV-режим',
-               'Cache RAM', 'Cache диск')  # Device lost — in the header (fix:w39)
+ENGINE_ROWS = ('Uptime', 'Speculation', 'Context', 'KV mode',
+               'Cache RAM', 'Cache disk')  # Device lost — in the header (fix:w39)
 METRICS_ROWS = ('Generation', 'Prefill', 'Cache', 'Speculation', 'Queue',
                 'TTFT', 'Generated')
 
@@ -253,7 +253,7 @@ def dead_line(ts, port):
     # @returns string  # exactly ONE dead-server line (plain, per tick);
     #   the text is neutral: the endpoint is engine (adapter) dialect, not
     #   the core's (R6)
-    return '%s сервер unreachable (нет ответа на :%d); жду…' % (ts, port)
+    return '%s server unreachable (no answer on :%d); waiting…' % (ts, port)
 
 
 def log_clip(ln, width):
@@ -355,9 +355,9 @@ def status_bar_layout(W, interval, engine, model, paused, addr='', lost=None):
     prefix = 'lctl watch │ '
     if engine:
         prefix += engine + ' · '
-    mid = 'интервал %g c' % interval
-    right = ('логи: live, пауза: p │ q — выход' if not paused
-             else 'логи: пауза, live: p │ q — выход')
+    mid = 'interval %g s' % interval
+    right = ('logs: live, pause: p │ q — quit' if not paused
+             else 'logs: paused, live: p │ q — quit')
     right_x = max(0, W - len(right) - 1)
     mid_x = max(0, min(W // 2 - len(mid) // 2, right_x - len(mid) - 1))
     # addr is shown only if the model after it keeps ≥1 column
@@ -405,7 +405,7 @@ class LogStreamer(threading.Thread):
     def seed(self):
         # @returns None  # no podman/timeout/rc≠0 — silently (the buffer
         #   empty); an empty container (env unset) — silently: an engine
-        #   default in the core is forbidden (R6), the «Логи» block prints
+        #   default in the core is forbidden (R6), the "Logs" block prints
         #   the diagnostics
         if not self.container:
             return
@@ -641,7 +641,7 @@ class SessionBase:
         if not m:
             return None
         if self._base is None:
-            self._base = dict(m)  # fix:w33-session-base — база = первый живой /metrics
+            self._base = dict(m)  # fix:w33-session-base — the base = the first live /metrics
             return None
         out = {}
         neg = False
@@ -694,7 +694,7 @@ class CommonEnginePanel:
     # provider; missing/incomplete → «—» in its place — the "never «?»"
     # invariant). The Status row removed (D4). Device lost >0 — red.
     row = 1
-    title = 'Движок'
+    title = 'Engine'
 
     def bind(self, glyphs):
         self._glyphs = glyphs
@@ -713,14 +713,14 @@ class CommonEnginePanel:
             #     (the admission queue capacity; the adapter provides
             #     ctx_tape — the user's finding: «4 ×» on serial read as
             #     4-way parallelism, 2026-11-24)
-            ('Контекст', ('%s × %s tok%s'
+            ('Context', ('%s × %s tok%s'
                           % (fmti(s.get('slots')), fmt_int_sep(ctx),
                              (' (tape %s)' % fmti(s['ctx_tape']))
                              if s.get('ctx_tape') else ''))
              if ctx is not None and s.get('slots') is not None else '—', 0),
-            ('KV-режим', _scheme_str(s, 'kv_mode'), 0),
+            ('KV mode', _scheme_str(s, 'kv_mode'), 0),
             ('Cache RAM', _scheme_str(s, 'cache_ram'), 0),
-            ('Cache диск', _scheme_str(s, 'cache_disk'), 0),
+            ('Cache disk', _scheme_str(s, 'cache_disk'), 0),
         ]
         # Device lost — moved to the header (fix:w39, the 2026-11-25
         # debt: a status_bar_layout segment, only engines with a source)
@@ -729,7 +729,7 @@ class CommonEnginePanel:
         if not snap['engine_ok']:
             return [('unreachable', '')]
         s = snap.get('scheme') or {}
-        return ([('Аптайм', fmt_uptime(s.get('uptime_sec')), 0)] +
+        return ([('Uptime', fmt_uptime(s.get('uptime_sec')), 0)] +
                 self.config_rows(s))
 
     def plain_lines(self, snap, ts, **_):
@@ -748,7 +748,7 @@ class CommonEnginePanel:
                    _scheme_str(s, 'spec_conf'), ctx_s,
                    _scheme_str(s, 'kv_mode'), _scheme_str(s, 'cache_ram'),
                    _scheme_str(s, 'cache_disk')))
-        if s.get('device_lost') is not None:      # адаптер с источником
+        if s.get('device_lost') is not None:      # the adapter has a source
             line += ' | lost %s' % fmti(s['device_lost'])
         return [line]
 
@@ -757,7 +757,7 @@ class MetricsPanel:
     # "Metrics" v2 (layout §1): a SHARED 7-row block for both engines
     # (METRICS_ROWS, names/order 1:1; the differences — only «—»). No .row
     # attribute — the frame default = row 2. Speculation — A_BOLD.
-    title = 'Метрики'
+    title = 'Metrics'
 
     def bind(self, glyphs):
         self._glyphs = glyphs
@@ -827,11 +827,11 @@ class MetricsPanel:
 class HwPanel:
     # The "Hardware" block v2.1 (W3 + the W3.2.1 acceptance: the CPU temp
     # as the FIRST line — layout §1): CPU temp + GPU temp/freq/load/power +
-    # RAM (moved from «Память», a bar colored by fill). The VRAM/GTT rows
+    # RAM (moved from "Memory", a bar colored by fill). The VRAM/GTT rows
     # removed, Device lost removed (that is an engine metric — in the
     # "Engine" Configuration), no-data → «—»
     row = 1
-    title = 'Железо'
+    title = 'Hardware'
 
     def bind(self, glyphs):
         self._glyphs = glyphs
@@ -844,7 +844,7 @@ class HwPanel:
                  temp_color(cpu, fmt_c))]
         gpu = snap['gpu']
         if gpu is None:
-            rows.append(('GPU', 'карта AMD (0x1002) не найдена'))
+            rows.append(('GPU', 'no AMD GPU (0x1002) found'))
         else:
             rows += [('GPU temp', fmt_c(gpu['temp_c']) + g.deg,
                       temp_color(gpu['temp_c'], fmt_c)),
@@ -871,7 +871,7 @@ class HwPanel:
             else 'CPU —'
         gpu = snap['gpu']
         if gpu is None:
-            gpu_part = 'GPU: карта AMD (0x1002) не найдена'
+            gpu_part = 'GPU: no AMD GPU (0x1002) found'
         else:
             gpu_part = ('GPU %s%s %sMHz %sW %s%%'
                         % (fmt_c(gpu['temp_c']), g.deg, fmti(gpu['sclk_mhz']),
@@ -886,7 +886,7 @@ class HwPanel:
             ram_part = ('RAM %s%s %s/%s GiB'
                         % (g.bar_full * n, g.bar_empty * (width - n),
                            fmt1(avail), fmt1(total)))
-        return ['%s [железо] %s | %s | %s' % (ts, cpu_part, gpu_part,
+        return ['%s [hardware] %s | %s | %s' % (ts, cpu_part, gpu_part,
                                               ram_part)]
 
 
@@ -898,7 +898,7 @@ class SpeedPanel:
     # (layout §2); a tick = the poll interval (the +/− keys change it,
     # default 2 s); empty = a tick without completions
     row = 3
-    title = 'Скорость'
+    title = 'Speed'
 
     def bind(self, glyphs):
         self._glyphs = glyphs
@@ -939,7 +939,7 @@ class Watch:
         self.interval = env_float('LCTL_WATCH_INTERVAL', 2.0)
         # The container default belongs to the adapter (R6: no engine
         # names in the core): empty = the engine logs unavailable — the
-        # streamer is silent, the «Логи» block prints a diagnostic line
+        # streamer is silent, the "Logs" block prints a diagnostic line
         # (not a crash)
         self.container = os.environ.get('LCTL_WATCH_CONTAINER', '')
         self.engine = os.environ.get('LCTL_WATCH_ENGINE', '')  # core → header
@@ -1016,7 +1016,7 @@ class Watch:
     def run_plain(self):
         # Lines UNCONDITIONALLY once per interval (the first at once). A
         # dead server: EXACTLY one «unreachable» line per tick, no spam; no
-        # full snapshot is printed while unavailable. «Логи» — the tail (1
+        # full snapshot is printed while unavailable. "Logs" — the tail (1
         # line, TZ-converted) in the same block.
         self.streamer.seed()
         self.streamer.start()  # the live log: without it gen-last = a frozen seed in all no-tty runs (EXP-016 v3, 2026-11-24)
@@ -1201,21 +1201,21 @@ class Watch:
             y += heights[2]
         rem = budget - (y - 1)
         self.box(win, 0, y, W, rem)
-        # D6 (the W3.2.1 acceptance): the «Логи» title — ON the top
-        #     border, the same way as block's (`─ Логи ─…`); the log lines
+        # D6 (the W3.2.1 acceptance): the "Logs" title — ON the top
+        #     border, the same way as block's (`─ Logs ─…`); the log lines
         #     start at the first inner line; the D3 clip, the height: the
         #     D6 content -1 (the title moved to the border — a rem−2
         #     window, no empty line)
-        if W >= len('Логи') + 6:
-            put(win, y, 2, g.h + ' Логи ', curses.A_BOLD)
+        if W >= len('Logs') + 6:
+            put(win, y, 2, g.h + ' Logs ', curses.A_BOLD)
         fit = log_lines_fit(rem)  # D3: the last line does NOT touch the border
         if self.log_view and fit > 0:
             for i, ln in enumerate(self.log_view[-fit:]):
                 put(win, y + 1 + i, 2, log_clip(ln, W - 4))
         elif fit > 0:
             put(win, y + 1, 2, log_clip(
-                '(LCTL_WATCH_CONTAINER не задан — логи движка недоступны)'
-                if not self.container else '(ждём логи…)', W - 4))
+                '(LCTL_WATCH_CONTAINER not set — engine logs unavailable)'
+                if not self.container else '(waiting for logs…)', W - 4))
 
 
 def main_loop(w):
@@ -1241,7 +1241,7 @@ def main_loop(w):
     finally:
         w.streamer.stop()  # terminate the `podman logs -f` child (incl. on BrokenPipe at `| head`)
     if w.signum is not None:
-        print('Выход Ctrl-C', flush=True)
+        print('Quit: Ctrl-C', flush=True)
     return 0
 
 
@@ -1271,40 +1271,40 @@ def selfcheck():
             fails.append(name)
 
     # ── glyphs/UTF-8 ───────────────────────────────────────────────────────
-    ck('glyphs utf8 (term явный — пин не зависит от ambient TERM)',
+    ck('glyphs utf8 (explicit term — the pin does not depend on the ambient TERM)',
        choose_utf8('UTF-8', term='xterm') is True)
     ck('glyphs ascii encoding', choose_utf8('ANSI_X3.4-1968') is False)
     ck('glyphs term dumb', choose_utf8('UTF-8', term='dumb') is False)
     g = Glyphs(True)
-    ck('glyphs набор', g.tl == '┌' and g.dot == '●' and g.spark == FRAME_SPARK_UTF)
+    ck('glyphs set', g.tl == '┌' and g.dot == '●' and g.spark == FRAME_SPARK_UTF)
     ga = Glyphs(False)
-    ck('glyphs ascii-фолбэк', ga.tl == '+' and ga.dot == 'o' and ga.spark == FRAME_SPARK_ASCII)
+    ck('glyphs ascii fallback', ga.tl == '+' and ga.dot == 'o' and ga.spark == FRAME_SPARK_ASCII)
 
     # ── colors (the DoD thresholds; against the PRINTED value) ─────────────
-    ck('temp_color границы 79.9/80/89.9/90/None',
+    ck('temp_color bounds 79.9/80/89.9/90/None',
        temp_color(79.9) == 0 and temp_color(80) == C_YELLOW
        and temp_color(89.9) == C_YELLOW and temp_color(90) == C_RED
        and temp_color(None) == 0)
-    ck('temp_color как печатается: 79.95→"80.0"→жёлтый, 89.96→"90.0"→красный',
+    ck('temp_color as printed: 79.95→"80.0"→yellow, 89.96→"90.0"→red',
        fmt_c(79.95) == '80.0' and temp_color(79.95, fmt_c) == C_YELLOW
        and fmt_c(89.96) == '90.0' and temp_color(89.96, fmt_c) == C_RED)
-    ck('temp_color fmti: 79.96→"79"→0, 89.96→"89"→жёлтый, 90.0→красный',
+    ck('temp_color fmti: 79.96→"79"→none, 89.96→"89"→yellow, 90.0→red',
        temp_color(79.96, fmti) == 0 and temp_color(89.96, fmti) == C_YELLOW
        and temp_color(90.0, fmti) == C_RED)
-    ck('mem_fill_color: <3 GiB красный, <6 жёлтый, ≥6 нет цвета (пороги '
-       'абсолютные — total не нужен), нет avail → 0',
+    ck('mem_fill_color: <3 GiB red, <6 yellow, ≥6 no color (absolute '
+       'thresholds — total is not needed), no avail → 0',
        mem_fill_color(2.9, 100) == C_RED and mem_fill_color(3, 100) == C_YELLOW
        and mem_fill_color(5.9, 0) == C_YELLOW and mem_fill_color(6, 100) == 0
        and mem_fill_color(None, 100) == 0)
 
     # ── formatters: the "never «?»" invariant (layout §1/§2) ───────────────
-    ck('fmt_tok границы + None→«—»', fmt_tok(999) == '999' and fmt_tok(1000) == '1.0k'
+    ck('fmt_tok bounds + None→"—"', fmt_tok(999) == '999' and fmt_tok(1000) == '1.0k'
        and fmt_tok(1234567) == '1.2M' and fmt_tok(None) == '—')
     ck('fmt_gib None→«—»', fmt_gib(None) == '—' and fmt_gib(1073741824) == '1.0'
        and fmt_gib(10737418240) == '10.0')
-    ck('fmt_pct пробел перед % (§1 1:1, R-5)', fmt_pct(None) == '—'
+    ck('fmt_pct space before % (§1 1:1, R-5)', fmt_pct(None) == '—'
        and fmt_pct(58.0) == '58.0 %' and fmt_pct(60.0396) == '60.0 %')
-    ck('fmt_int_sep: «262 144» / без разрядов / None→«—»',
+    ck('fmt_int_sep: "262 144" / no grouping / None→"—"',
        fmt_int_sep(None) == '—' and fmt_int_sep(262144) == '262 144'
        and fmt_int_sep(999) == '999' and fmt_int_sep(0) == '0'
        and fmt_int_sep(1000000) == '1 000 000')
@@ -1320,40 +1320,41 @@ def selfcheck():
        and dead_line('x', 1).count('unreachable') == 1)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = status_bar_layout(
         80, 2, '', 'model-x-long-name', False)
-    ck('status bar 80 cols gap≥1 (без движка)',
+    ck('status bar 80 cols gap≥1 (no engine)',
        left.startswith('lctl watch │ model-x') and draw_mid and draw_right
        and mid_x - 2 - len(left) >= 1 and right_x + len(right) <= 80)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = status_bar_layout(
         80, 2, 'engine-x', 'model-x-very-long', False)
-    ck('status bar 80 cols: движок в шапке + gap≥1',
+    ck('status bar 80 cols: the engine in the header + gap≥1',
        left.startswith('lctl watch │ engine-x · model-x') and draw_mid
        and draw_right and mid_x - 2 - len(left) >= 1)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = status_bar_layout(
         100, 2, 'engine-x', 'model-x', False)
-    ck('status bar 100 cols: `lctl watch │ engine-x · model-x` целиком',
+    ck('status bar 100 cols: `lctl watch │ engine-x · model-x` whole',
        left == 'lctl watch │ engine-x · model-x' and draw_mid and draw_right
        and mid_x - 2 - len(left) >= 1)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = status_bar_layout(
         140, 2, 'engine-x', 'model-x', False, addr='10.0.0.9:11435')
-    ck('status bar: addr-сегмент `<engine> · <ip>:<порт> · <model>` целиком '
-       '(лейаут §1 шапка, W3.2.2) + gap≥1',
+    ck('status bar: the addr segment `<engine> · <ip>:<port> · <model>` whole '
+       '(the §1 header layout, W3.2.2) + gap≥1',
        left == 'lctl watch │ engine-x · 10.0.0.9:11435 · model-x'
        and draw_mid and draw_right and mid_x - 2 - len(left) >= 1)
     left, *_ = status_bar_layout(100, 2, 'engine-x', 'model-x', False,
                                  addr='10.0.0.9:11435')
-    ck('status bar: узкое окно — addr уступает, модель не режется в пустоту '
-       '(без висячего ` · `)',
+    ck('status bar: a narrow window — the addr yields, the model is not cut '
+       'into nothing (no dangling ` · `)',
        left == 'lctl watch │ engine-x · model-x')
     left, *_ = status_bar_layout(80, 2, '', '', False)
-    ck('status bar: пустые env → `lctl watch │ -`', left == 'lctl watch │ -')
-    ck('primary_ip: None (нет маршрута — изолированный netns) или '
-       'немаршрутный IPv4 (не 127.x); loopback исключён физически',
+    ck('status bar: empty env → `lctl watch │ -`', left == 'lctl watch │ -')
+    ck('primary_ip: None (no route — an isolated netns) or a non-routable '
+       'IPv4 (not 127.x); loopback excluded physically',
        primary_ip() is None
        or (primary_ip() and not primary_ip().startswith('127.')))
 
     # ── D5 (the bullet) + D3 (the vertical log clip) + dir_size_bytes ──────
-    ck('D5: отступ 1 колонка ПЕРЕД буллетом (x=1), шапка x=3 — зазор 1 '
-       '(константы каркаса; живой вид — скрин приёмки W3.2.1)',
+    ck('D5: an indent of 1 column BEFORE the bullet (x=1), the header x=3 — '
+       'a gap of 1 (the frame constants; the live view — the W3.2.1 '
+       'acceptance screenshot)',
        DOT_X == 1 and HEADER_X == 3)
     d_tmp = tempfile.mkdtemp(prefix='watch_w321_dir_')
     try:
@@ -1365,24 +1366,24 @@ def selfcheck():
             f.write(b'x' * 2000)
         with open(d_tmp + '/sub/c.bin', 'wb') as f:
             f.write(b'x' * 300)
-        ck('dir_size_bytes: сумма st_size рекурсивно (10+2000+300)',
+        ck('dir_size_bytes: the st_size sum recursively (10+2000+300)',
            dir_size_bytes(d_tmp) == 2310)
-        ck('dir_size_bytes: пустой каталог → 0; нет пути/пустая строка → None',
+        ck('dir_size_bytes: an empty directory → 0; no path/an empty string → None',
            dir_size_bytes(d_tmp + '/empty-dir') == 0
            and dir_size_bytes(d_tmp + '/no-such-dir') is None
            and dir_size_bytes('') is None)
     finally:
         shutil.rmtree(d_tmp)
-    ck('log_lines_fit (D3/D6): rem−2 (без пустой строки — заголовок на '
-       'рамке), дно 0, границы 2/3',
+    ck('log_lines_fit (D3/D6): rem−2 (no empty line — the title on the '
+       'border), the floor 0, the bounds 2/3',
        log_lines_fit(0) == 0 and log_lines_fit(2) == 0 and log_lines_fit(3) == 1
        and log_lines_fit(4) == 2 and log_lines_fit(11) == 9
        and log_lines_fit(-5) == 0
        and log_lines_fit(7) == 5)  # a full block: 5 = 7−2 — the last
        #   content line is the last inner one, no empty line
-    ck('log_clip граница', log_clip('x' * 10, 4) == 'xxxx'
+    ck('log_clip boundary', log_clip('x' * 10, 4) == 'xxxx'
        and log_clip('abc', 10) == 'abc')
-    ck('log_clip пустая/отрицательная', log_clip('', 8) == ''
+    ck('log_clip empty/negative', log_clip('', 8) == ''
        and log_clip('abc', 0) == '' and log_clip('abc', -3) == '')
 
     # ── sysfs (fake tempfile trees; the watch_hw seam) ─────────────────────
@@ -1410,7 +1411,7 @@ def selfcheck():
         with open(fake + '/drm/card1/device/hwmon/hwmon1/mem_info_vram_used', 'w') as f:
             f.write('3435973837\n')
         gpu = watch_hw.read_gpu(fake + '/drm')
-        ck('read_gpu: skip не-AMD, MAX temp по карте (не CPU!), поля',
+        ck('read_gpu: skips non-AMD, the MAX temp per GPU (not the CPU!), the fields',
            gpu is not None and gpu['temp_c'] == 41.0 and gpu['sclk_mhz'] == 600.0
            and abs(gpu['power_w'] - 5.453) < 1e-9 and gpu['busy_pct'] == 3.0
            and gpu['vram_used'] == 3435973837.0)
@@ -1419,18 +1420,18 @@ def selfcheck():
         ck('read_gpu: per-field None',
            watch_hw.read_gpu(fake + '/drm') is not None
            and watch_hw.read_gpu(fake + '/drm')['gtt_used'] is None)
-        ck('read_gpu: нет AMD → None', watch_hw.read_gpu(fake) is None)
+        ck('read_gpu: no AMD → None', watch_hw.read_gpu(fake) is None)
         os.makedirs(fake + '/hwmon2')
         with open(fake + '/hwmon2/name', 'w') as f:
             f.write('k10temp\n')
         with open(fake + '/hwmon2/temp1_input', 'w') as f:
             f.write('45500\n')
         ck('read_cpu_temp: Tctl k10temp 45.5', watch_hw.read_cpu_temp(fake) == 45.5)
-        ck('read_cpu_temp: нет k10temp → None', watch_hw.read_cpu_temp(fake + '/drm') is None)
+        ck('read_cpu_temp: no k10temp → None', watch_hw.read_cpu_temp(fake + '/drm') is None)
     finally:
         shutil.rmtree(fake)
     mem = watch_hw.read_mem()
-    ck('read_mem хост: GiB > 0', mem['total_gib'] is not None and mem['total_gib'] > 0)
+    ck('read_mem host: GiB > 0', mem['total_gib'] is not None and mem['total_gib'] > 0)
 
     # ── the "Hardware" panel v2.1: rows + plain on a synthetic snapshot ──────
     snap = {'engine_ok': True, 'stats': None, 'ready': True,
@@ -1441,27 +1442,27 @@ def selfcheck():
             'mem': {'available_gib': 45.2, 'total_gib': 60.4}}
     hp = HwPanel()
     hp.bind(Glyphs(True))
-    ck('панель железо rows-лейблы v2.1 (CPU ПЕРВЫЙ + GPU×4 + RAM; '
-       'VRAM/GTT/lost нет — лейаут §1 приёмка W3.2.1)',
+    ck('hardware panel row labels v2.1 (the CPU FIRST + GPU×4 + RAM; '
+       'no VRAM/GTT/lost — the §1 layout, the W3.2.1 acceptance)',
        [x[0] for x in hp.rows(snap)] == ['CPU temp', 'GPU temp', 'GPU freq',
                                          'GPU load', 'GPU power', 'RAM'])
-    ck('панель железо: GPU-температура жёлтая 80+ (печатаемое значение)',
+    ck('hardware panel: the GPU temp yellow at 80+ (the printed value)',
        hp.rows(dict(snap, gpu=dict(snap['gpu'], temp_c=85.0)))[1][2] == C_YELLOW)
-    ck('панель железо: RAM жёлтая при avail 3-5.9, красная <3, без цвета ≥6 '
-       '(пороги абсолютные, fix:w41)',
+    ck('hardware panel: the RAM yellow at avail 3-5.9, red <3, no color ≥6 '
+       '(absolute thresholds, fix:w41)',
        hp.rows(snap)[5][2] == 0 and 'GiB' in hp.rows(snap)[5][1]
        and hp.rows(dict(snap, mem={'available_gib': 3.0, 'total_gib': 60.4}))[5][2] == C_YELLOW
        and hp.rows(dict(snap, mem={'available_gib': 2.9, 'total_gib': 60.4}))[5][2] == C_RED
        and hp.rows(dict(snap, mem={'available_gib': 45.0, 'total_gib': 60.4}))[5][2] == 0)
-    ck('панель железо: нет AMD-карты → CPU + заглушка + RAM',
+    ck('hardware panel: no AMD GPU → the CPU + the placeholder + RAM',
        [x[0] for x in hp.rows(dict(snap, gpu=None))] == ['CPU temp', 'GPU',
                                                          'RAM'])
-    ck('панель железо: RAM/CPU без данных → «—» (не «?»)',
+    ck('hardware panel: RAM/CPU without data → "—" (not "?")',
        hp.rows(dict(snap, mem={}, cpu_t=None))[0][1] == '—'
        and hp.rows(dict(snap, mem={}, cpu_t=None))[5][1] == '—')
-    ck('plain железо-строка v2.1 (CPU первой, RAM бар, без VRAM/GTT/lost)',
+    ck('plain hardware line v2.1 (the CPU first, the RAM bar, no VRAM/GTT/lost)',
        hp.plain_lines(snap, '12:00:00')[0] ==
-       '12:00:00 [железо] CPU 45.0°C'
+       '12:00:00 [hardware] CPU 45.0°C'
        ' | GPU 54.0°C 600MHz 5W 3%'
        ' | RAM ███████░░░ 45.2/60.4 GiB')
 
@@ -1469,23 +1470,23 @@ def selfcheck():
     cep = CommonEnginePanel()
     cep.bind(Glyphs(True))
     import curses
-    ck('движок: мёртвый сервер — ровно «unreachable» (TUI), plain пуст',
+    ck('engine: a dead server — exactly "unreachable" (TUI), plain empty',
        cep.rows({'engine_ok': False}) == [('unreachable', '')]
        and cep.plain_lines({'engine_ok': False}, '12:00:00') == [])
     rows_n = cep.rows({'engine_ok': True, 'scheme': None})
-    ck('движок: лейблы == ENGINE_ROWS (плоские §1; Device lost — в шапке '
-       'с fix:w39, ряда нет)',
+    ck('engine: the labels == ENGINE_ROWS (flat §1; Device lost — in the '
+       'header with fix:w39, no row)',
        [x[0] for x in rows_n] == list(ENGINE_ROWS))
-    ck('движок: scheme нет → все ряды «—», не краш',
+    ck('engine: no scheme → all rows "-", no crash',
        [x[1] for x in rows_n] == ['—', '—', '—', '—', '—', '—'])
     scheme_full = {'uptime_sec': 3138, 'spec_conf': 'mtp K=7', 'slots': 2,
                    'ctx_tokens': 262144, 'kv_mode': 'q8 (vmm)',
                    'cache_ram': '20.4 GiB (budget)', 'cache_disk': '',
                    'device_lost': 0}
     rows_f = cep.rows({'engine_ok': True, 'scheme': scheme_full})
-    ck('движок: значения полного scheme (uptime «52 min», контекст '
-       '«2 × 262 144 tok» — параллелизм × tape, layout §1; '
-       '6 рядов — lost ушёл в шапку)',
+    ck('engine: the values of the full scheme (uptime "52 min", the context '
+       '"2 × 262 144 tok" — parallelism × tape, layout §1; '
+       '6 rows — lost moved into the header)',
        rows_f[0][1] == '52 min' and rows_f[1][1] == 'mtp K=7'
        and rows_f[2][1] == '2 × 262 144 tok' and rows_f[3][1] == 'q8 (vmm)'
        and rows_f[4][1] == '20.4 GiB (budget)' and rows_f[5][1] == '—'
@@ -1493,14 +1494,14 @@ def selfcheck():
     left, mid, right, mid_x, right_x, draw_mid, draw_right = \
         status_bar_layout(120, 2, 'engine-x', 'model', False,
                           addr='1.2.3.4:11435', lost=0)
-    ck('движок: lost в шапке (fix:w39) — сегмент после addr',
+    ck('engine: lost in the header (fix:w39) — the segment after addr',
        'lost 0 · ' in left and left.index('lost') > left.index('1.2.3.4')
        and draw_mid)
     left, *_ = status_bar_layout(120, 2, 'engine-x', 'model', False,
                                  addr='1.2.3.4:11435')
-    ck('движок: без источника lost — сегмента нет',
+    ck('engine: no lost source — no segment',
        'lost' not in left)
-    ck('движок: plain-стрим полного scheme (пин формата §1)',
+    ck('engine: the plain stream of the full scheme (the §1 format pin)',
        cep.plain_lines({'engine_ok': True, 'scheme': scheme_full}, '12:00:00')[0] ==
        '12:00:00 [engine] uptime 52 min | spec mtp K=7'
        ' | ctx 2 × 262 144 tok | kv q8 (vmm)'
@@ -1509,13 +1510,13 @@ def selfcheck():
     # ── the v2 "Metrics" scheme: 7 shared rows (layout §1) ─────────────────
     mp = MetricsPanel()
     mp.bind(Glyphs(True))
-    ck('метрики: мёртвый сервер — ровно «unreachable» (TUI), plain пуст',
+    ck('metrics: a dead server — exactly "unreachable" (TUI), plain empty',
        mp.rows({'engine_ok': False}) == [('unreachable', '')]
        and mp.plain_lines({'engine_ok': False}, '12:00:00') == [])
     rows_mn = mp.rows({'engine_ok': True, 'scheme': None})
-    ck('метрики: лейблы == константе METRICS_ROWS (7 рядов §1, без Статуса)',
+    ck('metrics: the labels == the METRICS_ROWS constant (7 §1 rows, no Status)',
        [x[0] for x in rows_mn] == list(METRICS_ROWS))
-    ck('метрики: scheme нет → все ряды «—», не краш',
+    ck('metrics: no scheme → all rows "-", no crash',
        [x[1] for x in rows_mn] == ['— (avg) · — (last) tok/s',
                                    '— (avg) · — (last) tok/s', '—',
                                    'accepted — · τ — tok/cycle', '—', '—',
@@ -1529,9 +1530,9 @@ def selfcheck():
                 'tau': 4.91, 'queue_depth': 0, 'queue_capacity': 4,
                 'ttft_s': 0.24, 'ttft_win': None, 'gen_total': 5000.0}
     rows_m = mp.rows({'engine_ok': True, 'scheme': scheme_m})
-    ck('метрики: значения полного scheme (форматы §1: gen «1.6 (avg) · 24.6 '
-       '(last) tok/s», cache с абсолютами «9.0k of 12.0k … (75.0 %)», ttft dual '
-       '«средн · — (win)» — W3.3)',
+    ck('metrics: the values of the full scheme (the §1 formats: gen "1.6 '
+       '(avg) · 24.6 (last) tok/s", cache with the absolutes "9.0k of 12.0k '
+       '… (75.0 %)", ttft dual "avg · — (win)" — W3.3)',
        rows_m[0][1] == '1.6 (avg) · 24.6 (last) tok/s'
        and rows_m[1][1] == '1.0 (avg) · — (last) tok/s'
        and rows_m[2][1] == '9.0k of 12.0k tok from cache (75.0 %)'
@@ -1539,18 +1540,18 @@ def selfcheck():
        and rows_m[4][1] == '0 of 4 requests'
        and rows_m[5][1] == '0.24 s (avg) · — (win)'
        and rows_m[6][1] == '5.0k tok')
-    ck('метрики: Generated — «accepted N» хвост при in_total (fix:w39; '
-       'адаптер с источником; базовый ряд без источника)',
+    ck('metrics: Generated — the "accepted N" tail with in_total (fix:w39; '
+       'an adapter with a source; the base row without one)',
        mp.values(dict(scheme_m, in_total=349862.0))['Generated']
        == '5.0k tok · accepted 349.9k'
        and mp.values(scheme_m)['Generated'] == '5.0k tok')
-    ck('метрики: Speculation — A_BOLD (accepted % + τ tok/cycle)',
+    ck('metrics: Speculation — A_BOLD (accepted % + τ tok/cycle)',
        rows_m[3][2] == curses.A_BOLD)
-    ck('метрики: queue depth без capacity → «D requests» (ветка без ёмкости)',
+    ck('metrics: the queue depth without capacity → "D requests" (the branch without a capacity)',
        mp.values({'queue_depth': 0})['Queue'] == '0 requests')
-    ck('метрики: только capacity без depth → «—» (нет числителя)',
+    ck('metrics: only the capacity without the depth → "-" (no numerator)',
        mp.values({'queue_capacity': 4})['Queue'] == '—')
-    ck('метрики: plain-стрим полного scheme (пин формата §1)',
+    ck('metrics: the plain stream of the full scheme (the §1 format pin)',
        mp.plain_lines({'engine_ok': True, 'scheme': scheme_m}, '12:00:00')[0] ==
        '12:00:00 [metrics] gen 1.6 (avg) · 24.6 (last) tok/s'
        ' | prefill 1.0 (avg) · — (last) tok/s'
@@ -1558,22 +1559,22 @@ def selfcheck():
        ' | spec accepted — · τ 4.9 tok/cycle | queue 0 of 4 requests'
        ' | ttft 0.24 s (avg) · — (win)'
        ' | generated 5.0k tok')
-    ck('метрики: рендер ratio-of-sums 30.0 (методика "avg over uptime" §5 — '
-       'адаптеры подают scheme, каркас печатает как есть)',
+    ck('metrics: the ratio-of-sums render 30.0 (the "avg over uptime" §5 '
+       'method — the adapters supply the scheme, the frame prints it as is)',
        mp.values({'gen_avg': 30.0, 'gen_last': None})['Generation']
        == '30.0 (avg) · — (last) tok/s')
 
     # ── the "Speed" panel (row 3): the "Speed" title + plain ─────────
     sp = SpeedPanel()
     sp.bind(Glyphs(True))
-    ck('скорость: title ровно "Speed" (приёмка W3.2.1: без пульса — '
-       'методика в док-строке), set_interval-хука нет',
-       sp.title == 'Скорость' and not hasattr(sp, 'set_interval'))
+    ck('speed: the title exactly "Speed" (the W3.2.1 acceptance: no pulse — '
+       'the method in the docstring), no set_interval hook',
+       sp.title == 'Speed' and not hasattr(sp, 'set_interval'))
     ck('rows speed labels', [x[0] for x in sp.rows(
         {'engine_ok': True},
         hist={'decode': deque([0, 1, 2]), 'prefill': deque(), 'drafts': deque()},
         W=80)] == ['decode', 'prefill', 'drafts'])
-    ck('plain скорость (пульс, НЕ скорость; drafts — cycles/tick §2)',
+    ck('plain speed (the pulse, NOT the speed; drafts — cycles/tick §2)',
        sp.plain_lines({'engine_ok': True}, '12:00:00',
                       deltas={'decode': 12, 'prefill': 93, 'drafts': 7})[0] ==
        '12:00:00 [speed] decode +12 · prefill +93 (tok/tick)'
@@ -1583,48 +1584,48 @@ def selfcheck():
     d = Deltas({'decode': 'ex:decode_total', 'prefill': 'ex:prompt_total',
                 'drafts': 'ex:draft_total'})
     m1 = {'ex:decode_total': 50000, 'ex:prompt_total': 10000, 'ex:draft_total': 100000}
-    ck('deltas тик1: базы нет → все None',
+    ck('deltas tick1: no base → all None',
        d.update(m1) == {'prefill': None, 'decode': None, 'drafts': None})
     m2 = {'ex:decode_total': 50300, 'ex:prompt_total': 10512, 'ex:draft_total': 100000}
-    ck('deltas тик2 live-пульс: decode +300 prefill +512 drafts +0',
+    ck('deltas tick2 live pulse: decode +300 prefill +512 drafts +0',
        d.update(m2) == {'prefill': 512, 'decode': 300, 'drafts': 0})
     m3 = {'ex:decode_total': 50300, 'ex:prompt_total': 10512, 'ex:draft_total': 101000}
-    ck('deltas тик3 done-пульс: drafts +1000, decode/prefill 0',
+    ck('deltas tick3 done pulse: drafts +1000, decode/prefill 0',
        d.update(m3) == {'prefill': 0, 'decode': 0, 'drafts': 1000})
-    ck('deltas отрицательный Δ → None (сброс счётчиков)',
+    ck('deltas a negative Δ → None (the counters reset)',
        d.update({'ex:decode_total': 10}) ==
        {'prefill': None, 'decode': None, 'drafts': None})
     d.update(None)
-    ck('deltas update(None) reset: ложных дельт после поднятия нет',
+    ck('deltas update(None) reset: no false deltas after the raise',
        d.update(m1) == {'prefill': None, 'decode': None, 'drafts': None})
 
     # ── SessionBase (the W3.3 active window, amendment A1) + Hold (freezes) ─
     sb = SessionBase()
-    ck('session: fail-тик (None) до базы → None, база не портится',
+    ck('session: a fail tick (None) before the base → None, the base intact',
        sb.deltas(None) is None)
-    ck('session seed: первый живой тик — база фиксируется, дельт нет (все «—»)',
+    ck('session seed: the first live tick — the base fixes, no deltas (all "-")',
        sb.deltas(m1) is None)
-    ck('session дельты: текущее − база по всем ключам (простой не двигает)',
+    ck('session deltas: current − base over all keys (idle does not move them)',
        sb.deltas(m2) == {'ex:decode_total': 300, 'ex:prompt_total': 512,
                          'ex:draft_total': 0}
        and sb.deltas(m2) == {'ex:decode_total': 300, 'ex:prompt_total': 512,
                              'ex:draft_total': 0})
-    ck('session fail-тик в середине (None): база СОХРАНАЕТСЯ — hold держит',
+    ck('session a fail tick in the middle (None): the base is KEPT — hold holds',
        sb.deltas(None) is None
        and sb.deltas(m2) == {'ex:decode_total': 300, 'ex:prompt_total': 512,
                              'ex:draft_total': 0})
-    ck('session отрицательный Δ (recreate) → reset + None на тике',
+    ck('session a negative Δ (recreate) → reset + None on the tick',
        sb.deltas({'ex:decode_total': 10, 'ex:prompt_total': 10,
                   'ex:draft_total': 10}) is None)
-    ck('session после reset: база перефиксируется (None) → ложных дельт нет',
+    ck('session after a reset: the base re-fixes (None) → no false deltas',
        sb.deltas(m1) is None
        and sb.deltas(m2) == {'ex:decode_total': 300, 'ex:prompt_total': 512,
                              'ex:draft_total': 0})
     h = Hold()
-    ck('hold: take на работе принимает; тихий тик ДЕРЖИТ (не тает, не «—»)',
+    ck('hold: take accepts on work; a quiet tick HOLDS (does not melt, not "-")',
        h.take(50.0, True) == 50.0 and h.take(49.0, False) == 50.0)
-    ck('hold: fail-тик (None) cache не портит; reset (recreate) → «—»; '
-       'после reset без работы — None (seed (а))',
+    ck('hold: a fail tick (None) does not corrupt the cache; a reset '
+       '(recreate) → "-"; after a reset without work — None (seed (a))',
        h.take(None, True) == 50.0 and h.reset() is None
        and h.take(49.0, False) is None and h.take(51.0, True) == 51.0)
 
@@ -1633,7 +1634,7 @@ def selfcheck():
     sp_tail = sparkline(list(range(20)), 8, FRAME_SPARK_ASCII)
     ck('sparkline tail kept + ascii', len(sp_tail) == 8 and sp_tail[-1] == FRAME_SPARK_ASCII[7])
     ck('sparkline empty → ""', sparkline([], 8) == '')
-    ck('sparkline нули → первые глифы (mx clamp 1)',
+    ck('sparkline zeros → the first glyphs (the mx clamp 1)',
        sparkline([0, 0], 2) == FRAME_SPARK_UTF[0] * 2)
 
     # ── TZ conversion (determinism: TZ=UTC via tzset) ──────────────────────
@@ -1646,30 +1647,30 @@ def selfcheck():
         want53 = calendar.timegm((2026, 11, 23, 7, 12, 33, 0, 0, 0))
         ck('ts epoch UTC == timegm', ep == log_ts_utc_epoch('2026-11-17T23:28:03 [INFO]')
            and _t.strftime('%H:%M:%S', _t.gmtime(ep)) == '23:28:03')
-        ck('podman_ts: Z + дробные секунды → epoch UTC',
+        ck('podman_ts: Z + fractional seconds → epoch UTC',
            podman_ts_epoch('2026-11-23T07:12:33.500000000Z 2026-11-16 07:26:58 [INFO] x')
            == want53)
-        ck('podman_ts: offset +03:00 ≡ Z-эквивалент',
+        ck('podman_ts: an offset +03:00 ≡ the Z equivalent',
            podman_ts_epoch('2026-11-23T10:12:33+03:00 x') == want53)
-        ck('podman_ts: offset -01:30 без дробных',
+        ck('podman_ts: an offset -01:30 without fractions',
            podman_ts_epoch('2026-11-23T05:42:33-01:30 x') == want53)
-        ck('podman_ts: нет префикса (движковый штамп) → None; мусор → None',
+        ck('podman_ts: no prefix (an engine stamp) → None; garbage → None',
            podman_ts_epoch('2026-11-23 07:12:33 [INFO] x') is None
            and podman_ts_epoch('event=listening') is None)
-        ck('podman_ts: невозможная дата → None',
+        ck('podman_ts: an impossible date → None',
            podman_ts_epoch('2026-13-40T99:00:00Z x') is None)
-        ck('log_line_local podman: HH:MM:SS по метке ПОДМАНА, движковый '
-           'штамп срезан (F1)',
+        ck('log_line_local podman: HH:MM:SS by the PODMAN stamp, the engine '
+           'stamp cut off (F1)',
            log_line_local('2026-11-23T07:12:33.500000000Z '
                           '2026-11-16 07:26:58 [INFO] KV cache: x')
            == '07:12:33 [INFO] KV cache: x')
         ck('log_line_local podman offset → UTC→local',
            log_line_local('2026-11-23T10:12:33+03:00 [INFO] x')
            == '07:12:33 [INFO] x')
-        ck('log_line_local UTC: метка → HH:MM:SS + хвост (фолбэк без -t)',
+        ck('log_line_local UTC: a stamp → HH:MM:SS + the tail (the no--t fallback)',
            log_line_local('2026-11-17 23:28:03 [INFO] event=x')
            == '23:28:03 [INFO] event=x')
-        ck('log_line_local T-разделитель',
+        ck('log_line_local a T separator',
            log_line_local('2026-11-17T08:47:19 boot') == '08:47:19 boot')
     finally:
         if old_tz is None:
@@ -1677,11 +1678,11 @@ def selfcheck():
         else:
             os.environ['TZ'] = old_tz
         _t.tzset()
-    ck('log_line_local без метки — строка как есть',
+    ck('log_line_local without a stamp — the line as is',
        log_line_local('event=listening address=http://x') ==
        'event=listening address=http://x')
-    ck('log_ts невозможная дата → None', log_ts_utc_epoch('2026-13-40 99:99:99 x') is None)
-    ck('log_ts нет метки → None', log_ts_utc_epoch('event=listening') is None)
+    ck('log_ts an impossible date → None', log_ts_utc_epoch('2026-13-40 99:99:99 x') is None)
+    ck('log_ts no stamp → None', log_ts_utc_epoch('event=listening') is None)
 
     # ── parse_metrics (the prometheus text: '#', labels, *_bucket) ─────────
     m = parse_metrics(
@@ -1690,7 +1691,7 @@ def selfcheck():
         'ex:foo_bucket{le="10"} 3\n'
         'ex:bar{machine="x"} 7\n'
         'ex:plain 1.5\n')
-    ck('parse_metrics значение', m.get('ex:cached_total') == 539.0)
+    ck('parse_metrics a value', m.get('ex:cached_total') == 539.0)
     ck('parse_metrics labels stripped', m.get('ex:bar') == 7.0)
     ck('parse_metrics _bucket excluded', 'ex:foo_bucket' not in m)
     ck('parse_metrics # excluded', len(m) == 3)
@@ -1716,12 +1717,12 @@ def selfcheck():
             empty_ok = True
         except Exception:
             empty_ok = False
-        ck('пустой контейнер: seed молчалив, буфер пуст, дефолта нет',
+        ck('an empty container: the seed is silent, the buffer empty, no default',
            empty_ok and not ls_e.buf)
         w_e = Watch([HwPanel()], eng=None)
-        ck('Watch: container пуст без env (диагностика — блок «Логи»)',
+        ck('Watch: the container empty without env (the diagnostics — the "Logs" block)',
            w_e.container == '')
-        ck('Watch: engine пуст без env (заголовок — фолбэк модель)',
+        ck('Watch: the engine empty without env (the header — the model fallback)',
            w_e.engine == '')
     finally:
         if old_c is not None:
@@ -1733,10 +1734,10 @@ def selfcheck():
     os.environ['LCTL_WATCH_PORT'] = '11435'
     try:
         w_n = Watch([HwPanel()], eng=None)
-        ck('Watch: LCTL_WATCH_ENGINE читается в self.engine',
+        ck('Watch: LCTL_WATCH_ENGINE is read into self.engine',
            w_n.engine == 'engine-x')
-        ck('Watch: LCTL_WATCH_IP-стаб — без socket-вызова (шов батареи, '
-           'W3.2.2); порт из LCTL_WATCH_PORT',
+        ck('Watch: the LCTL_WATCH_IP stub — without a socket call (the '
+           'battery seam, W3.2.2); the port from LCTL_WATCH_PORT',
            w_n.watch_ip == '10.0.0.9' and w_n.port == 11435)
     finally:
         os.environ.pop('LCTL_WATCH_ENGINE', None)
@@ -1761,11 +1762,11 @@ def selfcheck():
             all_args = open(args_file).read().split()
             ck('seed: stderr→stdout (podman logs → stderr)',
                list(ls_s.buf) == ['fake-log-line'])
-            ck('seed args: --tail 200 С -t (F1; окно 200 — ротация boot-строк, W3.2.1-D1)',
+            ck('seed args: --tail 200 with -t (F1; the 200 window — the boot-line rotation, W3.2.1-D1)',
                all_args[:4] == ['logs', '--tail', '200', '-t']
                and all_args[4] == 'no-such-container')
-            ck('live args: --tail 1 -f -t (F1); дедуп сида держится с -t '
-               '(R-4: строка равна вместе с меткой)',
+            ck('live args: --tail 1 -f -t (F1); the seed dedup holds with -t '
+               '(R-4: the line compares together with the stamp)',
                all_args[5:10] == ['logs', '--tail', '1', '-f', '-t']
                and all_args[10] == 'no-such-container'
                and list(ls_s.buf) == ['fake-log-line'])
@@ -1786,6 +1787,6 @@ if __name__ == '__main__':
     # seam)
     if os.environ.get('LCTL_WATCH_SELFCHECK') == '1':
         sys.exit(selfcheck())
-    print('watch_frame — каркас watch; запусти lctl watch (панель адаптера) '
-          'или LCTL_WATCH_SELFCHECK=1 python3 watch_frame.py', file=sys.stderr)
+    print('watch_frame — the watch frame; run lctl watch (the adapter panel) '
+          'or LCTL_WATCH_SELFCHECK=1 python3 watch_frame.py', file=sys.stderr)
     sys.exit(2)

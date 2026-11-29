@@ -108,7 +108,7 @@ class _SecDeltas:
 def _disk_str(used, budget):
     # @returns string  # «U / X GiB (budget)» / budget-only / used-only / ''
     #   (parity with the hipfire _disk_budget_str; the used — the host-side
-    #   dir_size_bytes of the profile's cache dir — методики-gufo §Cache диск)
+    #   dir_size_bytes of the profile's cache dir — the gufo method §Cache disk)
     if budget is None and used is None:
         return ''
     if budget is None:
@@ -179,11 +179,11 @@ class GufoEng:
     only the engine dialect lives here."""
 
     def __init__(self):
-        self.port = int(watch_frame.env_float('LCTL_WATCH_PORT', 11435))  # Round 6: единый порт
+        self.port = int(watch_frame.env_float('LCTL_WATCH_PORT', 11435))  # Round 6: the single port
         self.deltas = watch_frame.Deltas({
             'decode': watch_engine.K_PRED,
             'prefill': watch_engine.K_PROMPT,
-            # drafts — ЦИКЛ/тик (лейаут §5: Δраундов верификации, не Δчерновых-токенов)
+            # drafts — CYCLES/tick (layout §5: Δverification rounds, not Δdraft tokens)
             'drafts': watch_engine.K_ROUNDS})
         self.hist = {'decode': deque(maxlen=120), 'prefill': deque(maxlen=120),
                      'drafts': deque(maxlen=120)}
@@ -207,8 +207,8 @@ class GufoEng:
         self.session = watch_frame.SessionBase()
         # The Hold carriers (the W3.3 consolidation of W3.2.2/4 + the τ
         # window d1):
-        self.h_gen = watch_frame.Hold()     # gen-средн
-        self.h_pf_avg = watch_frame.Hold()  # prefill-средн
+        self.h_gen = watch_frame.Hold()     # gen-avg
+        self.h_pf_avg = watch_frame.Hold()  # prefill-avg
         self.h_tau = watch_frame.Hold()     # the τ window
 
     def collect(self, snap):
@@ -291,7 +291,7 @@ class GufoEng:
         self._conf = watch_engine.parse_configured_lines(lines)
         self._route = watch_engine.parse_route_lines(lines)
         self._uptime = watch_engine.uptime_from_log(lines, time.time())
-        self._ttft = watch_engine.ttft_ms_list(lines)  # методики-gufo §TTFT
+        self._ttft = watch_engine.ttft_ms_list(lines)  # the gufo method §TTFT
         return (self._route, self._conf)
 
     def _boot_merge(self, buf):
@@ -299,7 +299,7 @@ class GufoEng:
         # event=configured) are pushed out of the `--tail 200` seed window
         # by any chatty load: --log-progress gives ~7k lines/hour under a
         # prefill, bench runs finish it off right away (the live case
-        # 2026-11-25: Speculation/Контекст/Cache RAM/uptime/prefill-avg = «—»).
+        # 2026-11-25: Speculation/Context/Cache RAM/uptime/prefill-avg = "-").
         # The full scan: one full scan of the container log; found → the
         # cache forever (a new engine after a recreate delivers a fresh
         # boot line into the live stream — "the last one wins").
@@ -385,29 +385,29 @@ def selfcheck_engine():
         'llamacpp:spec_decode_num_accepted_tokens_total': 11.0,
         'llamacpp:spec_decode_num_drafts_total': 7.0})
     ck('stats EXP-007 gen_avg≈20.14 (18/Δpred_s 0.8935 — v2 ratio-of-sums '
-       'сессии, конвергентно с lifetime на одном запросе)',
+       'the session, convergently with the lifetime on a single request)',
        abs(m7['gen_avg'] - 20.1444) < 0.01)
     ck('stats EXP-007 prefill_avg≈146.98 (93/Δprompt_s 0.6327 — v2)',
        abs(m7['prefill_avg'] - 146.9813) < 0.01)
-    ck('stats: window None (база не зафиксирована — seed (а)) → средн «—», '
-       'гейджи/качественные живы',
+    ck('stats: a None window (no base fixed — seed (a)) → avg "-", '
+       'the gauges/qualitative alive',
        (lambda s: s['gen_avg'] is None and s['prefill_avg'] is None
         and s['tau'] is None and s['gen_last'] == 20.144379377825491
         and s['cache_pct'] is not None)(
            watch_engine.engine_stats(m7_raw, 0.89354949399999994)))
-    ck('stats EXP-007 gauge passthrough (посл ненулевая)',
+    ck('stats EXP-007 gauge passthrough (a non-zero last)',
        m7['gen_last'] == 20.144379377825491
        and m7['prefill_last'] == 146.98128044515718)
-    ck('stats EXP-007 cache_pct≈99.66 ≤100 (знаменатель prompt+cached)',
+    ck('stats EXP-007 cache_pct≈99.66 ≤100 (the denominator prompt+cached)',
        abs(m7['cache_pct'] - 99.658) < 0.01 and m7['cache_pct'] <= 100.0)
-    ck('stats EXP-007 spec_pct≈36.67 ПО ТОКЕНАМ (11/30, не раунды 11/7)',
+    ck('stats EXP-007 spec_pct≈36.67 BY TOKENS (11/30, not the rounds 11/7)',
        abs(m7['spec_pct'] - 36.6667) < 0.01)
     ck('stats EXP-007 tau≈1.57 (Δaccepted/Δrounds = 11/7 — v2 session)',
        abs(m7['tau'] - 11.0 / 7.0) < 0.001)
-    ck('stats EXP-007 KV/пик/queue/lost',
+    ck('stats EXP-007 KV/peak/queue/lost',
        m7['kv_pct'] == 0.0 and m7['kv_peak'] == 27155.0
        and m7['q_proc'] == 0.0 and m7['q_def'] == 0.0 and m7['device_lost'] == 0.0)
-    ck('stats lookup нули → pct None',
+    ck('stats lookup zeros → pct None',
        watch_engine.engine_stats(watch_frame.parse_metrics(
            'gufo_spec_lookup_tokens_total 0\ngufo_spec_lookup_accepted_tokens_total 0\n'
        ))['lookup_pct'] is None)
@@ -420,35 +420,35 @@ def selfcheck_engine():
           watch_engine.K_PROMPT: 10000.0, watch_engine.K_PROMPT_S: 2500.0,
           watch_engine.K_ACC: 60000.0, watch_engine.K_ROUNDS: 5000.0}
     st1 = watch_engine.engine_stats(m1, 2500, window=w1)
-    ck('stats snap1 gen_avg ровно 20.0 (50000/Δ2500с — v2 session)',
+    ck('stats snap1 gen_avg exactly 20.0 (50000/Δ2500s — the v2 session)',
        st1['gen_avg'] == 20.0)
-    ck('stats snap1 prefill_avg ровно 4.0 (10000/Δ2500с — v2)',
+    ck('stats snap1 prefill_avg exactly 4.0 (10000/Δ2500s — v2)',
        st1['prefill_avg'] == 4.0)
-    ck('stats snap1 cache_pct ровно 99.0 (≤100)', abs(st1['cache_pct'] - 99.0) < 1e-6)
-    ck('stats snap1 spec_pct ровно 60.0 (accepted/draft_tokens)',
+    ck('stats snap1 cache_pct exactly 99.0 (≤100)', abs(st1['cache_pct'] - 99.0) < 1e-6)
+    ck('stats snap1 spec_pct exactly 60.0 (accepted/draft_tokens)',
        abs(st1['spec_pct'] - 60.0) < 1e-6)
-    ck('stats snap1 tau ровно 12.0 (60000/5000 раундов — v2 session)',
+    ck('stats snap1 tau exactly 12.0 (60000/5000 rounds — the v2 session)',
        st1['tau'] == 12.0)
-    ck('stats: Δseconds=0 в окне (живые токены без done) → «—» (fail-visible); '
-       'ключа нет в окне → «—»',
+    ck('stats: Δseconds=0 in the window (live tokens without a done) → "-" '
+       '(fail-visible); the key missing from the window → "-"',
        watch_engine.engine_stats(m1, 2500, window=dict(
            w1, **{watch_engine.K_PRED_S: 0.0}))['gen_avg'] is None
        and watch_engine.engine_stats(m1, 2500, window={
            watch_engine.K_PRED: 300.0})['gen_avg'] is None
        and watch_engine.engine_stats(m1, 2500, window=dict(
            w1, **{watch_engine.K_ROUNDS: 0.0}))['tau'] is None)
-    ck('stats spec_pct None при draft_tokens=0',
+    ck('stats spec_pct None at draft_tokens=0',
        watch_engine.engine_stats(watch_frame.parse_metrics(
            'llamacpp:spec_decode_num_accepted_tokens_total 5\n'
            'llamacpp:spec_decode_num_draft_tokens_total 0\n'))['spec_pct'] is None)
-    ck('stats tau None при rounds=0',
+    ck('stats tau None at rounds=0',
        watch_engine.engine_stats(watch_frame.parse_metrics(
            'llamacpp:spec_decode_num_accepted_tokens_total 5\n'
            'llamacpp:spec_decode_num_drafts_total 0\n'))['tau'] is None)
-    ck('stats None/пусто', watch_engine.engine_stats(None) is None
+    ck('stats None/empty', watch_engine.engine_stats(None) is None
        and watch_engine.engine_stats({}) is None)
 
-    # ── TTFT from the log details (методики-gufo §TTFT) ────────────────────
+    # ── TTFT from the log details (the gufo method §TTFT) ──────────────────
     tbuf = ['2026-11-24T10:00:01.000Z [INFO] [http] r1 POST /v1/chat/completions'
             ' 200 duration_ms=1200.5 prompt_tokens=100 prefill_tokens=100'
             ' generated_tokens=8 finish=stop cache=miss cached_tokens=0'
@@ -457,15 +457,15 @@ def selfcheck_engine():
             ' avg_tps=55.0 draft_accepted=6 draft_proposed=7',  # no ttft
             '2026-11-24T10:00:03.000Z [INFO] [http] r2 POST /v1/chat/completions'
             ' 200 duration_ms=900.0 ttft_ms=110.0']
-    ck('ttft_ms_list: 2 значения из 3 строк (progress без ttft скипается)',
+    ck('ttft_ms_list: 2 values from 3 lines (a progress without ttft is skipped)',
        watch_engine.ttft_ms_list(tbuf) == [310.5, 110.0])
-    ck('ttft_scheme: средн сессии 0.21025 s · окно (мс → с, рендер «%.2f с»)',
+    ck('ttft_scheme: the session avg 0.21025 s · the window (ms → s, rendered "%.2f s")',
        watch_engine.ttft_scheme([310.5, 110.0])['ttft_s'] == 0.21025
        and watch_engine.ttft_scheme([310.5, 110.0])['ttft_win'] == 0.21025)
-    ck('ttft_scheme: окно = последние 10 of 11 (мс → с: 0.5/0.55 s)',
+    ck('ttft_scheme: the window = the last 10 of 11 (ms → s: 0.5/0.55 s)',
        watch_engine.ttft_scheme([i * 100.0 for i in range(11)])['ttft_s'] == 0.5
        and watch_engine.ttft_scheme([i * 100.0 for i in range(11)])['ttft_win'] == 0.55)
-    ck('ttft_scheme: seconds-масштаб на 2 значениях',
+    ck('ttft_scheme: the seconds scale on 2 values',
        watch_engine.ttft_scheme([832.2, 282.5])['ttft_s'] == 0.55735)
 
     # ── the 2026-11-24 live regression: a gauge dive reset the session ─────
@@ -502,24 +502,25 @@ def selfcheck_engine():
             _m['tick3'] if url.endswith('/metrics') else 'ready')
         s3 = {'engine_ok': True}
         eng_r.collect(s3); eng_r.apply_tick(s3)
-        ck('session-фильтр: нырок гейджа processing НЕ сбрасывает окно — '
-           'gen-средн 100/2.5=40.0 принят и держится (регресс 2026-11-24)',
+        ck('the session filter: a dive of the processing gauge does NOT reset '
+           'the window — gen-avg 100/2.5=40.0 accepted and held (the '
+           '2026-11-24 regression)',
            s2['scheme']['gen_avg'] == 40.0
            and s3['scheme']['gen_avg'] == 40.0)
     finally:
         watch_frame.http_get = _orig_get
     sd = _SecDeltas({'prompt_s': watch_engine.K_PROMPT_S})
     sd.update({'llamacpp:prompt_seconds_total': 3.0})
-    ck('_SecDeltas: float-Δ 0.268 не усекается в 0 (регресс prefill-гейта '
+    ck('_SecDeltas: a float Δ 0.268 is not truncated to 0 (the prefill-gate '
        '2026-11-24)',
        abs(sd.update({'llamacpp:prompt_seconds_total': 3.268})['prompt_s']
            - 0.268) < 1e-9
        and sd.update({'llamacpp:prompt_seconds_total': 3.0})['prompt_s'] is None)
-    ck('ttft_scheme: пусто → оба None (seed «—»)',
+    ck('ttft_scheme: empty → both None (the seed "-")',
        watch_engine.ttft_scheme([]) == {'ttft_s': None, 'ttft_win': None})
 
-    # ── the Cache disk: used+budget (a host-side du, методики-gufo) ────────
-    ck('_disk_str: обе ветки (used+бюджет / бюджет-only / used-only / пусто)',
+    # ── the Cache disk: used+budget (a host-side du, the gufo method) ──────
+    ck('_disk_str: all the branches (used+budget / budget-only / used-only / empty)',
        _disk_str(1073741824.0, 68719476736.0) == '1.0 / 64.0 GiB (budget)'
        and _disk_str(None, 68719476736.0) == '64.0 GiB (budget)'
        and _disk_str(1073741824.0, None) == '1.0 GiB'
@@ -527,8 +528,8 @@ def selfcheck_engine():
 
     # ── v2: the active window — uptime/wall is NOT the denominator (amendment 12) ─
     mb = watch_frame.parse_metrics('llamacpp:tokens_predicted_total 300\n')
-    ck('v2 «2 min работы из 5» ≡ «5 min непрерывных»: 300/Δ10с = ровно 30.0 '
-       'при любом uptimeе лога (ratio-of-sums сессии, не дельта за тик)',
+    ck('v2 "2 min of work out of 5" ≡ "5 min continuous": 300/Δ10s = exactly '
+       '30.0 at any log uptime (the session ratio-of-sums, not a per-tick delta)',
        watch_engine.engine_stats(mb, 10, window={
            watch_engine.K_PRED: 300.0,
            watch_engine.K_PRED_S: 10.0})['gen_avg'] == 30.0
@@ -536,7 +537,7 @@ def selfcheck_engine():
            watch_engine.K_PRED: 300.0,
            watch_engine.K_PRED_S: 10.0})['gen_avg'] == 30.0)
     pb = watch_frame.parse_metrics('llamacpp:prompt_tokens_total 300\n')
-    ck('v2 зеркальный prefill: 300/Δ10с = 30.0 (cached исключён эмиттером)',
+    ck('v2 the mirrored prefill: 300/Δ10s = 30.0 (cached excluded by the emitter)',
        watch_engine.engine_stats(pb, 10, window={
            watch_engine.K_PROMPT: 300.0,
            watch_engine.K_PROMPT_S: 10.0})['prefill_avg'] == 30.0)
@@ -546,13 +547,13 @@ def selfcheck_engine():
     want53 = calendar.timegm((2026, 1, 23, 7, 12, 33, 0, 0, 0))
     log = ['2026-01-23T07:12:33.500000000Z 2026-01-16 07:26:58 [INFO] boot',
            'event=load_completed speculative=dflash2']
-    ck('uptime_from_log: первая podman-метка буфера → now−epoch',
+    ck('uptime_from_log: the first podman stamp of the buffer → now−epoch',
        watch_engine.uptime_from_log(log, want53 + 90) == 90)
-    ck('uptime_from_log: меток нет (лог без -t) → None',
+    ck('uptime_from_log: no stamps (a log without -t) → None',
        watch_engine.uptime_from_log(['event=listening'], want53) is None)
-    ck('uptime_from_log: пустой буфер → None',
+    ck('uptime_from_log: an empty buffer → None',
        watch_engine.uptime_from_log([], want53) is None)
-    ck('uptime_from_log: метка в будущем → 0 (не отрицательный)',
+    ck('uptime_from_log: a stamp in the future → 0 (not negative)',
        watch_engine.uptime_from_log(log, want53 - 5) == 0)
 
     # ── the log parsers (the parse_route/parse_configured semantics 1:1) ───
@@ -560,25 +561,27 @@ def selfcheck_engine():
             'event=load_completed speculative=mtp draft_limit=7 elapsed_ms=1 '
             'model=Qwen3.8 Flash Next sessions=2 context_tokens=262144']
     r = watch_engine.parse_route_lines(seed)
-    ck('route: модель с пробелами целиком + поля + draft_limit',
+    ck('route: a model with spaces whole + the fields + draft_limit',
        r == {'spec': 'mtp', 'draft_limit': '7', 'sessions': '2',
              'ctx': '262144', 'model': 'Qwen3.8 Flash Next'})
     r2 = watch_engine.parse_route_lines(seed + [
         'event=load_completed speculative=dflash2 sessions=1 '
         'context_tokens=163840 model=B'])
-    ck('route: последняя load_completed побеждает',
+    ck('route: the last load_completed wins',
        r2['spec'] == 'dflash2' and r2['model'] == 'B'
        and r2['draft_limit'] == '' and r2['ctx'] == '163840')
-    ck('route: пусто → все ""', watch_engine.parse_route_lines(['boot']) ==
+    ck('route: empty → all ""',
+       watch_engine.parse_route_lines(['boot']) ==
        {'spec': '', 'draft_limit': '', 'sessions': '', 'ctx': '', 'model': ''})
     c = watch_engine.parse_configured_lines([
         '2026-11-18 07:27:02 [INFO] [cache] schema=component-cache-v1 '
         'event=configured sessions=1 ram_cache=on capacity_bytes=12884901888 '
         'automatic_bytes=4294967296 disk_capacity_bytes=68719476736'])
-    ck('configured: поля + \\b-граница (capacity≠disk_capacity)',
+    ck('configured: the fields + the \\b boundary (capacity≠disk_capacity)',
        c == {'sessions': '1', 'ram_cache': 'on', 'capacity': '12884901888',
              'automatic': '4294967296', 'disk': '68719476736'})
-    ck('configured: пусто → все ""', watch_engine.parse_configured_lines(['x']) ==
+    ck('configured: empty → all ""',
+       watch_engine.parse_configured_lines(['x']) ==
        {'sessions': '', 'ram_cache': '', 'capacity': '', 'automatic': '',
         'disk': ''})
 
@@ -588,8 +591,8 @@ def selfcheck_engine():
     conf = {'sessions': '1', 'ram_cache': 'on', 'capacity': '12884901888',
             'automatic': '4294967296', 'disk': '68719476736'}
     sch = compose_scheme(st1, conf, 2500, route)
-    ck('scheme snap1: полный словарь v2 (uptime, dflash2 K=7, f16-хардкод, '
-       'бюджеты 12/64 GiB, ratio-of-sums, τ tok/cycle-источник)',
+    ck('scheme snap1: the full v2 dictionary (uptime, dflash2 K=7, the f16 '
+       'hardcode, the 12/64 GiB budgets, ratio-of-sums, the τ tok/cycle source)',
        sch == {
            'uptime_sec': 2500,
            'spec_conf': 'dflash2 K=7',
@@ -605,16 +608,16 @@ def selfcheck_engine():
            'queue_depth': 0.0, 'queue_capacity': None,
            'ttft_s': None, 'gen_total': 50000.0,
            'in_total': 1000000.0})
-    ck('scheme: conf нет → бюджеты "" (рендер «—»)',
+    ck('scheme: no conf → the budgets "" (rendered as "-")',
        compose_scheme(st1, {}, 2500, route)['cache_ram'] == ''
        and compose_scheme(st1, {}, 2500, route)['cache_disk'] == '')
-    ck('scheme: route без draft_limit → spec_conf без K (старый лог)',
+    ck('scheme: a route without draft_limit → spec_conf without K (an old log)',
        compose_scheme(st1, conf, 2500,
                       dict(route, draft_limit=''))['spec_conf'] == 'dflash2')
-    ck('scheme: пустой stats (старый образ) → None-поля, не краш',
+    ck('scheme: empty stats (an old image) → None fields, no crash',
        compose_scheme(None, conf, 2500, route)['gen_avg'] is None
        and compose_scheme(None, conf, 2500, route)['spec_conf'] == 'dflash2 K=7')
-    ck('scheme: KV_MODE_GUFO — f16 (16 bit), хардкод адаптера (лейаут §3)',
+    ck('scheme: KV_MODE_GUFO — f16 (16 bit), the adapter hardcode (layout §3)',
        KV_MODE_GUFO == 'f16 (16 bit)')
 
     # ── the GufoEng route_conf: the route/conf/uptime cache ────────────────
@@ -626,9 +629,9 @@ def selfcheck_engine():
         'event=configured sessions=1 ram_cache=on capacity_bytes=12884901888 '
         'automatic_bytes=4294967296 disk_capacity_bytes=68719476736']
     r3, c3 = eng.route_conf(buf)
-    ck('route_conf: route+conf из буфера (+ draft_limit в роуте)',
+    ck('route_conf: route+conf from the buffer (+ draft_limit in the route)',
        r3 == route and c3 == conf)
-    ck('route_conf: uptime закэширован (fix:w32-uptime, int ≥ 0)',
+    ck('route_conf: the uptime cached (fix:w32-uptime, int ≥ 0)',
        isinstance(eng._uptime, int) and eng._uptime >= 0)
 
     # ── apply_tick: the draft pulse ΔK_ROUNDS (cycles/tick) ───────────────────
@@ -636,7 +639,7 @@ def selfcheck_engine():
             'scheme': dict(sch), 'gpu': None, 'cpu_t': None,
             'mem': {'available_gib': 45.2, 'total_gib': 60.4}}
     d = eng.apply_tick(snap)
-    ck('apply_tick тик1: пульсы None',
+    ck('apply_tick tick1: the pulses None',
        d == {'prefill': None, 'decode': None, 'drafts': None})
     m2 = dict(m1)
     m2['llamacpp:tokens_predicted_total'] = 50300.0
@@ -644,18 +647,18 @@ def selfcheck_engine():
     snap2 = dict(snap, metrics=m2,
                  stats=watch_engine.engine_stats(m2, 2500))
     d2 = eng.apply_tick(snap2)
-    ck('apply_tick тик2: live-пульс +300/+512, drafts 0 (раунды стоят)',
+    ck('apply_tick tick2: a live pulse +300/+512, drafts 0 (the rounds stand)',
        d2 == {'prefill': 512, 'decode': 300, 'drafts': 0})
     m3 = dict(m2)
     m3['llamacpp:spec_decode_num_drafts_total'] = 5060.0
     snap3 = dict(snap2, metrics=m3,
                  stats=watch_engine.engine_stats(m3, 2500))
     d3 = eng.apply_tick(snap3)
-    ck('apply_tick тик3: done-пульс drafts +60 (ΔK_ROUNDS = cycles/tick §5)',
+    ck('apply_tick tick3: a done pulse drafts +60 (ΔK_ROUNDS = cycles/tick §5)',
        d3 == {'prefill': 0, 'decode': 0, 'drafts': 60})
     eng.apply_tick({'engine_ok': False})
     d4 = eng.apply_tick(dict(snap, metrics=m1))
-    ck('apply_tick мёртвый тик — reset; после поднятия ложных дельт нет',
+    ck('apply_tick a dead tick — reset; after the raise no false deltas',
        d4 == {'prefill': None, 'decode': None, 'drafts': None})
 
     # ── W3.3 v2: the hold semantics (the W3.2.2/4 consolidation; the Δseconds gates) ─
@@ -678,8 +681,8 @@ def selfcheck_engine():
     w3 = sb.deltas(m3s)
     st2 = watch_engine.engine_stats(m2, 2500, window=w2)
     st3 = watch_engine.engine_stats(m3s, 2500, window=w3)
-    ck('v2 session (амendment 15): snap2 секунды стоят → сырые «—» (Δ300/0); '
-       'snap3 — gen ровно 20.0 (анти-wall lifetime 20.12), prefill 512/5.2, '
+    ck('v2 session (amendment 15): snap2 the seconds stand → raw "-" (Δ300/0); '
+       'snap3 — gen exactly 20.0 (the anti-wall lifetime 20.12), prefill 512/5.2, '
        'τ 640/60',
        st2['gen_avg'] is None and st2['prefill_avg'] is None
        and st2['tau'] is None
@@ -692,72 +695,72 @@ def selfcheck_engine():
 
     s1 = sch_g()
     eng2.apply_tick({'engine_ok': True, 'metrics': m1, 'scheme': s1})
-    ck('hold v2 seed (амendment 10, (а)): тик1 — база session, гейты None → '
-       'все «—» (старт при простое; seed НЕ делается)',
+    ck('hold v2 seed (amendment 10, (a)): tick1 — the session base, the gates '
+       'None → all "-" (a start at idle; NO seed is made)',
        all(s1[k] is None for k in s1))
     s2 = sch_g()
     s2.update({'gen_avg': st2['gen_avg'], 'prefill_avg': st2['prefill_avg'],
-               'tau': st2['tau']})  # сырые compose_scheme (все «—»)
+               'tau': st2['tau']})  # the raw compose_scheme (all "-")
     eng2.apply_tick({'engine_ok': True, 'metrics': m2, 'scheme': s2})
-    ck('hold v2 тик2 (live без done): гейт Δpred_s=0 → сырые «—» не '
-       'принимаются (ранние токены без времени — оценка невозможна)',
+    ck('hold v2 tick2 (live without a done): the Δpred_s=0 gate → raw "-" not '
+       'accepted (early tokens without a time — no estimate possible)',
        all(s2[k] is None for k in s2))
     s3 = sch_g()
     s3.update({'gen_avg': st3['gen_avg'], 'prefill_avg': st3['prefill_avg'],
                'tau': st3['tau']})
     eng2.apply_tick({'engine_ok': True, 'metrics': m3s, 'scheme': s3})
-    ck('hold v2 тик3 (done: seconds/rounds двинулись): gen 20.0 (анти-wall), '
-       'prefill 512/5.2, τ 640/60 приняты',
+    ck('hold v2 tick3 (done: the seconds/rounds moved): gen 20.0 '
+       '(anti-wall), prefill 512/5.2, τ 640/60 accepted',
        s3['gen_avg'] == 20.0
        and abs(s3['prefill_avg'] - 512 / 5.2) < 1e-9
        and abs(s3['tau'] - 640 / 60) < 1e-9)
     s4 = sch_g()  # a quiet tick: raw «—» (the session did not move)
     eng2.apply_tick({'engine_ok': True, 'metrics': m3s, 'scheme': s4})
-    ck('hold v2 тихий тик (амendment 7): держит все ряды точно (не тает)',
+    ck('hold v2 a quiet tick (amendment 7): holds all rows exactly (does not melt)',
        s4['gen_avg'] == 20.0
        and abs(s4['prefill_avg'] - 512 / 5.2) < 1e-9
        and abs(s4['tau'] - 640 / 60) < 1e-9)
     s5 = sch_g()
     eng2.apply_tick({'engine_ok': True, 'metrics': None, 'scheme': s5})
-    ck('hold v2 fail-тик /metrics: держит (база session сохраняется)',
+    ck('hold v2 a /metrics fail tick: holds (the session base is kept)',
        s5['gen_avg'] == 20.0 and abs(s5['tau'] - 640 / 60) < 1e-9)
     eng2.apply_tick({'engine_ok': False})  # a recreate → a session+holds reset
     s6 = sch_g()
     s6.update({'gen_avg': 20.0, 'prefill_avg': 4.0, 'tau': 12.0})
     eng2.apply_tick({'engine_ok': True, 'metrics': m1, 'scheme': s6})
-    ck('hold v2 после recreate (амendment 13): кэши сброшены → «—»; '
-       'база перефиксируется без ложных дельт',
+    ck('hold v2 after a recreate (amendment 13): the caches dropped → "-"; '
+       'the base re-fixes without false deltas',
        all(s6[k] is None for k in s6))
 
     # ── the plain pins (the snap1 scheme, UTF glyphs; the §1 format) ────────
     ep = watch_frame.CommonEnginePanel(); ep.bind(watch_frame.Glyphs(True))
     mp = watch_frame.MetricsPanel(); mp.bind(watch_frame.Glyphs(True))
     snap_p = dict(snap, scheme=sch)
-    ck('plain движок (каркас, gufo-scheme snap1; формат §1)',
+    ck('plain engine (the frame, the gufo-scheme snap1; the §1 format)',
        ep.plain_lines(snap_p, '12:00:00')[0] ==
        '12:00:00 [engine] uptime 41 min | spec dflash2 K=7'
        ' | ctx 1 × 262 144 tok | kv f16 (16 bit) | cache-ram 12.0 GiB (budget)'
        ' | cache-disk 64.0 GiB (budget) | lost 0')
-    ck('plain метрики (каркас, gufo-scheme snap1; gen-средн от uptimeа '
-       'снапшота, посл — gauge, queue без capacity «0 requests»)',
+    ck('plain metrics (the frame, the gufo-scheme snap1; gen-avg from the '
+       'snapshot uptime, last — a gauge, queue without capacity "0 requests")',
        mp.plain_lines(snap_p, '12:00:00')[0] ==
        '12:00:00 [metrics] gen 20.0 (avg) · 21.4 (last) tok/s'
        ' | prefill 4.0 (avg) · 98.7 (last) tok/s'
        ' | cache 990.0k of 1.0M tok from cache (99.0 %)'
        ' | spec accepted 60.0 % · τ 12.0 tok/cycle | queue 0 requests'
        ' | ttft — | generated 50.0k tok · accepted 1.0M')
-    ck('rows: лейблы обеих панелей == константам каркаса (лейаут §1 1:1; '
-       'Device lost — в шапке с fix:w39, ряда нет)',
+    ck('rows: the labels of both panels == the frame constants (the §1 layout '
+       '1:1; Device lost — in the header with fix:w39, no row)',
        [x[0] for x in ep.rows(snap_p)] == list(watch_frame.ENGINE_ROWS)
        and [x[0] for x in mp.rows(snap_p)] == list(watch_frame.METRICS_ROWS))
 
     # ── the entry point's panel composition + the layout rows ──────────────
     panels = build_panels()
-    ck('панели точки входа: [Движок, Железо, Метрики, Скорость] '
-       '(специфика ряда 2 удалена — лейаут §1)',
+    ck('the entry-point panels: [Engine, Hardware, Metrics, Speed] '
+       '(the row-2 specificity removed — the §1 layout)',
        [type(p).__name__ for p in panels] ==
        ['CommonEnginePanel', 'HwPanel', 'MetricsPanel', 'SpeedPanel'])
-    ck('ряды лейаута: 1/1/2/3 (Метрики без .row — дефолт каркаса)',
+    ck('layout rows: 1/1/2/3 (Metrics without .row — the frame default)',
        [getattr(p, 'row', 2) for p in panels] == [1, 1, 2, 3])
 
     for name in fails:

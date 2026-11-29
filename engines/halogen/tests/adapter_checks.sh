@@ -338,7 +338,7 @@ scen_w1h_plain() {
   printf '%s' "$m2" | grep -qF 'ttft 1.64 s (avg) · 8.00 s (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ8с/Δ1запр
   printf '%s' "$m2" | grep -qF 'generated 2.0k tok · accepted 99.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m2" | grep -qF 'queue 1 of 4 requests' || return 1
-  grep -qF 'decode +400 · prefill +16000 (tok/tick) · drafts +400 (черн. tok/tick)' \
+  grep -qF 'decode +400 · prefill +16000 (tok/tick) · drafts +400 (draft tok/tick)' \
     <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 2p)" || return 1   # Δaccepted/prompt/draft
   ! grep -q '?' <<<"$out" || return 1                        # инвариант W3: «?» не существует
   return 0
