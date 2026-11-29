@@ -1,64 +1,32 @@
-# bench hipfire 0.4.8 — профиль 27b
+# bench ? ? — profile ?
 
-- дата: 2026-11-28T00:49:09+0300 | движок: hipfire (версия 0.4.8)
-- профиль: 27b | модель: qwen3.8:27b-mq4-xts
-- фикстура: merge_sort_thinking_off.txt (md5 253c7ac50857fe6d0e10fb0d2c5e35c0)
-- параметры: runs=1, parallel=2,4 | лимит прогона: 3600с
+- date: ? | engine: ? (version ?)
+- profile: ? | model: ?
+- fixture: merge_sort_thinking_off.txt (md5 ?)
+- parameters: ? | run limit: 3600s
 
-## 1. Соло-декод (канон-фикстура, reasoning off)
+## 1. Solo decode (canon fixture, reasoning off)
 
-| прогон | wall,с | prompt | completion | decode tok/s |
-|---|---|---|---|---|
-| 1 | 1.55 | 38 | 156 | 100.61 |
+not run
 
-медиана: wall 1.55с | decode 100.61 tok/s (по 1 прогонам)
+## 2. Short prose request
 
-## 2. Короткий проза-запрос
+not run
 
-| прогон | wall,с | prompt | completion | decode tok/s |
-|---|---|---|---|---|
-| 1 | 20.35 | 25 | 400 | 19.65 |
+## 3. Agent session (15 turns) + follow-up cache
 
-медиана: wall 20.35с | decode 19.65 tok/s (по 1 прогонам)
+not run
 
-## 3. Агентская сессия (15 ходов) + follow-up-cache
+follow-up 25k: not run
 
-| ход | wall,с | prompt | completion | tok/s | prompt_ms* | reuse* |
-|---|---|---|---|---|---|---|
-| 1 | 7.04 | 6419 | 33 | 4.69 | - | - |
-| 2 | 1.05 | 6479 | 19 | 18.17 | - | - |
-| 3 | 1.02 | 6520 | 20 | 19.69 | - | - |
-| 4 | 1.13 | 6569 | 24 | 21.30 | - | - |
-| 5 | 1.54 | 6624 | 39 | 25.39 | - | - |
-| 6 | 0.92 | 6688 | 21 | 22.74 | - | - |
-| 7 | 0.96 | 6742 | 22 | 23.00 | - | - |
-| 8 | 1.01 | 6788 | 13 | 12.81 | - | - |
-| 9 | 0.95 | 6826 | 29 | 30.61 | - | - |
-| 10 | 0.83 | 6883 | 21 | 25.35 | - | - |
-| 11 | 0.94 | 6931 | 16 | 17.11 | - | - |
-| 12 | 0.93 | 6975 | 24 | 25.84 | - | - |
-| 13 | 0.82 | 7028 | 14 | 17.06 | - | - |
-| 14 | 0.83 | 7070 | 16 | 19.38 | - | - |
-| 15 | 0.72 | 7116 | 15 | 20.69 | - | - |
+## 4. Parallel load
 
-* из timings движка; «-» — движок timings не прислал
-итого сессия: 15 ход(ов), wall суммарный 20.67с
-
-follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn1=26.98с turn2=1.62с reuse=-
-
-## 4. Параллельная нагрузка
-
-| N | wall,с | Σtok | aggregate tok/s | % от соло | per-request walls,с |
-|---|---|---|---|---|---|
-| 2 | 16.96 | 456 | 26.89 | 27% | 16.96, 1.53 |
-| 4 | 33.99 | 912 | 26.83 | 27% | 17.02, 1.53, 32.46, 33.98 |
+not run
 
 ## Engine metrics (adapter)
 
-- tau_s: 6.59
-- tau_note: последняя строка tau= в логах контейнера (не кумулятивная)
-- route_spec: spec: dflash 
+- not provided by the adapter
 
-## Вывод
+## Conclusion
 
-> (заполняется человеком после прогона)
+> (filled in by a human after the run)

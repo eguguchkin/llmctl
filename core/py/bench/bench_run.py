@@ -1,128 +1,136 @@
 #!/usr/bin/env python3
-# Назначение: раннер сценариев bench (этап 7; вызывается cmd_bench по одному
-#   разу на сценарий) — HTTP-транспорт на curl-субпроцессе (шов faux-батареи),
-#   конверт сравнимости (temperature 0, reasoning_effort "none" — thinking-
-#   бюджет не съедает короткие max_tokens), построчный JSONL-журнал замеров,
-#   дедлайн прогона LCTL_BENCH_MAX_S (bash передаёт epoch; перед КАЖДЫМ
-#   запросом проверка — раннер дописывает маркер truncated и завершается rc 0,
-#   bash пропускает остальные сценарии). Медианы/таблицы считает bench_report.
+# Purpose: the bench scenario runner (stage 7; cmd_bench calls it once per
+#   scenario) — HTTP transport on a curl subprocess (the battery's faux
+#   seam), the comparability envelope (temperature 0, reasoning_effort
+#   "none" — the thinking budget must not eat the short max_tokens), a
+#   line-per-measurement JSONL journal, the run deadline LCTL_BENCH_MAX_S
+#   (bash passes the epoch; checked BEFORE EVERY request — the runner
+#   appends the truncated marker and exits rc 0, bash skips the remaining
+#   scenarios). Medians/tables are bench_report's job.
 #
-# Сценарии (argv[1]):
-#   solo      — прогрев (1 незамеряемый запрос max_tokens 16; холодные ядра —
-#               F15-урок, строка не пишется) + RUNS прогонов на канон-фикстуре
+# Scenarios (argv[1]):
+#   solo      — warm-up (1 unmeasured request, max_tokens 16; cold cores —
+#               the F15 lesson, the line is not written) + RUNS timed runs
+#               on the canon fixture
 #               (argv[7]), max_tokens 400;
-#   prose     — RUNS прогонов «Напиши развёрнутое эссе о истории письменности»,
+ #   prose     — RUNS runs of "Write a detailed essay on the history of writing",
 #               max_tokens 400;
-#   session   — агентская сессия 15 ходов (документ из 16 НЕЙТРАЛЬНЫХ фактов
-#               домена LLM-инфраструктуры ×11 ≈ 35k символов ≈ 6.6k tok —
-#               байт-в-байт одинаковый на всех движках = канон сравнения
-#               префилла; факты/вопросы — литералы файла и проходят R6-грепп),
-#               max_tokens 128, строка на ход;
-#   followup  — follow-up-cache: turn1 (документ ~25k tok + вопрос, max_tokens
-#               128) → turn2 (follow-up, max_tokens 64); строки k=25, turn=1|2;
-#   parallel  — N одновременных POST (ThreadPoolExecutor; I/O-потоки, дети —
-#               curl) с чередованием проза/фикстура, max_tokens 300; ОДНА
-#               строка батча.
+#   session   — a 15-turn agent session (a document of 16 NEUTRAL facts of
+#               the LLM-infrastructure domain ×11 ≈ 35k chars ≈ 6.6k tok —
+#               byte-for-byte identical on every engine = the prefill
+#               comparison canon; the facts/questions are literals of this
+#               file and pass the R6 grep),
+#               max_tokens 128, a line per turn;
+#   followup  — the follow-up cache: turn1 (a ~25k tok document + a question,
+#               max_tokens 128) → turn2 (a follow-up, max_tokens 64); the
+#               lines are k=25, turn=1|2;
+#   parallel  — N simultaneous POSTs (ThreadPoolExecutor; I/O threads, the
+#               children are curl) alternating prose/fixture, max_tokens 300;
+#               ONE batch line.
 #
-# Строка замера (порядок ключей — контракт отчёта):
+# A measurement line (the key order is the report contract):
 #   {"scenario","run"|"turn"|"n","wall_s","prompt_tokens","completion_tokens",
-#    "tok_s","timings","error"} — timings = тело timings ответа VERBATIM
-#   (нет у движка → null); usage нет / пустой content → строка с error +
-#   warn в stderr, прогон пропущен (медианы по успешным).
+#    "tok_s","timings","error"} — timings = the response's timings body
+#   VERBATIM (the engine has none → null); no usage / empty content → an
+#   error line + a warn to stderr, the run skipped (medians over the
+#   successful ones).
 #
-# Побочные эффекты: http-запросы генерации на 127.0.0.1:<port>; дозапись
-#   (append) в <out>.jsonl; ничего больше.
+# Side effects: http generation requests to 127.0.0.1:<port>; an append to
+#   <out>.jsonl; nothing else.
 #
-# Ограничения/допущения: stdlib only; сервер уже healthy (гейт ядра);
-#   неудачный ход сессии прерывает сценарий (история без ответа
-#   невоспроизводима — честная частичность вместо выдуманных ходов);
-#   wall — time.time() вокруг curl (включая разбор — шум ниже разброса
-#   движка); ответ не JSON → error-строка. Аргументы кривые → rc 2 (usage).
+# Limitations/assumptions: stdlib only; the server is already healthy (the
+#   core gate); a failed session turn aborts the scenario (a history
+#   without an answer is not reproducible — an honest partiality instead of
+#   invented turns); wall is time.time() around curl (parsing included —
+#   the noise is below the engine's spread); a non-JSON answer → an error
+#   line. Broken arguments → rc 2 (usage).
 #
 # @param 1: solo|prose|session|followup|parallel
-# @param 2: /^[0-9]+$/        # порт сервера
-# @param 3: string            # id модели (ядро: хук engine_bench_model или cur_model)
-# @param 4: /^[0-9]+$/        # runs (solo/prose); session/followup игнорируют
-# @param 5: /^[0-9]+$/        # deadline — epoch-секунды дедлайна прогона
-# @param 6: string            # путь out.jsonl (append)
-# @param 7: string            # путь фикстуры (только solo)
-# @returns integer            # 0 — прогон дошёл до конца или оборван дедлайном;
-#                             # 2 — кривые аргументы
+ # @param 2: /^[0-9]+$/        # the server port
+ # @param 3: string            # the model id (the core: the engine_bench_model hook or cur_model)
+ # @param 4: /^[0-9]+$/        # runs (solo/prose); session/followup ignore it
+ # @param 5: /^[0-9]+$/        # deadline — the epoch seconds of the run deadline
+ # @param 6: string            # the out.jsonl path (append)
+ # @param 7: string            # the fixture path (solo only)
+# @returns integer            # 0 — the run reached the end or was cut off by
+#                             # the deadline; 2 — broken arguments
 import json
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-PROSE_PROMPT = "Напиши развёрнутое эссе о истории письменности"
-WARM_PROMPT = "Ответь одним предложением: прогрев бенча"
+PROSE_PROMPT = "Write a detailed essay on the history of writing"
+WARM_PROMPT = "Answer with one sentence: bench warm-up"
 FOLLOWUP_MARKER = "lctl-bench-25k"
-FOLLOWUP_Q1 = "Перечисли ключевые структуры списком."
-FOLLOWUP_Q2 = "Теперь главное ограничение одним предложением."
-SESSION_SYS = ("Ты — инженер-эксперт по инфраструктуре LLM. Отвечай по записке, "
-               "кратко, без рассуждений.")
-# Таймауты по классам (бюджет запроса с длинным префиллом / короткие):
+FOLLOWUP_Q1 = "List the key data structures."
+FOLLOWUP_Q2 = "Now the main limitation, in one sentence."
+SESSION_SYS = ("You are an LLM-infrastructure engineer. Answer from the memo, "
+               "briefly, without reasoning.")
+# Timeouts by class (the request budget of a long prefill / short ones):
 TIMEOUTS = {"warm": 120, "solo": 300, "prose": 300, "session": 1200,
             "followup": 600, "parallel": 300}
 
-# 16 нейтральных фактов сессии — общий домен LLM-инфраструктуры, БЕЗ имён
-# движков/машин/IP: одинаковые байты промпта = одинаковый префилл = канон
-# сравнения движков (решение 2026-11-22, task 7.1; гигиена-грепп ядра).
+# The 16 neutral session facts — the common LLM-infrastructure domain, NO
+# engine/machine/IP names: identical prompt bytes = identical prefill = the
+# engine comparison canon (decision 2026-11-22, task 7.1; the core hygiene
+# grep).
 FACTS = [
-    "KV-cache хранит состояния внимания обработанных токенов: повторное использование префилла экономит и время, и память.",
-    "квантование весов снижает объём модели ценой точности: форматы различаются разрядностью матрицы и блока.",
-    "спекулятивный декод предлагает черновые токены малой моделью, а большая проверяет их за один проход.",
-    "батчинг объединяет запросы в один шаг генерации: пропускная способность растёт, латентность одного запроса — не обязательно.",
-    "rootless-контейнеры запускают сервер без привилегий суперпользователя; доступ к устройству даётся группами пользователя.",
-    "prefill обрабатывает весь промпт разом, decode порождает токены по одному — у фаз разный профиль нагрузки.",
-    "токенизатор переводит текст в идентификаторы: длина в токенах зависит от языка и домена, а не от числа символов.",
-    "контекстное окно ограничивает суммарный объём промпта и ответа; его превышение приводит к отказу или усечению.",
-    "paging делит KV-cache на страницы: фрагментация падает, но растёт накладной расход на таблицы отображения.",
-    "queue requests сглаживает пики: позиция в очереди видна в латентности отдельных requests при серийном исполнении.",
-    "cache дискового тира переживает рестарт сервера: первый ход разговора восстанавливается быстрее полного префилла.",
-    "greedy-декод при нулевой температуре даёт детерминированный ответ — база для сравнимых замеров движков.",
-    "повторный ход того же разговора может попасть в живой cache: wall падает, хотя скорость генерации не изменилась.",
-    "system-промпт участвует в ключе кэша: его смена обнуляет переиспользование префилла разговора.",
-    "агрегатная скорость параллельной нагрузки может быть выше соло-скорости; интерпретация зависит от роута исполнения.",
-    "таймаут запроса нужно соразмерять с длиной генерации: длинный ответ на медленном движке честнее обрывать лимитом.",
+    "KV-cache stores the attention states of processed tokens: reusing the prefill saves both time and memory.",
+    "weight quantization shrinks the model at the cost of accuracy: the formats differ in the bitness of the matrix and the block.",
+    "speculative decoding proposes draft tokens with a small model, and the large one verifies them in a single pass.",
+    "batching merges requests into one generation step: the throughput grows, the latency of a single request — not necessarily.",
+    "rootless containers run the server without superuser privileges; device access is granted through the user's groups.",
+    "prefill processes the whole prompt at once, decode emits tokens one by one — the phases have different load profiles.",
+    "the tokenizer maps text to identifiers: the length in tokens depends on the language and the domain, not on the character count.",
+    "the context window bounds the total size of the prompt and the answer; exceeding it leads to a refusal or truncation.",
+    "paging splits the KV-cache into pages: fragmentation drops, but the overhead of the mapping tables grows.",
+    "queue requests smooth the peaks: the position in the queue is visible in the per-request latency under serial execution.",
+    "the disk-tier cache survives a server restart: the first turn of a conversation is restored faster than a full prefill.",
+    "greedy decoding at zero temperature gives a deterministic answer — the basis for comparable engine measurements.",
+    "a repeated turn of the same conversation may hit a live cache: wall drops although the generation rate did not change.",
+    "the system prompt participates in the cache key: changing it resets the prefill reuse of the conversation.",
+    "the aggregate rate of a parallel load can exceed the solo rate; the interpretation depends on the execution route.",
+    "the request timeout should be scaled to the generation length: a long answer on a slow engine is more honestly cut off by a limit.",
 ]
 SESSION_QUESTIONS = [
-    "Что хранит KV-cache и зачем он нужен?",
-    "Чем квантование весов помогает и чем платит?",
-    "Как работает спекулятивный декод?",
-    "Что даёт батчинг и чем он рискует для латентности?",
-    "Почему rootless-контейнер безопаснее и что ему нужно от групп?",
-    "Чем prefill отличается от decode по профилю нагрузки?",
-    "Почему длина промпта в токенах не равна числу символов?",
-    "Что происходит при переполнении контекстного окна?",
-    "Как paging меняет экономику KV-кэша?",
-    "Как queue requests влияет на латентность при серийном исполнении?",
-    "Что даёт дисковый тир кэша после рестарта?",
-    "Зачем для замеров greedy-декод при нулевой температуре?",
-    "Почему wall повторного хода падает без роста скорости генерации?",
-    "Что происходит с кэшем при смене system-промпта?",
-    "Почему агрегат параллельной нагрузки нельзя читать без знания роута?",
+    "What does KV-cache store and why is it needed?",
+    "What does weight quantization give and what does it pay?",
+    "How does speculative decoding work?",
+    "What does batching give and what does it risk for latency?",
+    "Why is a rootless container safer and what does it need from the groups?",
+    "How does prefill differ from decode in load profile?",
+    "Why is the prompt length in tokens not equal to the character count?",
+    "What happens when the context window overflows?",
+    "How does paging change the economics of the KV-cache?",
+    "How does queue requests affect latency under serial execution?",
+    "What does the disk cache tier give after a restart?",
+    "Why does comparable measurement need greedy decoding at zero temperature?",
+    "Why does the wall of a repeated turn drop without the generation rate growing?",
+    "What happens to the cache when the system prompt changes?",
+    "Why must the parallel-load aggregate not be read without knowing the route?",
 ]
-SESSION_DOC_SYS = ("Ты — инженер-эксперт. Отвечай по записке, кратко, без рассуждений.")
-UNIT = ("Опиши подробно структуру связного списка, стека и очереди, с примерами "
-        "операций и оценкой сложности каждой операции. ")
+SESSION_DOC_SYS = ("You are an engineer-expert. Answer from the memo, briefly, without reasoning.")
+UNIT = ("Describe in detail the structure of a linked list, a stack and a queue, with examples "
+        "of operations and the complexity of each operation. ")
 
 
 def warn(msg):
-    # @param 1: string  # текст
-    # @returns integer # всегда 0 — только печать
+    # @param 1: string  # text
+    # @returns integer # always 0 — printing only
     print("WARN: %s" % msg, file=sys.stderr, flush=True)
 
 
 class Journal:
-    """JSONL-журнал замеров: append-режим (перезапуск без bash-перезаписи не
-    портит файл), flush на каждой строке (частичный прогон виден)."""
+    """The JSONL measurement journal: append mode (a rerun without bash's
+    overwrite does not corrupt the file), a flush per line (a partial run
+    is visible)."""
 
     def __init__(self, path):
         self.fh = open(path, "a", encoding="utf-8")
 
     def measure(self, **kw):
-        # Строка замера: фиксированный порядок ключей — контракт bench_report.
+        # A measurement line: the fixed key order — the bench_report contract.
         row = {"scenario": kw["scenario"]}
         for key in ("run", "turn", "k", "n"):
             if key in kw:
@@ -138,15 +146,15 @@ class Journal:
         self.fh.flush()
 
     def truncated(self):
-        # Маркер обрыва по дедлайну — bash по нему пропускает остальные
-        # сценарии, bench_report ставит пометку в отчёте.
+        # The deadline cut-off marker — bash skips the remaining scenarios
+        # by it; bench_report puts the mark in the report.
         self.fh.write('{"truncated":true,"reason":"deadline"}\n')
         self.fh.flush()
 
 
 def deadline_hit(deadline, jl):
-    # @returns bool  # True — дедлайн прошёл: маркер дописан, вызывающий
-    #   завершает сценарий (rc 0 — это не ошибка)
+    # @returns bool  # True — the deadline passed: the marker appended, the
+    #   caller finishes the scenario (rc 0 — not an error)
     if time.time() > deadline:
         jl.truncated()
         return True
@@ -154,12 +162,12 @@ def deadline_hit(deadline, jl):
 
 
 def post(port, model, messages, max_tokens, timeout):
-    # Один запрос: curl-субпроцесс (-m по классу сценария), конверт
-    # temperature 0 + reasoning_effort none.
+    # One request: a curl subprocess (-m by the scenario class), the
+    # temperature 0 + reasoning_effort none envelope.
     #
     # @returns (ok, wall_s, ptok, ctok, timings, content, err)
-    #   ok=False → ptok/ctok/timings/content = None, err — причина (warn
-    #   и error-строка на вызывающем)
+    #   ok=False → ptok/ctok/timings/content = None, err — the reason (the
+    #   warn and the error line are the caller's)
     body = json.dumps({"model": model, "messages": messages, "max_tokens": max_tokens,
                        "temperature": 0, "reasoning_effort": "none"}).encode()
     t0 = time.time()
@@ -169,18 +177,18 @@ def post(port, model, messages, max_tokens, timeout):
              "--data-binary", "@-", "http://127.0.0.1:%s/v1/chat/completions" % port],
             input=body, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError as e:
-        return False, time.time() - t0, None, None, None, None, "curl не запущен: %s" % e
+        return False, time.time() - t0, None, None, None, None, "curl did not start: %s" % e
     wall = time.time() - t0
     if p.returncode != 0 or not p.stdout.strip():
-        return False, wall, None, None, None, None, "curl rc=%s (нет ответа)" % p.returncode
+        return False, wall, None, None, None, None, "curl rc=%s (no answer)" % p.returncode
     try:
         d = json.loads(p.stdout.decode("utf-8", "replace"))
     except ValueError:
-        return False, wall, None, None, None, None, "ответ не JSON (битое тело)"
+        return False, wall, None, None, None, None, "the answer is not JSON (broken body)"
     usage = d.get("usage") or {}
     ctok = usage.get("completion_tokens")
     if not isinstance(ctok, int):
-        return False, wall, None, None, None, None, "usage.completion_tokens нет в ответе"
+        return False, wall, None, None, None, None, "usage.completion_tokens missing from the answer"
     ptok = usage.get("prompt_tokens")
     if not isinstance(ptok, int):
         ptok = 0
@@ -189,14 +197,14 @@ def post(port, model, messages, max_tokens, timeout):
     except (KeyError, IndexError, TypeError):
         content = None
     if not (content or "").strip():
-        return False, wall, ptok, ctok, None, None, "пустой content в ответе"
+        return False, wall, ptok, ctok, None, None, "empty content in the answer"
     timings = d.get("timings") if isinstance(d.get("timings"), dict) else None
     return True, wall, ptok, ctok, timings, content, None
 
 
 def measure_line(port, model, messages, max_tokens, timeout, jl, **kw):
-    # Один замер + строка журнала. @returns (ok, content) — ok=False: прогон
-    # пропущен (error-строка + warn написаны).
+    # One measurement + a journal line. @returns (ok, content) — ok=False:
+    # the run skipped (the error line + the warn written).
     scenario = kw.pop("scenario")
     ok, wall, ptok, ctok, timings, content, err = post(port, model, messages, max_tokens, timeout)
     jl.measure(scenario=scenario, wall_s=round(wall, 3),
@@ -206,7 +214,7 @@ def measure_line(port, model, messages, max_tokens, timeout, jl, **kw):
                timings=timings if ok else None,
                error=err, **kw)
     if not ok:
-        warn("%s: прогон не удался (%s) — пропущен" % (scenario, err))
+        warn("%s: the run failed (%s) — skipped" % (scenario, err))
     return ok, content
 
 
@@ -214,16 +222,16 @@ def scen_solo(port, model, runs, deadline, out, fixture_path):
     jl = Journal(out)
     if deadline_hit(deadline, jl):
         return
-    # прогрев: 1 незамеряемый запрос (строка не пишется; неудача — warn)
+    # warm-up: 1 unmeasured request (the line is not written; a failure — a warn)
     _, _, _, _, _, _, err = post(port, model, [{"role": "user", "content": WARM_PROMPT}],
                                  16, TIMEOUTS["warm"])
     if err:
-        warn("прогрев не удался (%s) — цифры первого сценария могут быть занижены" % err)
+        warn("the warm-up failed (%s) — the first scenario's numbers may be understated" % err)
     try:
         with open(fixture_path, encoding="utf-8") as fh:
             prompt = fh.read()
     except OSError as e:
-        warn("фикстура не читается (%s) — сценарий пропущен" % e)
+        warn("the fixture is unreadable (%s) — scenario skipped" % e)
         return
     msgs = [{"role": "user", "content": prompt}]
     for i in range(1, runs + 1):
@@ -244,14 +252,15 @@ def scen_prose(port, model, runs, deadline, out):
 
 
 def scen_session(port, model, deadline, out):
-    # 15 ходов: документ фактов ×11 (~35k симв ≈ 6.6k tok) + system + растущая
-    # история. Неудачный ход — warn + стоп сценария (история без ответа
-    # невоспроизводима; ходы до отказа честны в отчёте).
+    # 15 turns: the facts document ×11 (~35k chars ≈ 6.6k tok) + system + the
+    # growing history. A failed turn — a warn + the scenario stops (a history
+    # without an answer is not reproducible; the turns up to the failure are
+    # honest in the report).
     jl = Journal(out)
-    doc = "\n".join("Факт %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
+    doc = "\n".join("Fact %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
     msgs = [{"role": "system", "content": SESSION_SYS},
             {"role": "user", "content":
-             "Вот рабочая записка:\n%s\n\nОтвечай на вопросы только по ней." % doc}]
+             "Here is the working memo:\n%s\n\nAnswer the questions only from it." % doc}]
     for i, q in enumerate(SESSION_QUESTIONS, 1):
         if deadline_hit(deadline, jl):
             return
@@ -259,30 +268,30 @@ def scen_session(port, model, deadline, out):
         ok, ans = measure_line(port, model, full, 128, TIMEOUTS["session"], jl,
                                scenario="session", turn=i)
         if not ok:
-            warn("session: ход %d не удался — сессия остановлена (частичная)" % i)
+            warn("session: turn %d failed — the session stopped (partial)" % i)
             return
         msgs = full + [{"role": "assistant", "content": ans}]
 
 
 def scen_followup(port, model, deadline, out):
     jl = Journal(out)
-    doc = UNIT * (25 * 40)   # ~25k tok: единица × 40 × 25 (порт agent_check)
+    doc = UNIT * (25 * 40)   # ~25k tok: the unit × 40 × 25 (the agent_check port)
     # A per-run nonce as the FIRST bytes of the prompt — guarantees the
     # turn-1 cache miss: the disk cache tier remembers byte-identical
     # documents across runs/restarts, and a unique prefix invalidates the
     # whole prompt's prefix cache. The length stays constant (noise) and
     # the bytes are unique per run — the cross-engine comparison is by
     # tok/s, not by bytes.
-    nonce = "прогон lctl-bench %d" % time.time_ns()
+    nonce = "lctl-bench run %d" % time.time_ns()
     base = [{"role": "system", "content": SESSION_DOC_SYS},
             {"role": "user", "content":
-             "%s\n%s\n[маркер %s]\n%s" % (nonce, doc, FOLLOWUP_MARKER, FOLLOWUP_Q1)}]
+             "%s\n%s\n[marker %s]\n%s" % (nonce, doc, FOLLOWUP_MARKER, FOLLOWUP_Q1)}]
     if deadline_hit(deadline, jl):
         return
     ok1, ans = measure_line(port, model, base, 128, TIMEOUTS["followup"], jl,
                             scenario="followup", k=25, turn=1)
     if not ok1:
-        warn("followup: turn1 не удался — turn2 пропущен")
+        warn("followup: turn1 failed — turn2 skipped")
         return
     if deadline_hit(deadline, jl):
         return
@@ -293,9 +302,10 @@ def scen_followup(port, model, deadline, out):
 
 
 def scen_parallel(port, model, n, deadline, out, fixture_path):
-    # N одновременных POST с чередованием проза/фикстура (нечётные — проза);
-    # ОДНА строка батча. Дедлайн проверяется перед запуском батча: начатые
-    # запросы доигрывают (таймаут ограничивает), честные walls публикуются.
+    # N simultaneous POSTs alternating prose/fixture (odd — prose); ONE batch
+    # line. The deadline is checked before the batch starts: the started
+    # requests run to completion (the timeout bounds them), honest walls are
+    # published.
     jl = Journal(out)
     if deadline_hit(deadline, jl):
         return
@@ -303,7 +313,7 @@ def scen_parallel(port, model, n, deadline, out, fixture_path):
         with open(fixture_path, encoding="utf-8") as fh:
             fixture_text = fh.read()
     except OSError as e:
-        warn("фикстура не читается (%s) — сценарий пропущен" % e)
+        warn("the fixture is unreadable (%s) — scenario skipped" % e)
         return
     payloads = []
     for i in range(1, n + 1):
@@ -341,7 +351,7 @@ def scen_parallel(port, model, n, deadline, out, fixture_path):
     toks = [c for _, c in results if c is not None]
     fails = n - len(toks)
     if fails:
-        warn("parallel-%d: %d из %d requests не удались (curl/usage)" % (n, fails, n))
+        warn("parallel-%d: %d of %d requests failed (curl/usage)" % (n, fails, n))
     jl.measure(scenario="parallel", n=n, wall_s=round(batch, 3),
                prompt_tokens=None,
                completion_tokens=sum(toks),
@@ -367,7 +377,7 @@ def main(argv):
         print(usage, file=sys.stderr)
         return 2
     if scenario == "solo" and not fixture:
-        print("bench_run: solo требует путь фикстуры (argv[7])", file=sys.stderr)
+        print("bench_run: solo requires the fixture path (argv[7])", file=sys.stderr)
         return 2
     deadline = float(deadline_s)
     if scenario == "solo":
@@ -380,7 +390,7 @@ def main(argv):
         scen_followup(port, model, deadline, out)
     else:
         if not fixture:
-            print("bench_run: parallel требует путь фикстуры (argv[7])", file=sys.stderr)
+            print("bench_run: parallel requires the fixture path (argv[7])", file=sys.stderr)
             return 2
         scen_parallel(port, model, int(runs_s), deadline, out, fixture)
     return 0

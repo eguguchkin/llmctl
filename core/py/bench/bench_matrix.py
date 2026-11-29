@@ -1,43 +1,45 @@
 #!/usr/bin/env python3
-# Назначение: сводная матрица движок×профиль из JSON-снапшотов bench
-#   (bench_report.py argv[1], bench/reports/<combo>.json): берёт ПОСЛЕДНИЙ
-#   снапшот каждой комбинации движок+профиль (max по meta.date — ISO-строки
-#   сравниваются лексикографически; устаревшая версия комбинации молча
-#   проигрывает), группирует по профилям и рендерит markdown-таблицы
-#   (соло/проза/сессия/префилл/параллель) в stdout → cmd_bench пишет
-#   bench/MATRIX.md после КАЖДОГО прогона — матрица всегда из последних
-#   локальных замеров. Метрики — те же определения, что в отчёте
-#   (import bench_report): медианы tok_s соло/прозы, Σwall сессии,
-#   follow-up turn 1 (гарантированный cache miss — nonce) → с → tok/s по
-#   prompt_tokens/wall, параллель — agg_tok_s строки батча.
-#   Детерминирован: даты только из meta (не часы/mtimes), все выборки
-#   сортированы. Хост в снапшотах отсутствует — в матрицу не попадает.
+# Purpose: the engine×profile summary matrix from the bench JSON snapshots
+#   (bench_report.py argv[1], bench/reports/<combo>.json): takes the LATEST
+#   snapshot of every engine+profile combination (max by meta.date — ISO
+#   strings compare lexicographically; an outdated version of a combination
+#   silently loses), groups by profiles and renders the markdown tables
+#   (solo/prose/session/prefill/parallel) to stdout → cmd_bench writes
+#   bench/MATRIX.md after EVERY run — the matrix is always from the latest
+#   local measurements. The metrics — the same definitions as in the report
+#   (import bench_report): the median tok_s of solo/prose, the session Σwall,
+#   the follow-up turn 1 (a guaranteed cache miss — the nonce) → s → tok/s by
+#   prompt_tokens/wall, parallel — the batch line's agg_tok_s.
+#   Deterministic: dates only from meta (not clocks/mtimes), all the samples
+#   sorted. The host is absent from the snapshots — it never reaches the
+#   matrix.
 #
-# Побочные эффекты: нет (чтение *.json каталога; печать: матрица — stdout,
-#   warn о битых файлах — stderr).
+# Side effects: none (reads the directory's *.json; prints: the matrix —
+#   stdout, warns about broken files — stderr).
 #
-# Ограничения/допущения: stdlib only; битый/не-JSON файл → комбинация
-#   пропускается с warn (остальные рендерятся); сценарий отсутствует в
-#   снапшоте → «-» в клетке (частичный прогон честен); колонки параллели —
-#   union n по отобранным комбинациям (лестница настраивается --parallel);
-#   даты отобранных снапшотов различаются → пометка (межсеансовое
-#   сравнение условно — тёплый cache/тепло железа, см. bench/README.md).
+# Limitations/assumptions: stdlib only; a broken/non-JSON file → the
+#   combination is skipped with a warn (the rest render); a scenario absent
+#   from a snapshot → "-" in the cell (a partial run is honest); the
+#   parallel columns — the union of n over the selected combinations (the
+#   ladder is configured by --parallel); the dates of the selected snapshots
+#   differ → a mark (the cross-session comparison is approximate — a warm
+#   cache/warm hardware, see bench/README.md).
 #
-# @param 1: string      # каталог со снапшотами (дефолт bench/reports)
-# @stdout string       # markdown-матрица
-# @stderr string       # warn о пропущенных файлах
+# @param 1: string      # the snapshots directory (default bench/reports)
+# @stdout string       # the markdown matrix
+# @stderr string       # warns about the skipped files
 # @returns integer     # 0
 import glob
 import json
 import os
 import sys
 
-import bench_report as br   # тот же каталог: run_rows/solo_median_toks/f2/md_table
+import bench_report as br   # the same directory: run_rows/solo_median_toks/f2/md_table
 
 
 def metrics(data):
-    # Метрики комбинации — те же определения, что в отчёте.
-    # @param 1: dict  # снапшот (meta + строки сценариев)
+    # The metrics of a combination — the same definitions as in the report.
+    # @param 1: dict  # a snapshot (meta + the scenario lines)
     # @returns dict   # {solo, prose, session, prefill_s, prefill_tps, par}
     solo_rows, _ = br.run_rows(data.get("solo") or [])
     prose_rows, _ = br.run_rows(data.get("prose") or [])
@@ -49,7 +51,7 @@ def metrics(data):
            if r.get("error") is None and r.get("agg_tok_s") is not None}
     tps = None
     if fu1 and fu1.get("wall_s") and fu1.get("prompt_tokens"):
-        tps = fu1["prompt_tokens"] / fu1["wall_s"]   # tok/с честного cache miss
+        tps = fu1["prompt_tokens"] / fu1["wall_s"]   # tok/s of an honest cache miss
     return {
         "solo": br.solo_median_toks(solo_rows),
         "prose": br.solo_median_toks(prose_rows),
@@ -73,7 +75,7 @@ def prefill_cell(m):
 
 def main(argv):
     reports = argv[0] if argv else "bench/reports"
-    combos = {}   # (engine, profile) → (date, data); max по date
+    combos = {}   # (engine, profile) → (date, data); max by date
     skipped = []
     for fp in sorted(glob.glob(os.path.join(reports, "*.json"))):
         try:
@@ -86,9 +88,9 @@ def main(argv):
             continue
         if key not in combos or date > combos[key][0]:
             combos[key] = (date, data)
-    # гранулярность «сеанса» — календарный день: минуты/часы внутри дня
-    # (типичный сеанс матрицы) — это одно сравнение, а не «разнобой дат»;
-    # полные ISO-штампы остаются в meta каждого .json
+    # the "session" granularity — the calendar day: minutes/hours inside a
+    # day (a typical matrix session) are one comparison, not a "scatter of
+    # dates"; the full ISO stamps stay in each .json's meta
     dates = sorted({d[:10] for d, _ in combos.values()})
     out = ["# bench matrix — the latest run of every combination", "",
            "- snapshot dates: %s" % (", ".join(dates) if dates else "-")]
@@ -108,13 +110,13 @@ def main(argv):
             _, data = combos[(eng, prof)]
             m = metrics(data)
             rows.append(["%s %s%s" % (eng, data["meta"].get("version", "?"),
-                                      " (ОБОРВАН)" if data["meta"].get("truncated") else ""),
+                                      " (CUT OFF)" if data["meta"].get("truncated") else ""),
                          br.f2(m["solo"]), br.f2(m["prose"]), br.f2(m["session"]),
                          prefill_cell(m)] +
                         [br.f2(m["par"].get(n)) for n in par_ns])
         out += ["## profile %s" % prof, "", br.md_table(head, rows), ""]
-    # чтение цифр — постоянные оговорки рядом с таблицами (детерминированный
-    # футер; методика — bench/README.md)
+    # reading the numbers — the standing caveats next to the tables (a
+    # deterministic footer; the methodology — bench/README.md)
     out += ["## How to read", "",
             "- the 15-turn session is **warm-cache** (the session document is "
             "not nonce'd): compare sessions within one matrix session "
@@ -130,7 +132,7 @@ def main(argv):
             "bench/README.md", ""]
     sys.stdout.write("\n".join(out) + "\n")
     for name in skipped:
-        sys.stderr.write("bench_matrix: %s — не-JSON/битый, пропущен\n" % name)
+        sys.stderr.write("bench_matrix: %s — non-JSON/broken, skipped\n" % name)
     return 0
 
 

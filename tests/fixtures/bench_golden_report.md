@@ -1,30 +1,30 @@
-# bench engine-x 1.0 — профиль prof-x
+# bench engine-x 1.0 — profile prof-x
 
-- дата: 2026-11-22T00:00:00+00 | движок: engine-x (версия 1.0)
-- профиль: prof-x | модель: model-x
-- фикстура: merge_sort_thinking_off.txt (md5 253c7ac50857fe6d0e10fb0d2c5e35c0)
-- параметры: runs=2, parallel=2,4 | лимит прогона: 3600с
+- date: 2026-11-22T00:00:00+00 | engine: engine-x (version 1.0)
+- profile: prof-x | model: model-x
+- fixture: merge_sort_thinking_off.txt (md5 253c7ac50857fe6d0e10fb0d2c5e35c0)
+- parameters: runs=2, parallel=2,4 | run limit: 3600s
 
-## 1. Соло-декод (канон-фикстура, reasoning off)
+## 1. Solo decode (canon fixture, reasoning off)
 
-| прогон | wall,с | prompt | completion | decode tok/s |
+| run | wall,s | prompt | completion | decode tok/s |
 |---|---|---|---|---|
 | 1 | 1.20 | 140 | 48 | 40.00 |
 | 2 | 1.00 | 140 | 40 | 40.00 |
 
-медиана: wall 1.10с | decode 40.00 tok/s (по 2 прогонам)
+median: wall 1.10s | decode 40.00 tok/s (over 2 runs)
 
-## 2. Короткий проза-запрос
+## 2. Short prose request
 
-| прогон | wall,с | prompt | completion | decode tok/s |
+| run | wall,s | prompt | completion | decode tok/s |
 |---|---|---|---|---|
 | 1 | 2.00 | 20 | 50 | 25.00 |
 
-медиана: wall 2.00с | decode 25.00 tok/s (по 1 прогонам)
+median: wall 2.00s | decode 25.00 tok/s (over 1 runs)
 
-## 3. Агентская сессия (15 ходов) + follow-up-cache
+## 3. Agent session (15 turns) + follow-up cache
 
-| ход | wall,с | prompt | completion | tok/s | prompt_ms* | reuse* |
+| turn | wall,s | prompt | completion | tok/s | prompt_ms* | reuse* |
 |---|---|---|---|---|---|---|
 | 1 | 2.10 | 6750 | 128 | 60.95 | 4500 | none |
 | 2 | 2.20 | 6900 | 128 | 58.18 | 300 | live |
@@ -42,14 +42,14 @@
 | 14 | 3.40 | 8700 | 128 | 37.65 | - | - |
 | 15 | 3.50 | 8850 | 128 | 36.57 | - | - |
 
-* из timings движка; «-» — движок timings не прислал
-итого сессия: 15 ход(ов), wall суммарный 42.00с
+* from the engine timings; "-" — the engine sent no timings
+session total: 15 turn(s), wall summed 42.00s
 
-follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn1=25.00с turn2=2.00с reuse=disk
+follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn1=25.00s turn2=2.00s reuse=disk
 
-## 4. Параллельная нагрузка
+## 4. Parallel load
 
-| N | wall,с | Σtok | aggregate tok/s | % от соло | per-request walls,с |
+| N | wall,s | Σtok | aggregate tok/s | % of solo | per-request walls,s |
 |---|---|---|---|---|---|
 | 2 | 4.00 | 240 | 60.00 | 150% | 3.90, 4.00 |
 | 4 | 5.00 | 400 | 80.00 | 200% | 4.80, 4.90, 5.00, 5.00 |
@@ -63,6 +63,6 @@ follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn
 - kv_pct: 12.0
 - kv_peak: 262144
 
-## Вывод
+## Conclusion
 
-> (заполняется человеком после прогона)
+> (filled in by a human after the run)

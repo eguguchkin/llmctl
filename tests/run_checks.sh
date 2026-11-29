@@ -1750,19 +1750,19 @@ scen_b_e2e_overwrite() {
   [ "$rc" = 0 ] || return 1
   [ -f "$report" ] || return 1
   printf '%s' "$out" | grep -q 'report: ' || return 1
-  printf '%s' "$out" | grep -q 'кратко: ' || return 1
-  grep -q '^# bench hipfire 0.4.8 — профиль 27b$' "$report" || return 1
-  grep -q 'движок: hipfire (версия 0.4.8)' "$report" || return 1
-  grep -q 'профиль: 27b | модель: qwen3.8:27b-mq4-xts' "$report" || return 1
+  printf '%s' "$out" | grep -q 'brief: ' || return 1
+  grep -q '^# bench hipfire 0.4.8 — profile 27b$' "$report" || return 1
+  grep -q 'engine: hipfire (version 0.4.8)' "$report" || return 1
+  grep -q 'profile: 27b | model: qwen3.8:27b-mq4-xts' "$report" || return 1
   grep -q 'md5 253c7ac50857fe6d0e10fb0d2c5e35c0' "$report" || return 1
-  grep -q 'параметры: runs=1, parallel=2,4' "$report" || return 1
-  grep -q '^## 1. Соло-декод' "$report" || return 1
-  grep -q '^## 2. Короткий проза-запрос' "$report" || return 1
-  grep -q '^## 3. Агентская сессия' "$report" || return 1
-  grep -q '^## 4. Параллельная нагрузка' "$report" || return 1
+  grep -q 'parameters: runs=1, parallel=2,4' "$report" || return 1
+  grep -q '^## 1. Solo decode' "$report" || return 1
+  grep -q '^## 2. Short prose request' "$report" || return 1
+  grep -q '^## 3. Agent session' "$report" || return 1
+  grep -q '^## 4. Parallel load' "$report" || return 1
   grep -qE '^\| 2 \| [0-9]' "$report" || return 1   # parallel-2 отмерял: строка батча с числами
   grep -qE '^\| 4 \| [0-9]' "$report" || return 1   # parallel-4 отмерял
-  ! grep -q 'не выполнен' "$report" || return 1      # полный прогон: ВСЕ секции с данными (поймает молчаливый пропуск сценария — T1-класс)
+  ! grep -q 'not run' "$report" || return 1      # полный прогон: ВСЕ секции с данными (поймает молчаливый пропуск сценария — T1-класс)
   ! grep -q 'bench_run:' <<<"$out" || return 1       # раннер не ругался на кривые argv (rc 2 без set -e в условном контексте — T1)
   grep -q '^## Engine metrics (adapter)' "$report" || return 1
   ! grep -qE '192\.168\.|hostname|HOSTNAME' "$report" || return 1
@@ -1771,7 +1771,7 @@ scen_b_e2e_overwrite() {
     hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   [ "$(grep -c '^# bench ' "$report")" = 1 ] || return 1
-  [ "$(grep -c '^- дата: ' "$report")" = 1 ] || return 1
+  [ "$(grep -c '^- date: ' "$report")" = 1 ] || return 1
   [ "$(ls -1 "$LCTL_TEST_STACK/bench/reports" | wc -l)" = 2 ] || return 1   # .md + .json-снапшот
   [ -f "${report%.md}.json" ] || return 1
   printf '%s' "$out" | grep -q 'matrix: ' || return 1
@@ -1822,7 +1822,7 @@ scen_b_model_hook() {
   ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # НЕ имя gguf (LCTL_MODEL)
   grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
   grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
-  ! grep -q 'не выполнен' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1   # полный прогон gufo (T1-класс)
+  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1   # полный прогон gufo (T1-класс)
   ! grep -q 'bench_run:' <<<"$out" || return 1
 }
 
@@ -1846,9 +1846,9 @@ scen_b_deadline() {
   out=$(LCTL_BENCH_MAX_S=0 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   [ -f "$report" ] || return 1
-  grep -q 'ПРОГОН ОБОРВАН ПО ЛИМИТУ — цифры частичные' "$report" || return 1
-  grep -q 'не выполнен' "$report" || return 1
-  ! grep -q '^| прогон |' "$report" || return 1
+  grep -q 'RUN CUT OFF BY THE LIMIT — partial numbers' "$report" || return 1
+  grep -q 'not run' "$report" || return 1
+  ! grep -q '^| run |' "$report" || return 1
   printf '%s' "$out" | grep -q 'CUT OFF' || return 1
   return 0
 }
@@ -1908,7 +1908,7 @@ scen_b_matrix() {
   grep -q '10.00 → 2 500 tok/s' "$TMP/mx1.md" || return 1    # prompt_tokens/wall of follow-up turn 1
   grep -q '| 42.00 |' "$TMP/mx1.md" || return 1              # the par-2 column
   grep -q 'snapshot dates span several days' "$TMP/mx1.md" || return 1
-  grep -q 'broken.json — не-JSON/битый, пропущен' "$TMP/mx1.err" || return 1
+  grep -q 'broken.json — non-JSON/broken, skipped' "$TMP/mx1.err" || return 1
   python3 "$ROOT/core/py/bench/bench_matrix.py" "$TMP/mx" > "$TMP/mx2.md" 2>/dev/null || return 1
   cmp -s "$TMP/mx1.md" "$TMP/mx2.md" || return 1             # determinism
   return 0
