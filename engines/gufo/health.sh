@@ -2,7 +2,9 @@
 # ── gufo: the health dialect (the route from the load_completed log, /ready, smoke) ──
 # gufo has no hipfire-style /health (its path is ENGINE_HEALTH_PATH=/ready,
 # K-1): the route is read from the container log — the LAST
-# `event=load_completed` line; gufo model names may CONTAIN SPACES (EXP-005
+# `event=load_completed` line — and cached in canon.env under the container's
+# StartedAt stamp (gufo_route_fresh: cache → the windowed --since read → the
+# full-log fallback; fix:route-cache). gufo model names may CONTAIN SPACES (EXP-005
 # live: «Qwen3.8 Flash Next»). Readiness for the core = an HTTP 200 /ready
 # (the body carries no dialect → engine_health_ok rc 0; the 5xx were
 # filtered by curl -f). An early failure — ENGINE_FAIL_PATTERN=load_failed
@@ -35,6 +37,44 @@ parse_route() {
   # 2.1-F3: the name = the substring between «model=» and « sessions=»;
   # s///p prints ONLY on a model= match → no match ⇒ ''
   ROUTE_MODEL=$(printf '%s\n' "$line" | sed -n 's/.*model=//p' | sed 's/sessions=.*//; s/[[:space:]]*$//')
+  return 0
+}
+
+# Purpose: fill ROUTE_* with the CURRENT container's route — three sources,
+#   cheapest first. (1) the canon.env cache GUFO_ROUTE_<prof> (gufo_route_
+#   cache_load): valid only when its stamp matches the container's
+#   StartedAt — a hit ends the search with ZERO log reads. (2) the windowed
+#   log read `podman logs --since <stamp>`: load_completed provably sits
+#   within [container start, start + the load timeout] — on the journald
+#   driver the window is a real indexed query, not a scan. (3) the legacy
+#   full-log parse — the fallback for a window that came up empty (the
+#   journal vacuumed the past). No usable stamp (the inspect failed or a
+#   non-timestamp — the battery's faux podman answers "running") — the
+#   legacy full parse only, byte-for-byte the former behavior. A found
+#   route is written back into the cache (a future stamp match = no reads).
+#
+# Side effects: podman inspect / podman logs (reads); a canon.env write on
+#   a fresh route (gufo_route_cache_store); the ROUTE_* globals (parse_route
+#   semantics — the globals may be empty: the server is still loading).
+#
+# @param 1: string         # the canonical profile id (optional; the default —
+#                          # cur_profile) — the cache key
+# @globals out            # ROUTE_SPEC/ROUTE_SESSIONS/ROUTE_CTX/ROUTE_MODEL
+# @returns integer        # always 0 — an empty ROUTE_* is a normal "not loaded yet"
+gufo_route_fresh() {
+  local prof="${1:-$(cur_profile)}" stamp
+  stamp=$(podman inspect -f '{{.State.StartedAt}}' "$CONTAINER" 2>/dev/null || true)
+  case "$stamp" in 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*) ;; *) stamp="" ;; esac
+  if [ -n "$stamp" ]; then
+    gufo_route_cache_load "$prof" "$stamp" && return 0
+    parse_route < <(podman logs --since "$stamp" "$CONTAINER" 2>&1)
+  fi
+  if [ -z "${ROUTE_SPEC:-}" ]; then
+    parse_route < <(podman logs "$CONTAINER" 2>&1)   # the fallback: the window missed (a vacuum/rotation edge)
+  fi
+  if [ -n "$stamp" ] && [ -n "${ROUTE_SPEC:-}" ]; then
+    gufo_route_cache_store "$prof" "$stamp"
+  fi
   return 0
 }
 
@@ -125,7 +165,7 @@ engine_smoke() {
   # long we waited).
   local waited=0   # fix:smoke-race
   while [ -z "${ROUTE_MODEL:-}" ] && [ "$waited" -lt "${LCTL_SMOKE_ROUTE_WAIT_S:-30}" ]; do   # fix:smoke-race
-    parse_route < <(podman logs "$CONTAINER" 2>&1)   # fix:smoke-race
+    gufo_route_fresh "$(cur_profile)"   # fix:smoke-race — the cache → the window → the full scan
     if [ -n "${ROUTE_MODEL:-}" ]; then break; fi   # fix:smoke-race
     sleep 2; waited=$((waited + 2))   # fix:smoke-race
   done   # fix:smoke-race
@@ -158,7 +198,7 @@ engine_smoke() {
 # @returns integer  # always 0 — informational printing
 engine_check_route() {
   local prof="$1"
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
+  gufo_route_fresh "$prof"
   if [ -n "$ROUTE_SPEC" ]; then
     printf 'route: %s, sessions %s, ctx %s (model: %s)\n' \
       "$ROUTE_SPEC" "$ROUTE_SESSIONS" "$ROUTE_CTX" "${ROUTE_MODEL:-?}"
@@ -180,10 +220,16 @@ engine_check_route() {
 # @stdout string   # one hline
 # @returns integer # always 0 (the core calls it via substitution)
 engine_status_health() {
-  local prof st cache_dir cache_b cache_gib=""
+  local prof st cache_dir cache_b cache_gib="" cst
   prof=$(cur_profile)
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
-  if [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
+  # the container state FIRST: a stopped/exited container is not "loading" —
+  # the route of a dead run must not be presented as the server's state
+  cst=$(podman inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)
+  gufo_route_fresh "$prof"
+  if [ "$cst" != running ]; then
+    st="exited"
+    ROUTE_SPEC=""; ROUTE_SESSIONS=""; ROUTE_CTX=""; ROUTE_MODEL=""
+  elif [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
     st="ok"
   else
     st="loading"
@@ -209,11 +255,15 @@ engine_status_health() {
 # @stdout string   # a JSON object
 # @returns integer # always 0
 engine_status_json() {
-  local prof auto wdog st cache_dir cache_b cache_gib="" cache_j
+  local prof auto wdog st cache_dir cache_b cache_gib="" cache_j cst
   prof="${PROFILE:-$(cur_profile)}"
   auto="${AUTO:-disabled}"; wdog="${WDOG:-disabled}"
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
-  if [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
+  cst=$(podman inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)
+  gufo_route_fresh "$prof"
+  if [ "$cst" != running ]; then
+    st="exited"
+    ROUTE_SPEC=""; ROUTE_SESSIONS=""; ROUTE_CTX=""; ROUTE_MODEL=""
+  elif [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
     st="ok"
   else
     st="loading"

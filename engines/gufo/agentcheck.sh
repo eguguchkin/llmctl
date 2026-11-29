@@ -77,7 +77,7 @@ engine_agent_check() {
   st=$(podman inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)
   [ "$st" = running ] || die "the container $CONTAINER is not running (state=$st) — bring it up: lctl start"
   port_open "$PORT" || die "the port $PORT is dead — bring the server up: lctl start"
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
+  gufo_route_fresh "$(cur_profile)"   # fix:route-cache
   [ -n "$ROUTE_MODEL" ] || die "the model is not loaded (no model= from load_completed in the log) — run lctl start first"
   local prof; prof=$(cur_profile)
   warn "agent-check: the restart-restore RESTARTS the container — the active server sessions will be lost (the restart brings up the canon of profile $prof)"

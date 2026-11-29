@@ -26,7 +26,7 @@
 # @stdout string    # the model name from the last load_completed line
 # @returns integer  # does not return on an empty route — die
 engine_bench_model() {
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
+  gufo_route_fresh "$(cur_profile)"   # fix:route-cache
   [ -n "$ROUTE_MODEL" ] || die "bench: no route found (no model= from load_completed in the log) — is the model still loading? check 'lctl status'"
   printf '%s' "$ROUTE_MODEL"
 }
@@ -55,7 +55,7 @@ engine_bench_model() {
 # @returns integer    # the curl|python3 pipe's rc (0 — success)
 engine_bench_extras() {
   local runs_dir="$1" ulog rc
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
+  gufo_route_fresh "$(cur_profile)"   # fix:route-cache
   ulog=$(mktemp)
   podman logs -t --tail 50 "$CONTAINER" >"$ulog" 2>/dev/null || true
   curl -fsS -m 5 "http://127.0.0.1:$PORT/metrics" 2>/dev/null | \

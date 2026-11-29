@@ -26,23 +26,67 @@ gufo_canon_context() {
   grep -E "^$key=" "$STATE_BASE/canon.env" 2>/dev/null | tail -n 1 | cut -d= -f2- || true
 }
 
-# Purpose: write the profile's context canon into $STATE_BASE/canon.env —
-#   an upsert (foreign keys kept, no key duplicates), an atomic tmp+mv
-#   replacement (a parallel reader — the render — never sees a half-file).
+# Purpose: write one KEY=value line into $STATE_BASE/canon.env — an upsert
+#   (foreign keys kept, no key duplicates), an atomic tmp+mv replacement
+#   (a parallel reader — the render — never sees a half-file).
 #
 # Side effects: mkdir -p $STATE_BASE; an OVERWRITE of canon.env (mv, the
 #   inode changes). Prints nothing to stdout.
+#
+# @param 1: /^[A-Z][A-Z0-9_]*$/ # the canon key (letters/digits/underscore —
+#                              the grep template is not escaped)
+# @param 2: string           # the value (may contain spaces and '|')
+# @returns integer           # 0 on return — a write failure terminates (set -e)
+gufo_canon_set() {
+  mkdir -p "$STATE_BASE"
+  { grep -vE "^$1=" "$STATE_BASE/canon.env" 2>/dev/null || true; printf '%s=%s\n' "$1" "$2"; } \
+    > "$STATE_BASE/canon.env.tmp"
+  mv -f "$STATE_BASE/canon.env.tmp" "$STATE_BASE/canon.env"
+}
+
+# Purpose: write the profile's context canon into $STATE_BASE/canon.env.
 #
 # @param 1: profile_id      # the canonical profile id
 # @param 2: /^[0-9]+$/      # the canon's context (in tokens)
 # @returns integer          # 0 on return — a write failure terminates (set -e)
 gufo_write_canon() {
-  local prof="$1" ctx="$2" key
-  key="GUFO_CONTEXT_$(printf '%s' "$prof" | tr '-' '_')"
-  mkdir -p "$STATE_BASE"
-  { grep -vE "^$key=" "$STATE_BASE/canon.env" 2>/dev/null || true; printf '%s=%s\n' "$key" "$ctx"; } \
-    > "$STATE_BASE/canon.env.tmp"
-  mv -f "$STATE_BASE/canon.env.tmp" "$STATE_BASE/canon.env"
+  gufo_canon_set "GUFO_CONTEXT_$(printf '%s' "$1" | tr '-' '_')" "$2"
+}
+
+# Purpose: the cached route — GUFO_ROUTE_<prof>=<stamp>|<spec>|<sessions>|<ctx>|<model>
+#   in canon.env (gufo_canon_set). <stamp> — the container's StartedAt: the
+#   entry is valid ONLY while the stamp matches the live container (any
+#   restart/recreate changes StartedAt and invalidates it by definition).
+#
+# @param 1: profile_id      # the canonical profile id (the cache key)
+# @param 2: string          # the live stamp (podman inspect .State.StartedAt)
+# @globals out              # ROUTE_SPEC/ROUTE_SESSIONS/ROUTE_CTX/ROUTE_MODEL
+# @returns integer          # 0 — a hit (the globals filled); 1 — a miss /
+#                           # a stale stamp / a broken entry (the globals zeroed)
+gufo_route_cache_load() {
+  ROUTE_SPEC=""; ROUTE_SESSIONS=""; ROUTE_CTX=""; ROUTE_MODEL=""
+  local key="GUFO_ROUTE_$(printf '%s' "$1" | tr '-' '_')" line want got rest
+  [ -f "$STATE_BASE/canon.env" ] || return 1
+  want="$2"
+  [ -n "$want" ] || return 1
+  line=$(grep -E "^$key=" "$STATE_BASE/canon.env" 2>/dev/null | tail -n 1 | cut -d= -f2-) || true
+  [ -n "$line" ] || return 1
+  got="${line%%|*}"; [ "$got" = "$want" ] || return 1
+  rest="${line#*|}"
+  ROUTE_SPEC="${rest%%|*}"; rest="${rest#*|}"
+  ROUTE_SESSIONS="${rest%%|*}"; rest="${rest#*|}"
+  ROUTE_CTX="${rest%%|*}"; ROUTE_MODEL="${rest#*|}"
+  [ -n "$ROUTE_SPEC" ] || { ROUTE_SPEC=""; return 1; }
+}
+
+# Purpose: store the current ROUTE_* into the cache (see the loader).
+#
+# @param 1: profile_id      # the canonical profile id (the cache key)
+# @param 2: string          # the live stamp (podman inspect .State.StartedAt)
+# @returns integer          # 0 on return — a write failure terminates (set -e)
+gufo_route_cache_store() {
+  gufo_canon_set "GUFO_ROUTE_$(printf '%s' "$1" | tr '-' '_')" \
+    "$2|${ROUTE_SPEC:-}|${ROUTE_SESSIONS:-}|${ROUTE_CTX:-}|${ROUTE_MODEL:-}"
 }
 
 # Purpose: the probe context search (2.1 1:1 in spirit, the adapter's
@@ -141,7 +185,7 @@ engine_apply_profile() {
   sessions="${LCTL_SESSIONS:-$(profile_field "$prof" 6)}"
   ladder=$(profile_ladder "$prof")
   ctx=$(gufo_canon_context "$prof")
-  parse_route < <(podman logs "$CONTAINER" 2>&1)
+  gufo_route_fresh "$prof"   # fix:route-cache — the cache → the window → the full scan (the healthy gate reads ROUTE_SPEC)
   [ -n "$ROUTE_SPEC" ] && healthy=1
   if [ "$healthy" = 0 ] && [ -n "$ladder" ] && [ "$ladder" != "-" ] && [ -z "$ctx" ]; then
     log "gufo: no pair canon ($prof × $sessions) — probing the ladder: $ladder"

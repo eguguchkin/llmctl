@@ -40,6 +40,8 @@ case "$1" in
     t=""; for a in "$@"; do t="$a"; done   # the last argument — the inspect target
     case "$t" in
       *hipfire_*|*gufo_*|*halogen_*)
+        # (route-cache) the StartedAt seam: a stamp → the cache/window tests
+        [ -n "${LCTL_FAUX_STARTED_AT:-}" ] && { printf '%s\n' "$LCTL_FAUX_STARTED_AT"; exit 0; }
         # the project container: running after the first successful up
         [ "$(cat "$CNT.upok" 2>/dev/null || echo 0)" -gt 0 ] && { echo running; exit 0; }
         exit 1 ;;

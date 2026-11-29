@@ -320,6 +320,7 @@ scen_g2_health() {
   cat "$GLOGOK" "$GLOGCONF" > "$TMP/glog-full"
   mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles/27b"
   truncate -s 104857600 "$LCTL_TEST_STACK/.data/gufo/profiles/27b/cache.bin"   # 0.1 GiB of cache for the JSON assert
+  echo 1 > "$FAUXCNT.upok"   # faux inspect: the container running (the status gate reads .State.Status, fix:route-cache)
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_status_health' 2>&1) || return 1
   printf '%s' "$out" | grep -q 'health: ok | profile: 27b | route: dflash2, sessions 1, ctx 262144' || return 1
@@ -643,8 +644,39 @@ assert "cumulative" in d["metrics_note"], d' || return 1
   return 0
 }
 
+# G12c (fix:route-cache): the route canon GUFO_ROUTE_<prof> in canon.env —
+#     a stamp hit: the route from the cache, ZERO log reads; a stamp
+#     mismatch: the windowed `podman logs --since <stamp>` + a re-store; a
+#     non-stamp (the legacy faux "running"): the legacy full parse and NO
+#     store — the degeneration is byte-for-byte the former behavior
+scen_g2_route_cache() {
+  new_stack g2rc
+  fresh_log
+  local T1="2026-11-29T09:00:00.000000000Z" T2="2026-11-29T10:00:00.000000000Z" out
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b '$T1|dflash2|2|210000|model-cached'" >/dev/null 2>&1 || return 1
+  out=$(LCTL_FAUX_STARTED_AT="$T1" LCTL_TEST_ENGINE=gufo \
+    hf 'gufo_route_fresh 27b; printf "%s|%s" "$ROUTE_MODEL" "$ROUTE_CTX"') || return 1
+  [ "$out" = "model-cached|210000" ] || return 1
+  grep -q 'podman logs' "$FAUXLOG" && return 1                        # the hit — ZERO log reads
+  fresh_log
+  LCTL_FAUX_PODMAN_LOGS="$GLOGOK" LCTL_FAUX_STARTED_AT="$T2" LCTL_TEST_ENGINE=gufo \
+    hf 'gufo_route_fresh 27b' >/dev/null 2>&1 || return 1
+  [ "$(grep -c 'podman logs' "$FAUXLOG")" = 1 ] || return 1           # exactly one read
+  grep -q "podman logs --since $T2" "$FAUXLOG" || return 1            # the WINDOW, not a full scan
+  grep -q "GUFO_ROUTE_27b=$T2|dflash2|1|262144|qwen3.8-27b-IQ4_XS-pure" \
+    "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1      # re-stored under the new stamp
+  fresh_log
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b sentinel" >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'gufo_route_fresh 27b' >/dev/null 2>&1 || true
+  grep -q 'podman logs --since' "$FAUXLOG" && return 1                # a non-stamp — no window (the full parse only)
+  grep -q '^GUFO_ROUTE_27b=sentinel$' \
+    "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1      # and no store over the sentinel
+  return 0
+}
+
 # the section registration (the runner calls by the ADAPTER_FUNCS list)
 ADAPTER_FUNCS+=" gufo_scenarios"
+
 gufo_scenarios() {
   if scen_g0_registry; then ok "G1: the gufo registry — 9 fields × 3 profiles by the task 3.1 literals, the R1+legacy aliases, the ladders, the EXP-007 ref, the pin sums (flash=111334654778)"; else bad "G1 registry/pins"; fi
   if scen_g0_pins_download; then ok "G2: the pins/delivery — file:// PASS sha, a SKIP without the network, a SHA-MISMATCH with removal, a 'low disk' preflight before the traffic, a pull by name (unknown → die)"; else bad "G2 pins/delivery"; fi
@@ -658,6 +690,7 @@ gufo_scenarios() {
   if scen_g1_probe_single; then ok "G10: single (the ladder '-') — the probe not called (0 ups), the canon = field 7, the compose rendered"; else bad "G10 probe single"; fi
   if scen_g2_health_path_gufo; then ok "G11: the K-1 gufo side — wait_health curls /ready (ENGINE_HEALTH_PATH), /health not called"; else bad "G11 health-path gufo"; fi
   if scen_g2_health; then ok "G12: the health dialect — parse_route a name with spaces, engine_health_ok unconditional, the smoke 3 prompts + exactly 1 retry + the die branches, hline+JSON"; else bad "G12 health dialect"; fi
+  if scen_g2_route_cache; then ok "G12c: the route cache (fix:route-cache) — a stamp hit: ZERO log reads; a mismatch: the windowed --since read + a re-store; a non-stamp: the legacy full parse, no store"; else bad "G12c route cache"; fi
   if scen_g2_doctor; then ok "G13: the gufo doctor — the inventory+types green, the configured line, the best-effort /metrics, an empty set without die, the gpu-lock"; else bad "G13 doctor"; fi
   if scen_g_smoke_vision; then ok "G2v: the smoke vision — an mmproj in the set → the 6th request with an image_url, SMOKE: OK, exactly 6 calls (fix:w43)"; else bad "G2v smoke-vision"; fi
   if scen_g3_cmp_ref; then ok "G14: cmp_ref — not taken → a WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G14 cmp_ref"; fi
