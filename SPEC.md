@@ -108,8 +108,8 @@ machine.
 ## NOTES
 
 - **Core/adapter**: the adapter globals `ENGINE_*` (13 — verified against
-  the code 2026-11-25, the full list: adapter-contract.md §Глобалы) + the
-  hooks `engine_*` (14: §Хуки there) — the contract; the core computes
+  the code 2026-11-25, the full list: adapter-contract.md §Globals) + the
+  hooks `engine_*` (14: §Hooks there) — the contract; the core computes
   `UNIT_NAME="$ENGINE-compose"`, `STOP_MARKER/LOCK_FILE/MODELS_BASE/STATE_BASE/LOG_DIR/LIMITS_FILE`
   from the engine id. The self-healing functions keep the historic `hf_`
   prefix (a rename is cosmetic debt).

@@ -63,7 +63,7 @@ engine_doctor() {
   local names
   names=$(podman ps --format '{{.Names}}' 2>/dev/null || true)
   if [ -n "$names" ]; then
-    warn "GPU может быть занят контейнерами: $(echo "$names" | tr '\n' ' ')— переключение движков через lctl start/stop (эксклюзив §А-1)"
+    warn "GPU может быть занят контейнерами: $(echo "$names" | tr '\n' ' ')— переключение движков через lctl start/stop (эксклюзив §A-1)"
   else
     echo "gpu-lock: контейнеров podman нет"
   fi

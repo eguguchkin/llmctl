@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# ── the halogen adapter: globals (the adapter-contract §Глобалы contract) + glue ──
+# ── the halogen adapter: globals (the adapter-contract §Globals contract) + glue ──
 # The dispatcher sources ONLY this file (engine_load); the adapter's parts —
 # profiles.sh (the 9-field registry), models.sh (pins/delivery),
 # stack_files.sh (the compose golden with the env config), health.sh (the

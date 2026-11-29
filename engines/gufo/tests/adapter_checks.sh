@@ -306,13 +306,13 @@ scen_g2_health() {
   [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'SMOKE: OK' || return 1
   n=$(grep -c 'chat/completions' "$FAUXLOG")
   [ "$n" = 6 ] || return 1   # 5 requests (fix:w42-smoke-core) + 1 ретрай
-  printf '%s' "$out" | grep -q 'повторяю через 0с' || return 1
+  printf '%s' "$out" | grep -q 'retrying in 0s' || return 1
   # the smoke: both prompt answers empty (EMPTYN 1,2) → die rc 1
   new_stack g2smoke2; fresh_log
   out=$(LCTL_TEST_ENGINE=gufo ROUTE_MODEL="qwen3.8-27b-IQ4_XS-pure" ROUTE_SPEC=dflash2 ROUTE_SESSIONS=1 ROUTE_CTX=262144 \
     LCTL_SMOKE_RETRY_S=0 LCTL_FAUX_CURL_EMPTYN=1,2 LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_smoke' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'смоук не прошёл' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'smoke failed' || return 1
   # the smoke without health (an empty ROUTE_MODEL) → die «health не выполнен»
   out=$(LCTL_TEST_ENGINE=gufo LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_smoke' 2>&1); rc=$?
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'health не выполнен' || return 1
@@ -449,7 +449,7 @@ scen_g3_agent_fail() {
   return 0
 }
 
-# G3-switch (§А-1, the faux hipfire↔gufo): the hipfire units active, the
+# G3-switch (§A-1, the faux hipfire↔gufo): the hipfire units active, the
 #     hipfire canon → `lctl start gufo flash` = an honest hipfire off (a
 #     podman stop BEFORE the first gufo up) → the gufo bootstrap (the pin
 #     weights SKIP by size — sparse fixtures, a pre-seeded canon.env = the
@@ -486,7 +486,7 @@ scen_g3_switch() {
     bash "$tree/lctl" start gufo flash --yes --force 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-switch rc=$rc: $(tail -6 <<<"$out")" >&2; return 1; }
   printf '%s' "$out" | grep -q 'SMOKE: OK' || return 1
-  printf '%s' "$out" | grep -q 'активно: gufo/flash' || return 1
+  printf '%s' "$out" | grep -q 'active: gufo/flash' || return 1
   stop_ln=$(grep -n 'podman stop hipfire_hipfire_1' "$FAUXLOG" | head -1 | cut -d: -f1)
   up1_ln=$(grep -n 'up -d' "$FAUXLOG" | head -1 | cut -d: -f1)
   [ -n "$stop_ln" ] && [ -n "$up1_ln" ] && [ "$stop_ln" -lt "$up1_ln" ] || return 1

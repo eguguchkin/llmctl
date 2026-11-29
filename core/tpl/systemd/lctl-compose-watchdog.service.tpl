@@ -1,13 +1,14 @@
 [Unit]
-Description=__ENGINE__ watchdog (lctl): поднимает стек после нештатного падения
+Description=__ENGINE__ watchdog (lctl): brings the stack back after an abnormal fall
 
 [Service]
 Type=oneshot
-# ВАЖНО: без KillMode=process systemd при завершении oneshot-юнита убивает
-# весь cgroup — вместе с только что поднятым контейнером (SIGTERM/143).
+# IMPORTANT: without KillMode=process systemd kills the whole cgroup when
+# the oneshot unit finishes — together with the freshly raised container
+# (SIGTERM/143).
 KillMode=process
-# резолюция движка в _watchdog: юнит сам пишет LCTL_ENGINE
+# engine resolution in _watchdog: the unit writes LCTL_ENGINE itself
 Environment=LCTL_ENGINE=__ENGINE__
-# CONTAINERS_CONF стека: tracked-файл клона core/tpl — существует всегда
+# the stack CONTAINERS_CONF: a tracked core/tpl file — always present
 Environment=CONTAINERS_CONF=__STACK_DIR__/core/tpl/lctl-containers.conf
 ExecStart=/usr/bin/env bash __STACK_DIR__/lctl _watchdog

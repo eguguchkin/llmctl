@@ -5,7 +5,7 @@
 # the set's sha inventory, the GGUF types (the numeric RED contract), the
 # cache summary (the configured from the log + du + a best-effort
 # /metrics), the gpu-lock (a non-empty podman ps → a WARN «переключение
-# через lctl start/stop» — the §А-1 exclusive automat replaced the manual
+# через lctl start/stop» — the §A-1 exclusive automat replaced the manual
 # D3-switch).
 
 # Purpose: the engine diagnostic sections — read-only and printing.
@@ -59,7 +59,7 @@ engine_doctor() {
   local names
   names=$(podman ps --format '{{.Names}}' 2>/dev/null || true)
   if [ -n "$names" ]; then
-    warn "GPU может быть занят контейнерами: $(echo "$names" | tr '\n' ' ')— переключение движков через lctl start/stop (эксклюзив §А-1)"
+    warn "GPU может быть занят контейнерами: $(echo "$names" | tr '\n' ' ')— переключение движков через lctl start/stop (эксклюзив §A-1)"
   else
     echo "gpu-lock: контейнеров podman нет"
   fi

@@ -2,7 +2,7 @@
 printf 'systemctl%s\n' "${*:+ $*}" >> "${LCTL_FAUX_LOG:?}"
 # is-enabled/is-active: a unit is «active» only if its base is in
 # LCTL_FAUX_UNITS (a space-separated name list, e.g. "hipfire-compose");
-# else rc 1 — the §А stop/start detection on an empty machine honestly
+# else rc 1 — the §A stop/start detection on an empty machine honestly
 # gives «not running»
 case "${1:-} ${2:-}" in
   "--user is-enabled"|"--user is-active")

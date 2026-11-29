@@ -48,7 +48,7 @@ bench_abort() {
     case "$(readlink -f "$fd" 2>/dev/null)" in "$BENCH_RUNS"|"$BENCH_RUNS"/*) ;; *) continue ;; esac
     pid="${fd#/proc/}"; kill -TERM "${pid%%/*}" 2>/dev/null || true
   done
-  printf 'bench: прервано (%s) — незавершённый прогон НЕ сохранён\n' "$sig" >&2
+  printf 'bench: interrupted (%s) — the unfinished run is NOT saved\n' "$sig" >&2
   exit "$rc"
 }
 
@@ -93,43 +93,43 @@ cmd_bench() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --runs)
-        case "${2:-}" in ''|*[!0-9]*) die "bench --runs: целое 1–20 (получено '${2:-}')" ;; esac
-        [ "$2" -ge 1 ] && [ "$2" -le 20 ] || die "bench --runs: целое 1–20 (получено '$2')"
+        case "${2:-}" in ''|*[!0-9]*) die "bench --runs: an integer 1–20 (got '${2:-}')" ;; esac
+        [ "$2" -ge 1 ] && [ "$2" -le 20 ] || die "bench --runs: an integer 1–20 (got '$2')"
         runs="$2"; shift 2 ;;
       --parallel)
-        [ -n "${2:-}" ] || die "bench --parallel: целые 1..8 через запятую (получено '')"
+        [ -n "${2:-}" ] || die "bench --parallel: integers 1..8 comma-separated (got '')"
         for pn in ${2//,/ }; do
-          case "$pn" in ''|*[!0-9]*) die "bench --parallel: целые 1..8 через запятую (получено '$2')" ;; esac
-          [ "$pn" -ge 1 ] && [ "$pn" -le 8 ] || die "bench --parallel: целые 1..8 через запятую (получено '$2')"
+          case "$pn" in ''|*[!0-9]*) die "bench --parallel: integers 1..8 comma-separated (got '$2')" ;; esac
+          [ "$pn" -ge 1 ] && [ "$pn" -le 8 ] || die "bench --parallel: integers 1..8 comma-separated (got '$2')"
         done
         par_list="$2"; shift 2 ;;
       --help|-h)
-        echo "использование: lctl bench [--runs N] [--parallel N[,M…]]"
-        echo "  бенч живого движка (read-only): соло-декод на канон-фикстуре (прогрев"
-        echo "  + $runs замеров по умолчанию), проза, сессия 15 ходов + follow-up,"
-        echo "  параллельная нагрузка. Отчёт: bench/reports/<engine>-<version>-<profile>.md"
-        echo "  (+ .json-снапшот; сводная матрица последних прогонов — bench/MATRIX.md)."
-        echo "  Дедлайн прогона: LCTL_BENCH_MAX_S (сек, дефолт 3600)."
+        echo "usage: lctl bench [--runs N] [--parallel N[,M…]]"
+        echo "  a benchmark of the live engine (read-only): solo decode on the canon"
+        echo "  fixture (warm-up + $runs timed runs by default), prose, a 15-turn"
+        echo "  session + follow-up, parallel load. Report: bench/reports/<engine>-<version>-<profile>.md"
+        echo "  (+ a .json snapshot; the summary matrix of recent runs — bench/MATRIX.md)."
+        echo "  Run deadline: LCTL_BENCH_MAX_S (s, default 3600)."
         return 0 ;;
-      *) die "неизвестный флаг bench: $1 (доступны: --runs --parallel --help)" ;;
+      *) die "unknown bench flag: $1 (available: --runs --parallel --help)" ;;
     esac
   done
 
-  [ -f "$STACK_DIR/.env" ] || die "стек не установлен — сначала 'lctl start'"
+  [ -f "$STACK_DIR/.env" ] || die "stack not installed — run 'lctl start' first"
   local v
   v=$(env_val LCTL_PORT); [ -n "$v" ] && PORT="$v"
   v=$(env_val LCTL_BIND); [ -n "$v" ] && BIND="$v"
-  case "$ENGINE_VERSION" in ''|*[!A-Za-z0-9._-]*) die "адаптер $ENGINE: ENGINE_VERSION='${ENGINE_VERSION:-}' не подходит формату ^[A-Za-z0-9._-]+$ (версия сборки идёт в имя файла отчёта bench)" ;; esac   # fix:bench-version
+  case "$ENGINE_VERSION" in ''|*[!A-Za-z0-9._-]*) die "adapter $ENGINE: ENGINE_VERSION='${ENGINE_VERSION:-}' does not match ^[A-Za-z0-9._-]+$ (the build version goes into the bench report file name)" ;; esac   # fix:bench-version
   local body
-  body=$(curl -fsS -m 5 "http://127.0.0.1:$PORT$HEALTH_PATH" 2>/dev/null) && printf '%s' "$body" | engine_health_ok 2>/dev/null || die "стек не поднят или модель ещё грузится — проверь 'lctl status'; bench идёт по живому движку (ждать загрузки — забота lctl start/up)"   # fix:bench-gate
+  body=$(curl -fsS -m 5 "http://127.0.0.1:$PORT$HEALTH_PATH" 2>/dev/null) && printf '%s' "$body" | engine_health_ok 2>/dev/null || die "stack not up or the model is still loading — check 'lctl status'; bench runs against a live engine (waiting for the load is lctl start/up's job)"   # fix:bench-gate
 
   local fixture="$CORE_TPL/bench/merge_sort_thinking_off.txt"
-  [ -f "$fixture" ] || die "фикстура bench не найдена: $fixture (дерево клона неполное?)"
+  [ -f "$fixture" ] || die "bench fixture not found: $fixture (incomplete clone tree?)"
   local prof model md5_real
   prof=$(cur_profile)
   if declare -F engine_bench_model >/dev/null 2>&1; then model=$(engine_bench_model); else model=$(cur_model); fi   # fix:bench-model — no hook → the LCTL_MODEL canon (the core knows no name dialects)
   md5_real=$(md5sum "$fixture" | cut -d' ' -f1)
-  [ "$md5_real" = "$BENCH_FIXTURE_MD5" ] || warn "md5 фикстуры $md5_real ≠ эталону $BENCH_FIXTURE_MD5 — сравнимость замеров под вопросом (байты фикстуры менялись)"   # fix:bench-md5
+  [ "$md5_real" = "$BENCH_FIXTURE_MD5" ] || warn "fixture md5 $md5_real ≠ the reference $BENCH_FIXTURE_MD5 — cross-run comparability is in question (the fixture bytes changed)"   # fix:bench-md5
 
   BENCH_RUNS="$(mktemp -d "${TMPDIR:-/tmp}/lctl-bench.XXXXXX")"
   trap 'rm -rf "$BENCH_RUNS"' EXIT
@@ -138,7 +138,7 @@ cmd_bench() {
   local deadline=$(( $(date +%s) + ${LCTL_BENCH_MAX_S:-3600} ))
   local runner="$CORE_PY/bench/bench_run.py" truncated=""
   local par_nums="${par_list//,/ }"
-  log "bench: $ENGINE $ENGINE_VERSION | профиль $prof | модель $model | runs=$runs parallel=$par_list"
+  log "bench: $ENGINE $ENGINE_VERSION | profile $prof | model $model | runs=$runs parallel=$par_list"
 
   python3 "$runner" solo "$PORT" "$model" "$runs" "$deadline" "$BENCH_RUNS/solo.jsonl" "$fixture"
   grep -q '"truncated":true' "$BENCH_RUNS/solo.jsonl" 2>/dev/null && truncated=1
@@ -165,7 +165,7 @@ cmd_bench() {
   # hook; a failure / non-JSON — warn, the report section is honestly marked)
   if declare -F engine_bench_extras >/dev/null 2>&1; then
     if ! engine_bench_extras "$BENCH_RUNS" > "$BENCH_RUNS/extras.json" 2>/dev/null; then
-      warn "engine_bench_extras завершился с ошибкой — секция движковых метрик будет без данных"
+      warn "engine_bench_extras failed — the engine metrics section will have no data"
     fi
   fi
 
@@ -180,9 +180,9 @@ cmd_bench() {
   B_PROFILE="$prof" B_MODEL="$model" B_MD5="$md5_real" \
   B_PARAMS="runs=$runs, parallel=$par_list" LCTL_BENCH_MAX_S="${LCTL_BENCH_MAX_S:-3600}" \
     python3 "$CORE_PY/bench/bench_report.py" "$BENCH_RUNS" "${report%.md}.json" > "$report"   # fix:bench-report — a markdown render + a <combo>.json snapshot; the short summary is the runner's stderr
-  python3 "$CORE_PY/bench/bench_matrix.py" "$report_dir" > "$matrix" 2>/dev/null || warn "матрица не отрендерилась — bench/MATRIX.md остался прежним (битые .json-снапшоты?)"   # fix:bench-matrix — the derived artifact: a failure does not cancel the run
-  log "bench завершён$([ -n "$truncated" ] && echo ' (ОБОРВАН по лимиту LCTL_BENCH_MAX_S — цифры частичные)')"
-  echo "отчёт: $report"
-  echo "матрица: $matrix"
+  python3 "$CORE_PY/bench/bench_matrix.py" "$report_dir" > "$matrix" 2>/dev/null || warn "the matrix did not render — bench/MATRIX.md left as is (broken .json snapshots?)"   # fix:bench-matrix — the derived artifact: a failure does not cancel the run
+  log "bench finished$([ -n "$truncated" ] && echo ' (CUT OFF by the LCTL_BENCH_MAX_S limit — partial numbers)')"
+  echo "report: $report"
+  echo "matrix: $matrix"
   return 0
 }

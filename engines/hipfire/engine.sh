@@ -84,7 +84,7 @@ canon_catalog() {
 #   log description stays empty. Requires the MAX_SEQ and SLOTS globals
 #   (adapter.sh), compose/STACK_DIR and the profile table; called between
 #   `compose up -d` and `--force-recreate` (cmd_bootstrap/cmd_use) and on
-#   a cold §А-3 before cmd_up (fix 2026-11-25: the cfgset keys are outside
+#   a cold §A-3 before cmd_up (fix 2026-11-25: the cfgset keys are outside
 #   the render — without this a registry key edit under the same profile
 #   was never applied) — after applying a recreate is MANDATORY, the
 #   engine does not re-read the config on the fly. A key refusal does NOT

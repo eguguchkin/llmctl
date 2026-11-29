@@ -6,10 +6,10 @@
 # by `name:` in the adapter's golden). Marker/lock/log — core paths (§4
 # task 1.1): $STOP_MARKER, $LOCK_FILE, $LOG_DIR. Engine exclusivity (§3
 # task 1.1): `on --engine E` with another engine active = an honest off of
-# that one (by its adapter) → the normal start pipeline (the §А automat of
+# that one (by its adapter) → the normal start pipeline (the §A automat of
 # cmd_start).
 
-# ── константы GPU-гейта (env-переопределение — только для shell-приёмок) ────
+# ── GPU-gate constants (env overrides — for the shell battery only) ────────
 KFD_NODE="${LCTL_KFD:-/dev/kfd}"             # the ROCm/NPU node; env LCTL_KFD — selfcheck
 DRI_GLOB="${LCTL_DRI:-/dev/dri/renderD*}"    # the render-node glob; env LCTL_DRI — selfcheck
 GPU_WAIT_TIMEOUT=60  # seconds to wait for GPU nodes before the first up in _boot (gpu_ready_or_die)
@@ -67,7 +67,7 @@ gpu_ready_or_die() {
   while ! gpu_present; do
     if [ "$(date +%s)" -ge "$deadline" ]; then
       dri=$(ls /dev/dri 2>/dev/null || true)
-      die "boot: GPU-ноды не появились за ${GPU_WAIT_TIMEOUT}с (kfd: $([ -e "$KFD_NODE" ] && echo есть || echo нет); /dev/dri: ${dri:-каталога нет или пуст}) — amdgpu не поднялся?"
+      die "boot: GPU nodes did not appear within ${GPU_WAIT_TIMEOUT}s (kfd: $([ -e "$KFD_NODE" ] && echo yes || echo no); /dev/dri: ${dri:-no directory or empty}) — did amdgpu come up?"
     fi
     sleep "$GPU_WAIT_INTERVAL"
   done
@@ -88,10 +88,10 @@ gpu_ready_or_die() {
 #   The 600 s timeout is hard (bootstrap waits 900 itself; use — 600). A
 #   `compose up -d` failure inside hf_up_locked (the rc passes through
 #   pipefail) terminates the process via set -e even before wait_health.
-#   Live calls: the dispatcher (`up`), cmd_start (§А-3 ensure/§А-2).
+#   Live calls: the dispatcher (`up`), cmd_start (§A-3 ensure/§A-2).
 #
 # @stdout string   # the hf_up_locked message + the wait_health output (a
-#   waiting line, the /health body up to 300 bytes, «HEALTHY после Nс»)
+#   waiting line, the /health body up to 300 bytes, "HEALTHY after Ns")
 # @returns integer # 0 — the stack is up and the server healthy; 1 — the
 #   wait_health timeout or an early engine refusal (set -e terminates the
 #   process with this rc)
@@ -129,10 +129,10 @@ stop_with_marker() { mkdir -p "${STOP_MARKER%/*}"; touch "$STOP_MARKER"; compose
 #   place — the watchdog muted).
 #
 # @stdout string   # the last 2 lines of `podman compose stop` + the line
-#   «остановлен (контейнеры/файлы/образ целы; вотчдог молчит до 'lctl up')»
+#   "stopped (containers/files/image intact; the watchdog is silent until 'lctl up')"
 # @returns integer # 0 — stopped, the watchdog muted; a non-zero rc — a
 #   compose stop failure (set -e terminates the process before the message)
-cmd_down() { stop_with_marker; echo "остановлен (контейнеры/файлы/образ целы; вотчдог молчит до 'lctl up')"; }
+cmd_down() { stop_with_marker; echo "stopped (containers/files/image intact; the watchdog is silent until 'lctl up')"; }
 
 # Purpose: switch off a FOREIGN engine F (the exclusive branch of
 #   `on --engine` / `switch --engine`, §3 task 1.1): a full honest off with
@@ -186,8 +186,8 @@ engine_off_foreign() {
 #   cmd_uninstall (commands.sh) via `|| true` disarms set -e inside the
 #   function — there failures are tolerated and the run continues.
 #
-# @stdout string   # the two summary lines («ВЫКЛ: …» and «Файлы, модели и
-#   образ целы. Вернуть: lctl start»)
+# @stdout string   # the two summary lines ("OFF: …" and "Files, models and
+#   the image are intact. To return: lctl start")
 # @returns integer # 0 — reached the end; daemon-reload/disable-linger
 #   failures do not come back out (they terminate the process via set -e or
 #   are silenced by the uninstall context)
@@ -201,15 +201,15 @@ cmd_off() {
   # stop; a direct podman stop does not do the project netns teardown and
   # always gets through (the 2026-11-21 window).
   podman stop "$CONTAINER" >/dev/null 2>&1 || true   # fix:off-stop
-  systemctl --user disable --now "$UNIT_NAME.service" "$UNIT_NAME-watchdog.timer" 2>/dev/null || true   # fix:off-now (disable без --now оставлял активный таймер до daemon-reload — окно гонки тика вотчдога; 95bf4e4)
+  systemctl --user disable --now "$UNIT_NAME.service" "$UNIT_NAME-watchdog.timer" 2>/dev/null || true   # fix:off-now (disable without --now left the timer active until daemon-reload — the watchdog-tick race window; 95bf4e4)
   rm -f "$HOME/.config/systemd/user/$UNIT_NAME.service" \
         "$HOME/.config/systemd/user/$UNIT_NAME-watchdog.service" \
         "$HOME/.config/systemd/user/$UNIT_NAME-watchdog.timer"
   systemctl --user daemon-reload
   # mute linger: in the off state the server must not jump up at boot.
   sudo loginctl disable-linger "$USER"
-  echo "ВЫКЛ: сервер остановлен, с автозапуска снят (юниты удалены, linger off)."
-  echo "Файлы, модели и образ целы. Вернуть: lctl start"
+  echo "OFF: the server is stopped, removed from autostart (the units deleted, linger off)."
+  echo "Files, models and the image are intact. To return: lctl start"
 }
 
 # Purpose: install/update the autostart configuration in systemd-user: the
@@ -238,8 +238,8 @@ cmd_off() {
 #   must already be in $STACK_DIR (bootstrap/cmd_use write them earlier).
 #   enable ≠ an immediate compose-service start: it starts at boot (or
 #   cmd_up raises the stack now), while the timer is active immediately
-#   (the first tick OnBootSec=2min). Live call: cmd_start (§А: after
-#   bootstrap or ensure/use — units last, Р1). Locals on one line:
+#   (the first tick OnBootSec=2min). Live call: cmd_start (§A: after
+#   bootstrap or ensure/use — units last, R1). Locals on one line:
 #   unit_dir — the fixed ~/.config/systemd/user path; bin — the absolute
 #   podman path (command -v). Requires the UNIT_NAME, STACK_DIR,
 #   STOP_MARKER, CORE_TPL globals (dispatcher), the adapter's
@@ -247,7 +247,7 @@ cmd_off() {
 #   set -e a failure of any unprotected step
 #   (mkdir/render_tpl-die/systemctl/sudo) terminates the process.
 #
-# @stdout string   # the line «автозапуск ВКЛ (unit + watchdog-таймер 1м,
+# @stdout string   # the line "autostart ON (unit + 1m watchdog timer,
 #   linger=yes)»
 # @returns integer # always 0 on return — refusals are die (render_tpl)
 #   or process termination via set -e
@@ -270,7 +270,7 @@ cmd_autostart() {
   systemctl --user start "$UNIT_NAME-watchdog.timer"
   rm -f "$STOP_MARKER"
   sudo loginctl enable-linger "$USER"
-  echo "автозапуск ВКЛ (unit + watchdog-таймер 1м, linger=yes)"
+  echo "autostart ON (unit + 1m watchdog timer, linger=yes)"
 }
 
 # Purpose: self-heal of the storage orphan "already in use by an external
@@ -305,12 +305,12 @@ hf_orphan_heal() {
   local id
   id=$(printf '%s' "$1" | { grep -oE 'already in use by [0-9a-f]{12,64}' || true; } | head -1 | awk '{print $5}')
   [ -n "$id" ] || return 1
-  [ "$HF_ORPHAN_HEALS" -lt "$HEAL_MAX" ] || return 1        # кап за процесс
-  command -v containers-storage >/dev/null || { warn "containers-storage нет в PATH — самолечение невозможно: sudo apt install containers-storage; вручную: containers-storage delete-container $id"; return 1; }
-  podman inspect -f '{{.State.Status}}' "$id" >/dev/null 2>&1 && { warn "ID $id видит libpod — не сирота, самолечение отменено"; return 1; }
+  [ "$HF_ORPHAN_HEALS" -lt "$HEAL_MAX" ] || return 1        # per-process cap
+  command -v containers-storage >/dev/null || { warn "containers-storage missing from PATH — self-heal impossible: sudo apt install containers-storage; manually: containers-storage delete-container $id"; return 1; }
+  podman inspect -f '{{.State.Status}}' "$id" >/dev/null 2>&1 && { warn "ID $id is seen by libpod — not an orphan, self-heal cancelled"; return 1; }
   HF_ORPHAN_HEALS=$((HF_ORPHAN_HEALS + 1))
-  containers-storage delete-container "$id" || { warn "containers-storage delete-container $id отказался"; return 1; }
-  log "storage-сирота $id удалена (external entity) — повторяю up"
+  containers-storage delete-container "$id" || { warn "containers-storage delete-container $id refused"; return 1; }
+  log "storage orphan $id removed (external entity) — retrying up"
 }
 
 # Purpose: reclaim stuck $LOCK_FILE holders — when the first `flock -n`
@@ -373,7 +373,7 @@ hf_lock_reclaim() {
 hf_pod_pristine() {
   local infra
   infra=$(podman pod inspect "$ENGINE_POD" --format '{{.InfraContainerID}}' 2>/dev/null) || return 0
-  [ -n "$infra" ] || { warn "$ENGINE_POD с пустым INFRA ID — пересоздаю"; podman pod rm -f "$ENGINE_POD" >/dev/null 2>&1 || true; }
+  [ -n "$infra" ] || { warn "$ENGINE_POD with an empty INFRA ID — recreating"; podman pod rm -f "$ENGINE_POD" >/dev/null 2>&1 || true; }
 }
 
 # Purpose: `podman compose up -d` under a file lock: parallel raises (the
@@ -405,14 +405,14 @@ hf_pod_pristine() {
 #   inspect branches). This file's live caller: cmd_up (cmd_start raises
 #   through cmd_up).
 #
-# @stdout string   # «up уже выполняется — пропуск» on a busy lock or the
+# @stdout string   # "up already in progress — skipping" on a busy lock or the
 #   last 2 lines of the last `compose up -d`
 # @returns integer # 0 — the stack is up (immediately or after self-healing)
 #   or a race skip; a non-zero rc — a final `compose up -d` failure
 hf_up_locked() {
   ( if ! flock -n 9; then
       hf_lock_reclaim              # fix:lock-reclaim
-      flock -n 9 || { echo "up уже выполняется — пропуск"; return 0; }
+      flock -n 9 || { echo "up already in progress — skipping"; return 0; }
     fi
     hf_pod_pristine                # fix:pod-infra
     local out rc=0
@@ -465,7 +465,7 @@ hf_up_locked() {
 #   callers: cmd_boot (in the loop) and cmd_watchdog (via `|| true`) of
 #   this file.
 #
-# @stdout string   # «up уже выполняется — пропуск» on a busy lock or the
+# @stdout string   # "up already in progress — skipping" on a busy lock or the
 #   last 2 lines of the last `compose up -d`
 # @returns integer # 0 — the project container running (immediately or after
 #   the rm+re-up / the orphan heal); 1 — not running (the failure is neither
@@ -473,7 +473,7 @@ hf_up_locked() {
 hf_up_devsafe() {
   ( if ! flock -n 9; then
       hf_lock_reclaim              # fix:lock-reclaim
-      flock -n 9 || { echo "up уже выполняется — пропуск"; return 0; }
+      flock -n 9 || { echo "up already in progress — skipping"; return 0; }
     fi
     hf_pod_pristine                # fix:pod-infra
     local out
@@ -544,7 +544,7 @@ cmd_boot() {
     fi
     sleep 10
   done
-  echo "boot: контейнер так и не запущен за ~7 min" >&2
+  echo "boot: the container never came up within ~7 min" >&2
   return 1
 }
 

@@ -46,7 +46,7 @@ render_tpl() {
     tpl="${tpl//__${name}__/${value}}"
   done
   if printf '%s' "$tpl" | grep -qE '__[A-Z0-9_]+__'; then
-    die "нераскрытые плейсхолдеры в шаблоне $tpl_path"
+    die "unexpanded placeholders in template $tpl_path"
   fi
   printf '%s\n' "$tpl" > "$out"
 }
@@ -81,7 +81,7 @@ ensure_symlink() {
 #   set's mount dir — which also builds the $DATA_DIR/$ENGINE/models
 #   skeleton); ensure_symlink ($HOME/.local/bin/lctl); the
 #   engine_write_compose hook — the engine's compose files into $STACK_DIR.
-#   All files — the current user's inode. stdout — the "стек в …" log line.
+#   All files — the current user's inode. stdout — the "stack at …" log line.
 #
 # Limitations/assumptions: requires the STACK_DIR, MODELS_DIR globals
 #   (dispatcher), the adapter's engine_write_compose hook and log
@@ -92,10 +92,10 @@ ensure_symlink() {
 # @returns integer # always 0 on return — render_tpl's die (inside the hook),
 #   mkdir and hook failures terminate via set -e
 write_stack_files() {
-  log "стек в $STACK_DIR"
-  mkdir -p "$STACK_DIR" "$MODELS_DIR"   # MODELS_DIR создаёт и каркас $DATA_DIR/$ENGINE
+  log "stack at $STACK_DIR"
+  mkdir -p "$STACK_DIR" "$MODELS_DIR"   # MODELS_DIR also creates the $DATA_DIR/$ENGINE skeleton
   ensure_symlink
-  engine_write_compose                  # compose-файлы движка (адаптер)
+  engine_write_compose                  # the engine's compose files (adapter)
 }
 
 # ── .env: the active engine's canon (written by the core, format §4 task 1.1) ─
@@ -112,7 +112,7 @@ write_stack_files() {
 # Side effects: OVERWRITE (truncate, the current user's inode) of the $out
 #   file via render_tpl. Manual .env edits do not survive start — the
 #   render convergence (stage 8) reconverges them: .env is a reproducible
-#   document, NOT state, the §М lesson (the template header reminds; the
+#   document, NOT state, the §M lesson (the template header reminds; the
 #   fine-tuning hatch is the adapter mechanisms). The MODELS_DIR/STATE_DIR
 #   paths are written RELATIVE (strip of the $STACK_DIR prefix) — compose
 #   interpolation resolves them against the project dir, the document is
@@ -157,7 +157,7 @@ write_env() { render_env_to "$STACK_DIR/.env" "$1" "$2"; }
 #   globals. The inputs = the ACTUAL canon (the PORT/BIND globals are
 #   already from the canon at the caller in cmd_start): a divergence never
 #   silently changes profile/port/bind — a profile change is the exclusive
-#   privilege of §А-4. The render_env_to → engine_write_compose order must
+#   privilege of §A-4. The render_env_to → engine_write_compose order must
 #   NOT change: the adapter hook reads the canon from the real .env
 #   (cur_profile + canon.env) — the real .env at that moment is NOT yet
 #   touched, both renders are determined by one state. The render
@@ -185,7 +185,7 @@ write_env() { render_env_to "$STACK_DIR/.env" "$1" "$2"; }
 #   File perms — deterministic 0644 (mktemp gives 0600), the inode is new
 #   on every write. Locals prof/model/buf/name/a on one line.
 #
-# @param 1: string     # the canonical profile id (§А-3 runs after resolve_profile)
+# @param 1: string     # the canonical profile id (§A-3 runs after resolve_profile)
 # @param 2: string     # the model for LCTL_MODEL (the formula "LCTL_MODEL env >
 #   registry field 1" — the documented bootstrap inputs, the canon tracks
 #   them; a manual LCTL_MODEL edit in .env gets reconverged)
@@ -197,7 +197,7 @@ converge_render() {
   local prof="$1" model="$2" buf name a
   buf=$(mktemp -d "$DATA_DIR/.conv.XXXXXX")        # .data: gitignored, the same FS → rename is atomic
   render_env_to "$buf/.env" "$prof" "$model"
-  engine_write_compose "$buf"                      # хук с target-каталогом (контракт этапа 8)
+  engine_write_compose "$buf"                      # the hook with the target directory (stage-8 contract)
   local targets=(.env)
   for a in ${ENGINE_COMPOSE_FILES[@]+"${ENGINE_COMPOSE_FILES[@]}"}; do
     [ "$a" != "-f" ] && targets+=("$a")            # the diff file names — from the adapter's -f triple

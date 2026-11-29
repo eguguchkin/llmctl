@@ -113,14 +113,14 @@ profile_gate() {
   local prof="$1" need have
   if [ "${LCTL_FORCE:-}" = 1 ]; then
     need=$(profile_field "$prof" 4); have=$(ram_pool_gib)
-    [ "$have" -ge "$need" ] || warn "--force: RAM-гейт обойдён (нужно ≥${need} GiB, есть ${have}) — движок может отказать в загрузке"
+    [ "$have" -ge "$need" ] || warn "--force: the RAM gate bypassed (needs ≥${need} GiB, have ${have}) — the engine may refuse to load"
     return 0
   fi
   need=$(profile_field "$prof" 4); have=$(ram_pool_gib)
   [ "$have" -ge "$need" ] || {
     # explanation — field 5 of the adapter registry (the core knows no engine details)
-    echo "ERROR: профиль $prof требует ≥${need} GiB единого пула памяти ($(profile_field "$prof" 5))" >&2
-    echo "       На этой машине: ${have} GiB. Доступные профили: $(profile_avail_list)" >&2
+    echo "ERROR: profile $prof needs ≥${need} GiB of a single memory pool ($(profile_field "$prof" 5))" >&2
+    echo "       On this machine: ${have} GiB. Available profiles: $(profile_avail_list)" >&2
     exit 1
   }
 }

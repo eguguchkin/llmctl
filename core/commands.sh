@@ -28,7 +28,7 @@ port_check() {
   [ -n "$listener" ] || return 0
   if podman ps --filter "label=io.podman.compose.project=$ENGINE_PROJECT" --format '{{.Ports}}' 2>/dev/null \
      | grep -q ":$PORT->"; then return 0; fi
-  die "порт $PORT уже занят другим процессом (${listener}) — выбери другой: lctl start <engine> <profile> --port <N> (или останови держателя: lctl stop)"
+  die "port $PORT is already taken by another process (${listener}) — pick another: lctl start <engine> <profile> --port <N> (or stop the holder: lctl stop)"
 }
 
 # Purpose: escape a string for safe insertion into a JSON string
@@ -57,7 +57,7 @@ core_smoke_vision_gate() {
 #   the OWNER of the check; the adapter hook engine_smoke (§2.3) became
 #   thin: it only hands out the model (dialect) and calls here. 5 POST
 #   /v1/chat/completions requests to 127.0.0.1:$PORT (curl -m 300):
-#   3 text prompts (code / "ок" / arithmetic — the smoke_resp validator
+#   3 text prompts (code / "ok" / arithmetic — the smoke_resp validator
 #   requires non-empty content AND the model echo), 1 STREAMING
 #   (stream:true — SSE chunks + [DONE] + the echo: the agent talks
 #   streaming, "streaming completion failed" is a live failure class),
@@ -74,7 +74,7 @@ core_smoke_vision_gate() {
 #
 # Side effects: up to 12 http generation requests (6 × the single retry);
 #   curl/python3 subprocesses (core/py/smoke_resp.py); the retry
-#   sleep. stdout — the «ответ: …» lines and "SMOKE: OK"; warn to stderr on
+#   sleep. stdout — the "answer: …" lines and "SMOKE: OK"; warn to stderr on
 #   retries; a failure — die.
 #
 # Limitations/assumptions: PORT and CORE_TPL are core/adapter globals; the
@@ -89,9 +89,9 @@ core_smoke_vision_gate() {
 core_smoke() {
   local model="$1" vision="${2:-}" ok=1 n=0 try out req p
   for p in \
-    "Напиши одну строку python: print('hello world')" \
-    "Ответь ровно: ок" \
-    "Сколько будет 2+2? Ответь одним числом."
+    "Write one line of python: print('hello world')" \
+    "Answer exactly: ok" \
+    "What is 2+2? Answer with a single number."
   do
     n=$((n + 1))
     req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"$(json_escape "$p")\"}],\"max_tokens\":200,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
@@ -104,12 +104,12 @@ core_smoke() {
         break
       fi
       if [ "$try" -ge 2 ]; then ok=0; break; fi
-      warn "смоук-запрос $n не ответил содержимым — повторяю через ${LCTL_SMOKE_RETRY_S:-15}с (холодный прогрев ядер)"
+      warn "smoke request $n gave no content — retrying in ${LCTL_SMOKE_RETRY_S:-15}s (cold core warm-up)"
       sleep "${LCTL_SMOKE_RETRY_S:-15}"
     done
   done
-  log "смоук: стрим (агентский режим)"
-  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"Ответь ровно: ок\"}],\"max_tokens\":50,\"stream\":true,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
+  log "smoke: stream (agent mode)"
+  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"Answer exactly: ok\"}],\"max_tokens\":50,\"stream\":true,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
   try=0
   while :; do
     try=$((try + 1))
@@ -119,11 +119,11 @@ core_smoke() {
       break
     fi
     if [ "$try" -ge 2 ]; then ok=0; break; fi
-    warn "смоук-стрим не ответил содержимым — повторяю через ${LCTL_SMOKE_RETRY_S:-15}с (холодный прогрев ядер)"
+    warn "smoke stream gave no content — retrying in ${LCTL_SMOKE_RETRY_S:-15}s (cold core warm-up)"
     sleep "${LCTL_SMOKE_RETRY_S:-15}"
   done
-  log "смоук: tools (агентская форма)"
-  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"Какой сейчас час? Используй инструмент get_time.\"}],\"max_tokens\":50,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"description\":\"Текущее время\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}]}"
+  log "smoke: tools (agent shape)"
+  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"What time is it? Use the get_time tool.\"}],\"max_tokens\":50,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"description\":\"Current time\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}]}"
   try=0
   while :; do
     try=$((try + 1))
@@ -133,17 +133,17 @@ core_smoke() {
       break
     fi
     if [ "$try" -ge 2 ]; then ok=0; break; fi
-    warn "смоук-tools не ответил валидно — повторяю через ${LCTL_SMOKE_RETRY_S:-15}с (холодный прогрев ядер)"
+    warn "smoke tools did not answer validly — retrying in ${LCTL_SMOKE_RETRY_S:-15}s (cold core warm-up)"
     sleep "${LCTL_SMOKE_RETRY_S:-15}"
   done
   # the 6th request — vision (fix:w43-smoke-vision): only when the adapter
   #   raised the flag (a vision artifact in the set is adapter dialect; text
   #   profiles do not make the smoke more expensive). The smoke_dog.jpg photo
   #   asset; the validator is textual (the model echo + non-empty content —
-  #   a "Красный."-class answer is enough).
+  #   a one-word answer is enough).
   if core_smoke_vision_gate "$model" "$vision"; then
-    log "смоук: vision (image-запрос)"
-    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Что на картинке? Ответь одним словом.\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/jpeg;base64,$(base64 -w0 "$CORE_TPL/smoke_dog.jpg")\"}}]}],\"max_tokens\":40,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
+    log "smoke: vision (image request)"
+    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What is in the picture? Answer with one word.\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/jpeg;base64,$(base64 -w0 "$CORE_TPL/smoke_dog.jpg")\"}}]}],\"max_tokens\":40,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
     try=0
     while :; do
       try=$((try + 1))
@@ -153,21 +153,21 @@ core_smoke() {
         break
       fi
       if [ "$try" -ge 2 ]; then ok=0; break; fi
-      warn "смоук-vision не ответил содержимым — повторяю через ${LCTL_SMOKE_RETRY_S:-15}с (холодный прогрев ядер)"
+      warn "smoke vision gave no content — retrying in ${LCTL_SMOKE_RETRY_S:-15}s (cold core warm-up)"
       sleep "${LCTL_SMOKE_RETRY_S:-15}"
     done
   fi
-  [ "$ok" = 1 ] || die "смоук не прошёл — смотри 'lctl logs'"
+  [ "$ok" = 1 ] || die "smoke failed — see 'lctl logs'"
   echo "SMOKE: OK"   # fix:w42-smoke-core
 }
 
-# Purpose: `lctl start` on a bare clone (§А-2: the internal bootstrap phase —
+# Purpose: `lctl start` on a bare clone (§A-2: the internal bootstrap phase —
 #   called from cmd_start) — the full install pipeline on a bare
 #   Ubuntu/Debian: RAM gate → port check → host preflight → stack files (the
 #   .data skeleton) → image and models → profile config → recreate → health
 #   → smoke → route. Autostart units are NOT installed here — the calling
 #   cmd_start installs them after health (the "units last" order: the
-#   watchdog timer is armed only on a healthy stack — Р1). Idempotent (a
+#   watchdog timer is armed only on a healthy stack — R1). Idempotent (a
 #   rerun = tuning on top).
 #
 # Side effects (by phase):
@@ -214,10 +214,10 @@ cmd_bootstrap() {
       --no-autostart) no_autostart=1; shift ;;
       --force)        force=1; shift ;;
       --yes)          ASSUME_YES=1; shift ;;
-      *) die "неизвестный флаг start: $1 (доступны: --port --bind --no-autostart --force --yes)" ;;
+      *) die "unknown start flag: $1 (available: --port --bind --no-autostart --force --yes)" ;;
     esac
   done
-  prof=$(resolve_profile "${prof:-$PROFILE_DEFAULT}") || die "неизвестный профиль '$prof' (доступны: $PROFILE_LIST)"
+  prof=$(resolve_profile "${prof:-$PROFILE_DEFAULT}") || die "unknown profile '$prof' (available: $PROFILE_LIST)"
   [ "${force:-0}" = 1 ] && LCTL_FORCE=1
   profile_gate "$prof"          # the RAM gate: a refusal BEFORE any downloading
   set_models_dir "$prof"
@@ -227,7 +227,7 @@ cmd_bootstrap() {
   # priority: LCTL_MODEL > the profile default
   local model; model="${LCTL_MODEL:-$(profile_field "$prof" 1)}"
   write_env "$prof" "$model"
-  log "образ $IMAGE (если ещё не локально)"
+  log "image $IMAGE (if not local yet)"
   podman image exists "$IMAGE" || podman pull "$IMAGE"
   pull_profile_models "$prof"
   compose up -d 2>&1 | tail -3
@@ -236,19 +236,19 @@ cmd_bootstrap() {
   wait_health 900
   engine_smoke
   engine_check_route "$prof"
-  log "готов. Сервер: http://$BIND:$PORT | движок: $ENGINE | профиль: $prof | модель по умолчанию: $(cur_model)"
+  log "ready. Server: http://$BIND:$PORT | engine: $ENGINE | profile: $prof | default model: $(cur_model)"
   cat <<EOF
 
-── как пользоваться ──────────────────────────────────────────────
-Клиент (OpenAI-совместимый):  base_url = http://$BIND:$PORT/v1
-Список моделей:  curl http://127.0.0.1:$PORT/v1/models
-Проверка:
+── usage ─────────────────────────────────────────────────────────
+Client (OpenAI-compatible):  base_url = http://$BIND:$PORT/v1
+List models:  curl http://127.0.0.1:$PORT/v1/models
+Check:
   curl http://127.0.0.1:$PORT/v1/chat/completions -H 'Content-Type: application/json' \\
-    -d '{"model":"$(cur_model)","messages":[{"role":"user","content":"привет"}],"max_tokens":400,"reasoning_effort":"none"}'
+    -d '{"model":"$(cur_model)","messages":[{"role":"user","content":"hi"}],"max_tokens":400,"reasoning_effort":"none"}'
 
-Сменить профиль:  lctl start $ENGINE <profile>     (${PROFILE_LIST// /|})
-Остановить/вернуть: lctl stop / lctl start   Снести: lctl uninstall
-Диагностика: lctl doctor | lctl status | lctl logs -f
+Switch profile:  lctl start $ENGINE <profile>     (${PROFILE_LIST// /|})
+Stop/resume: lctl stop / lctl start   Tear down: lctl uninstall
+Diagnostics: lctl doctor | lctl status | lctl logs -f
 EOF
 }
 
@@ -291,13 +291,13 @@ cmd_use() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --force) force=1; shift ;;
-      -*) die "неизвестный флаг use: $1 (доступен --force — обойти RAM-гейт)" ;;
+      -*) die "unknown use flag: $1 (--force is available — bypass the RAM gate)" ;;
       *) p="$1"; shift ;;
     esac
   done
-  [ -n "$p" ] || die "использование: lctl use <profile> (${PROFILE_LIST// /|})"
-  [ -f "$STACK_DIR/.env" ] || die "стек не установлен — сначала 'lctl start'"
-  p=$(resolve_profile "$p") || die "неизвестный профиль '$p' (доступны: $PROFILE_LIST)"
+  [ -n "$p" ] || die "usage: lctl use <profile> (${PROFILE_LIST// /|})"
+  [ -f "$STACK_DIR/.env" ] || die "stack not installed — run 'lctl start' first"
+  p=$(resolve_profile "$p") || die "unknown profile '$p' (available: $PROFILE_LIST)"
   local prev_prof prev_model
   prev_prof=$(cur_profile); prev_model=$(cur_model)
   [ "${force:-0}" = 1 ] && LCTL_FORCE=1
@@ -311,27 +311,27 @@ cmd_use() {
   pull_profile_models "$p"
   local model; model="${LCTL_MODEL:-$(profile_field "$p" 1)}"
   write_env "$p" "$model"
-  engine_write_compose   # fix:compose-rerender — serve-строка движка зависит от профиля и живёт в compose (нет config set); рендер идемпотентен (повтор = тот же файл)
+  engine_write_compose   # fix:compose-rerender — the engine's serve line depends on the profile and lives in compose (no config set); the render is idempotent (a rerun = the same file)
   compose up -d 2>&1 | tail -2      # the containers may be stopped (off)
   engine_apply_profile "$p" || true  # a key refusal — warn inside (rc 1), not death
   compose up -d --force-recreate 2>&1 | tail -2
   if ! wait_health 600; then
     # the engine refused to load (admission/refusal): roll the canon back
-    warn "профиль $p НЕ поднялся — откат канона на $prev_prof ($prev_model)"
+    warn "profile $p DID NOT come up — rolling the canon back to $prev_prof ($prev_model)"
     set_models_dir "$prev_prof"          # the previous profile's set (the mount too!)
     write_env "$prev_prof" "$prev_model"
     return 1
   fi
   engine_smoke
   engine_check_route "$p"
-  log "профиль $p активен (конфиг автозапуска обновлён — переживёт рестарт)"
+  log "profile $p active (the autostart config updated — survives a restart)"
 }
 
-# ── the §А automat (1.2): start absorbs on/use/switch/install ────────────────
+# ── the §A automat (1.2): start absorbs on/use/switch/install ────────────────
 
 # Purpose: list the FOREIGN engines whose units are enabled/active or whose
 #   canon is in the root .env (target excluded, dedup) — the input of the
-#   §А-1 exclusive branch.
+#   §A-1 exclusive branch.
 #
 # Side effects: read-only — systemctl --user is-enabled/is-active on the
 #   <engine>-compose units, env_val of the canon, ls of the adapters dir;
@@ -366,7 +366,7 @@ foreign_engines() {
 #   ACTIVE engine: <engine>-compose units enabled/active → its honest off
 #   (a foreign adapter: stop_with_marker of its marker, an explicit podman
 #   stop of its container, removal of ITS units, linger off). Nothing is
-#   active — "не запущено", rc 0 (called BEFORE engine resolution — works
+#   active — "not running", rc 0 (called BEFORE engine resolution — works
 #   on an empty machine).
 #
 # Side effects: for each active engine — everything cmd_off does through
@@ -388,35 +388,35 @@ cmd_stop() {
     e=$(basename "$d")
     if systemctl --user is-enabled "$e-compose.service" >/dev/null 2>&1 \
        || systemctl --user is-active "$e-compose.service" >/dev/null 2>&1; then
-      engine_off_foreign "$e" || die "не смог корректно остановить $e"
+      engine_off_foreign "$e" || die "could not stop $e cleanly"
       found=1
     fi
   done
-  [ -n "$found" ] || echo "не запущено (активных движков нет)"
+  [ -n "$found" ] || echo "not running (no active engines)"
 }
 
 # Purpose: `lctl start <engine> <profile> [--port N]` — an exclusive start,
-#   the §А automat (absorbs on/use/switch/install; the engine is resolved by
+#   the §A automat (absorbs on/use/switch/install; the engine is resolved by
 #   the dispatcher):
 #   1) a foreign engine is active (units/canon) → its honest off + a canon
 #      reset;
-#   2) the stack is not deployed (.env missing) → the §Б bootstrap phases
-#      (units last — Р1);
+#   2) the stack is not deployed (.env missing) → the §B bootstrap phases
+#      (units last — R1);
 #   3) deployed, canon == profile → render convergence (stage 8): .env +
 #      the compose triple are always rendered and compared against fact;
-#      running + a match — the "уже запущено — рендер совпадает" no-op;
+#      running + a match — the "already running — render matches" no-op;
 #      running + a divergence — the files overwritten (WARN) +
 #      apply_profile + recreate + wait_health 600; not running — WARN + up
 #      with the new render;
 #   4) deployed, canon != profile → the former use (apply_profile +
 #      recreate, the disk tier is preserved);
-#   5) at the end — the "активно: engine/profile (model)" status line.
+#   5) at the end — the "active: engine/profile (model)" status line.
 #
 # Side effects: by branch — see cmd_bootstrap / cmd_use / hf_up_locked /
 #   cmd_autostart; converge_render — an atomic overwrite of the divergences
 #   (.env + ENGINE_COMPOSE_FILES, chmod 0644 + rename) and the
-#   CONV_CHANGED/CONV_LIST globals; rm -f $STACK_DIR/.env in §А-1 (a
-#   foreign canon is a reproducible document, not state — the §М lesson);
+#   CONV_CHANGED/CONV_LIST globals; rm -f $STACK_DIR/.env in §A-1 (a
+#   foreign canon is a reproducible document, not state — the §M lesson);
 #   rm -f of the marker in cmd_up/cmd_autostart.
 #
 # Limitations/assumptions: prof — an alias/canon (the adapter's
@@ -433,9 +433,9 @@ cmd_stop() {
 #   the write happen, the LIVE stack is untouched (application — at the
 #   next recreate; the reliable path is 'stop && start': 'up' may not pick
 #   up an env-only drift); a repeated start without the flag after the
-#   write will give "рендер совпадает" and will NOT recreate (a documented
-#   gap); on a cold /§А-2 start — an honest line, on §А-4 — the honest line
-#   "смена профиля всегда пересоздаёт" (its pipeline is a full apply
+#   write will give "render matches" and will NOT recreate (a documented
+#   gap); on a cold /§A-2 start — an honest line, on §A-4 — the honest line
+#   "a profile switch always recreates" (its pipeline is a full apply
 #   anyway). The no-op branch (step 3, running + a match) — ZERO
 #   compose/systemctl calls, the files are byte-identical. Positional
 #   non-flags: the first one = the profile. Locals:
@@ -443,7 +443,7 @@ cmd_stop() {
 #   the --port/--bind values; mut — '0' | '1' (set by --port/--bind);
 #   args — the positional-argument array; bargs — the cmd_bootstrap
 #   argument array; canon — the deployed profile's canon; prev_canon — the
-#   root .env canon before §А-1; f — the foreign-engine iterator; v — a
+#   root .env canon before §A-1; f — the foreign-engine iterator; v — a
 #   .env string.
 #
 # @param 1..N: string[] # [profile] [--port N] [--bind A] [--no-autostart]
@@ -454,31 +454,31 @@ cmd_start() {
   local args=()
   while [ $# -gt 0 ]; do
     case "$1" in
-      --port)         [ $# -ge 2 ] || die "--port требует значение"; port_val="$2"; mut=1; shift 2 ;;
-      --bind)         [ $# -ge 2 ] || die "--bind требует значение"; bind_val="$2"; mut=1; shift 2 ;;
+      --port)         [ $# -ge 2 ] || die "--port requires a value"; port_val="$2"; mut=1; shift 2 ;;
+      --bind)         [ $# -ge 2 ] || die "--bind requires a value"; bind_val="$2"; mut=1; shift 2 ;;
       --no-autostart) no_autostart=1; shift ;;
       --no-recreate)  norecreate=1; shift ;;   # fix:no-recreate — stage 8: not a mutator (port/bind untouched)
       --force)        force=1; shift ;;
       --yes)          yes=1; shift ;;
-      -*) die "неизвестный флаг start: $1 (доступны: --port --bind --no-autostart --no-recreate --force --yes)" ;;
+      -*) die "unknown start flag: $1 (available: --port --bind --no-autostart --no-recreate --force --yes)" ;;
       *) args+=("$1"); shift ;;
     esac
   done
   [ "${#args[@]}" -gt 0 ] && prof="${args[0]}"
-  # §А-1: a foreign engine is active (units or canon) → an honest off by its
+  # §A-1: a foreign engine is active (units or canon) → an honest off by its
   # adapter; the canon is wiped only when it pointed at a FOREIGN engine
   # (foreign units with our own canon do not cancel the target's deployed
-  # state — §А-3, the round-2 fix)
+  # state — §A-3, the round-2 fix)
   local f prev_canon
   prev_canon=$(env_val LCTL_ENGINE)
   for f in $(foreign_engines "$ENGINE"); do
-    log "активен $f — эксклюзивный старт $ENGINE: off $f"
-    engine_off_foreign "$f" || die "старт прерван: не смог корректно остановить $f (два стека в автозапуске недопустимы)"
+    log "$f is active — exclusive start of $ENGINE: off $f"
+    engine_off_foreign "$f" || die "start aborted: could not stop $f cleanly (two stacks in autostart are not allowed)"
     [ "$prev_canon" != "$ENGINE" ] && rm -f "$STACK_DIR/.env"
   done
   if [ ! -f "$STACK_DIR/.env" ]; then
-    # §А-2: the §Б bootstrap (units NOT here — Р1: only on a healthy stack)
-    [ "$norecreate" = 1 ] && echo "--no-recreate: холодный старт — рендер и так новый (без действий)"
+    # §A-2: the §B bootstrap (units NOT here — R1: only on a healthy stack)
+    [ "$norecreate" = 1 ] && echo "--no-recreate: cold start — the render is new anyway (no action)"
     local bargs=()
     [ -n "$prof" ]     && bargs+=(--profile "$prof")
     [ -n "$port_val" ] && bargs+=(--port "$port_val")
@@ -487,26 +487,26 @@ cmd_start() {
     [ "$force" = 1 ]        && bargs+=(--force)
     [ "$yes" = 1 ]          && bargs+=(--yes)
     cmd_bootstrap ${bargs[@]+"${bargs[@]}"}
-    [ "$no_autostart" = 1 ] && { echo "(автозапуск не включён — '--no-autostart'; включить: lctl start)"; return 0; }
-    cmd_autostart               # юниты+таймер+linger — ПОСЛЕДНИМИ (Р1)
-    cmd_up                      # rm маркера + hf_up_locked + wait_health 600
+    [ "$no_autostart" = 1 ] && { echo "(autostart not enabled — '--no-autostart'; to enable: lctl start)"; return 0; }
+    cmd_autostart               # units+timer+linger — LAST (R1)
+    cmd_up                      # marker rm + hf_up_locked + wait_health 600
   else
-    # §А-3/4: the stack is deployed — the canon sets the actual port/bind (as in use)
-    [ "$mut" = 1 ] && die "стек уже развёрнут; порт/bind меняет 'stop' + повторный 'start'"   # fix:bootstrap-guard
-    [ "$no_autostart" = 1 ] && die "'start' — это автозапуск; поднять без него: 'lctl up'"    # fix:bootstrap-guard
+    # §A-3/4: the stack is deployed — the canon sets the actual port/bind (as in use)
+    [ "$mut" = 1 ] && die "stack already deployed; port/bind is changed by 'stop' + a repeated 'start'"   # fix:bootstrap-guard
+    [ "$no_autostart" = 1 ] && die "'start' means autostart; to raise without it: 'lctl up'"    # fix:bootstrap-guard
     local v
     v=$(env_val LCTL_PORT); [ -n "$v" ] && PORT="$v"
     v=$(env_val LCTL_BIND); [ -n "$v" ] && BIND="$v"
-    prof=$(resolve_profile "${prof:-$(cur_profile)}") || die "неизвестный профиль '$prof' (доступны: $PROFILE_LIST)"
+    prof=$(resolve_profile "${prof:-$(cur_profile)}") || die "unknown profile '$prof' (available: $PROFILE_LIST)"
     port_check                   # another process may have taken the port while the stack was stopped
     local canon; canon=$(cur_profile)
     if [ "$prof" != "$canon" ]; then
-      # §А-4: a canon change = apply_profile + recreate (the former use; the disk tier is preserved)
-      [ "$norecreate" = 1 ] && echo "--no-recreate: смена профиля всегда пересоздаёт (флаг игнорируется)"
+      # §A-4: a canon change = apply_profile + recreate (the former use; the disk tier is preserved)
+      [ "$norecreate" = 1 ] && echo "--no-recreate: a profile switch always recreates (the flag is ignored)"
       [ "$force" = 1 ] && LCTL_FORCE=1
       cmd_use "$prof"
     else
-      # §А-3: ensure — render convergence (stage 8) always, BEFORE the
+      # §A-3: ensure — render convergence (stage 8) always, BEFORE the
       # running check; the inputs = the actual canon (PORT/BIND are already
       # set above)
       converge_render "$prof" "${LCTL_MODEL:-$(profile_field "$prof" 1)}"   # fix:render-converge
@@ -517,12 +517,12 @@ cmd_start() {
           # forever — start returned earlier than cmd_autostart
           # (live 2026-11-24)
           [ -f "$STOP_MARKER" ] && cmd_autostart   # fix:autostart-heal
-          echo "уже запущено: $ENGINE/$prof ($(cur_model)) — рендер совпадает"
+          echo "already running: $ENGINE/$prof ($(cur_model)) — render matches"
           return 0
         fi
-        warn "рендер изменился (${CONV_LIST% }) — файлы перезаписаны"
+        warn "render changed (${CONV_LIST% }) — files overwritten"
         # recreate the live stack (stage 8); --no-recreate — a WARN instead
-        [ "$norecreate" = 1 ] && warn "стек не пересоздавался (--no-recreate): изменение применится при следующем recreate — надёжно: 'lctl stop && lctl start' (при живом контейнере 'up' может не подхватить env-дрифт: compose-конфиг не изменился)"   # fix:no-recreate
+        [ "$norecreate" = 1 ] && warn "stack not recreated (--no-recreate): the change applies at the next recreate — reliable: 'lctl stop && lctl start' (with a live container 'up' may miss an env-only drift: the compose config did not change)"   # fix:no-recreate
         if [ "$norecreate" != 1 ]; then
           engine_apply_profile "$prof" || true    # a key refusal — warn inside (rc 1), not death
           compose up -d --force-recreate 2>&1 | tail -2
@@ -530,16 +530,16 @@ cmd_start() {
         fi
       else
         if [ "$CONV_CHANGED" = 1 ]; then
-          warn "рендер изменился (${CONV_LIST% }) — стек поднимется с новым рендером"
+          warn "render changed (${CONV_LIST% }) — the stack will come up with the new render"
         fi
-        [ "$norecreate" = 1 ] && echo "--no-recreate: старт холодный — подъём и так новым рендером"
-        engine_apply_profile "$prof" || true    # the registry cfgset keys BEFORE the raise: a cold engine re-reads config.toml; fix 2026-11-25 — §А-3 did not re-apply (the render does not see config drift: registry key edits under the same profile never landed)
-        cmd_up                      # rm маркера + hf_up_locked + wait_health 600
+        [ "$norecreate" = 1 ] && echo "--no-recreate: the start is cold — it comes up with the new render anyway"
+        engine_apply_profile "$prof" || true    # the registry cfgset keys BEFORE the raise: a cold engine re-reads config.toml; fix 2026-11-25 — §A-3 did not re-apply (the render does not see config drift: registry key edits under the same profile never landed)
+        cmd_up                      # marker rm + hf_up_locked + wait_health 600
       fi
     fi
-    cmd_autostart                 # units last (Р1) — the marker is removed here too
+    cmd_autostart                 # units last (R1) — the marker is removed here too
   fi
-  echo "активно: $ENGINE/$(cur_profile) ($(cur_model)) — http://$BIND:$PORT"
+  echo "active: $ENGINE/$(cur_profile) ($(cur_model)) — http://$BIND:$PORT"
 }
 
 # Purpose: `lctl status [--json]` — a state summary: the engine, profile,
@@ -559,8 +559,8 @@ cmd_start() {
 #   checked only against $1 — extra arguments are silently ignored.
 #   Locals: json — '0' | '1'; prof/auto/wdog — strings (auto/wdog:
 #   'enabled' | 'disabled'); body — the /health body ('' — the server is
-#   not responding); hline — the health line with the "health: сервер не
-#   отвечает" placeholder.
+#   not responding); hline — the health line with the "health: server not
+#   responding" placeholder.
 #
 # @param 1: '--json'    # the optional JSON-output flag (default — a text report)
 # @stdout string        # a text summary or JSON — by the flag
@@ -582,13 +582,13 @@ cmd_status() {
   fi
   local hline
   if declare -F engine_status_health >/dev/null 2>&1; then
-    hline=$(printf '%s' "$body" | engine_status_health 2>/dev/null || echo "health: сервер не отвечает")
+    hline=$(printf '%s' "$body" | engine_status_health 2>/dev/null || echo "health: server not responding")
   else
-    hline="health: сервер не отвечает"
+    hline="health: server not responding"
   fi
-  echo "движок: $ENGINE | профиль: $prof | автозапуск: $([ "$auto" = enabled ] && echo вкл || echo выкл) (watchdog: $([ "$wdog" = enabled ] && echo вкл || echo выкл))"
+  echo "engine: $ENGINE | profile: $prof | autostart: $([ "$auto" = enabled ] && echo on || echo off) (watchdog: $([ "$wdog" = enabled ] && echo on || echo off))"
   echo "$hline"
-  echo "── контейнеры ──"
+  echo "── containers ──"
   podman ps -a --filter "name=$ENGINE" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 }
 
@@ -616,7 +616,7 @@ cmd_logs() {
       -n) ;;
       [0-9]*) n="$a" ;;
       -n[0-9]*) n="${a#-n}" ;;
-      *) die "использование: lctl logs [-f] [-n N]" ;;
+      *) die "usage: lctl logs [-f] [-n N]" ;;
     esac
   done
   podman logs $follow -t --tail "$n" "$CONTAINER" 2>&1
@@ -641,40 +641,40 @@ cmd_logs() {
 #   iterator.
 #
 # @stdout string   # text diagnostics by sections
-# @returns integer # always 0 — the final echo; read failures are silenced by the "НЕТ" branches
+# @returns integer # always 0 — the final echo; read failures are silenced by the "absent" branches
 cmd_doctor() {
   local have; have=$(ram_pool_gib)
-  echo "── система ──"
-  . /etc/os-release && echo "ОС: $PRETTY_NAME"
-  echo "память: пул ${have} GiB (MemTotal); доступно сейчас: $(awk '/MemAvailable/{printf "%d", $2/1048576}' /proc/meminfo) GiB"
-  echo "GPU: /dev/kfd $([ -e /dev/kfd ] && echo есть || echo НЕТ), /dev/dri/renderD* $(compgen -G '/dev/dri/renderD*' >/dev/null && echo есть || echo НЕТ)"
-  echo "── профили (RAM-гейт) ──"
+  echo "── system ──"
+  . /etc/os-release && echo "OS: $PRETTY_NAME"
+  echo "memory: pool ${have} GiB (MemTotal); available now: $(awk '/MemAvailable/{printf "%d", $2/1048576}' /proc/meminfo) GiB"
+  echo "GPU: /dev/kfd $([ -e /dev/kfd ] && echo present || echo absent), /dev/dri/renderD* $(compgen -G '/dev/dri/renderD*' >/dev/null && echo present || echo absent)"
+  echo "── profiles (RAM gate) ──"
   local p
   for p in $PROFILE_LIST; do
     local need; need=$(profile_field "$p" 4)
     if [ "$have" -ge "$need" ]; then
-      echo "  $p: доступен (нужно ≥${need} GiB)"
+      echo "  $p: available (needs ≥${need} GiB)"
     else
-      echo "  $p: НЕДОСТУПЕН (нужно ≥${need} GiB, есть ${have})"
+      echo "  $p: UNAVAILABLE (needs ≥${need} GiB, have ${have})"
     fi
   done
-  echo "── установка ──"
+  echo "── install ──"
   if [ -f "$STACK_DIR/.env" ]; then
-    echo "стек: $STACK_DIR (движок $ENGINE, профиль $(cur_profile), модель $(cur_model))"
+    echo "stack: $STACK_DIR (engine $ENGINE, profile $(cur_profile), model $(cur_model))"
     local sd="$STATE_BASE/$(cur_profile)"
     if [ -d "$sd/config" ] && [ -w "$sd/config" ] && [ -d "$sd/kernel" ] && [ -w "$sd/kernel" ]; then
-      echo "state: $sd (per-профиль config+kernel; disk-тир кэша — внутри config/)"
+      echo "state: $sd (per-profile config+kernel; the cache disk tier — inside config/)"
     else
-      warn "state: $sd отсутствует или не записуем — пересоздай стек (lctl start)"
+      warn "state: $sd missing or not writable — re-create the stack (lctl start)"
     fi
   else
-    echo "стек: НЕ УСТАНОВЛЕН ($STACK_DIR/.env нет) — сначала 'lctl start'"
+    echo "stack: NOT INSTALLED ($STACK_DIR/.env missing) — run 'lctl start' first"
   fi
-  echo "── окружение ──"
-  command -v podman >/dev/null && echo "podman: $(podman --version)" || echo "podman: НЕТ (start поставит)"
-  command -v podman-compose >/dev/null && echo "podman-compose: есть" || echo "podman-compose: НЕТ (start поставит)"
-  id -nG | grep -qw render && echo "группа render: есть" || echo "группа render: НЕТ (start добавит, перелогин)"
-  [ -f "$LIMITS_FILE" ] && echo "memlock limits: есть ($LIMITS_FILE)" || echo "memlock limits: НЕТ (start напишет, ребут)"
+  echo "── environment ──"
+  command -v podman >/dev/null && echo "podman: $(podman --version)" || echo "podman: absent (start installs it)"
+  command -v podman-compose >/dev/null && echo "podman-compose: present" || echo "podman-compose: absent (start installs it)"
+  id -nG | grep -qw render && echo "render group: present" || echo "render group: absent (start adds it, re-login)"
+  [ -f "$LIMITS_FILE" ] && echo "memlock limits: present ($LIMITS_FILE)" || echo "memlock limits: absent (start writes it, reboot)"
   if declare -F engine_doctor >/dev/null 2>&1; then engine_doctor; fi
 }
 
@@ -690,14 +690,14 @@ cmd_doctor() {
 #   (dispatcher) and ram_pool_gib/profile_field/engine_model_set. Locals:
 #   p — the PROFILE_LIST iterator; s — the set name; total — the du size
 #   ('' when du fails); seen — the already-shown sets string (dedup);
-#   have/need — whole GiB; avail — "доступен" | "НЕДОСТУПЕН …". The
+#   have/need — whole GiB; avail — "available" | "UNAVAILABLE …". The
 #   threshold here is the same (field 4) as profile_gate's, without the
 #   force bypass.
 #
 # @stdout string   # the set sizes + an availability line per profile + the isolation summary
 # @returns integer # always 0 — the final echo; a missing dir — a normal placeholder line
 cmd_models() {
-  echo "── на диске (по сетам профилей, в $MODELS_BASE) ──"
+  echo "── on disk (by profile sets, in $MODELS_BASE) ──"
   local p s total seen=" "
   for p in $PROFILE_LIST; do
     s=$(engine_model_set "$p")
@@ -708,17 +708,17 @@ cmd_models() {
       echo "  $s: $total"
     fi
   done
-  [ -d "$MODELS_BASE" ] || echo "(каталога нет — ничего не скачано)"
-  echo "── профили: доступность ──"
+  [ -d "$MODELS_BASE" ] || echo "(no directory — nothing downloaded)"
+  echo "── profiles: availability ──"
   local have; have=$(ram_pool_gib)
   for p in $PROFILE_LIST; do
     local need avail
     need=$(profile_field "$p" 4)
-    if [ "$have" -ge "$need" ]; then avail="доступен"; else avail="НЕДОСТУПЕН (RAM: есть ${have} GiB, нужно ≥${need})"; fi
-    echo "  $p → сет models/$(engine_model_set "$p") [$avail]"
+    if [ "$have" -ge "$need" ]; then avail="available"; else avail="UNAVAILABLE (RAM: have ${have} GiB, need ≥${need})"; fi
+    echo "  $p → set models/$(engine_model_set "$p") [$avail]"
   done
-  echo "изоляция: монтируется только сет активного профиля — запрос с моделью"
-  echo "чужого сета получит 404 (молчаливый swap невозможен)"
+  echo "isolation: only the active profile's set is mounted — a request with a model"
+  echo "from another set gets a 404 (a silent swap is impossible)"
 }
 
 # Purpose: `lctl pull <engine> <profile>` (1.2) — prefetch a profile's model
@@ -745,17 +745,17 @@ cmd_models() {
 # @returns integer      # always 0 on return — die (exit 1) and pull network failures terminate the process (set -e)
 cmd_pull() {
   local p="${1:-}"
-  [ -n "$p" ] || die "использование: lctl pull <engine> <profile>"
-  [ $# -eq 1 ] || die "лишние аргументы pull: $* (использование: lctl pull <engine> <profile>)"
-  p=$(resolve_profile "$p") || die "неизвестный профиль '$p' (доступны: $PROFILE_LIST)"
+  [ -n "$p" ] || die "usage: lctl pull <engine> <profile>"
+  [ $# -eq 1 ] || die "extra pull arguments: $* (usage: lctl pull <engine> <profile>)"
+  p=$(resolve_profile "$p") || die "unknown profile '$p' (available: $PROFILE_LIST)"
   # downloading ≠ running: the RAM gate is NOT applied (a backup set on a weak machine is legal)
   [ -d "$MODELS_BASE" ] || mkdir -p "$MODELS_BASE"
   local target="$MODELS_BASE/$(engine_model_set "$p")"
   mkdir -p "$target"
-  log "тяну сет '$(engine_model_set "$p")' профиля $p в $target (prefetch, без старта)"
+  log "pulling set '$(engine_model_set "$p")' of profile $p into $target (prefetch, no start)"
   MODELS_DIR="$target" pull_profile_models "$p"
-  echo "готово: $target"
-  echo "(запуск — 'lctl start $ENGINE $p')"
+  echo "done: $target"
+  echo "(to run — 'lctl start $ENGINE $p')"
 }
 
 # Purpose: `lctl agent-check` — the engine's agent check; the body itself is
@@ -770,7 +770,7 @@ cmd_agent_check() {
   if declare -F engine_agent_check >/dev/null 2>&1; then
     engine_agent_check
   else
-    echo "агент-чек не предусмотрен адаптером ($ENGINE)"
+    echo "agent-check not provided by the adapter ($ENGINE)"
   fi
 }
 
@@ -802,19 +802,19 @@ cmd_agent_check() {
 #   a single "not provided" line
 # @returns integer          # does not return — exec; argument errors: die
 cmd_watch() {
-  local usage="использование: lctl watch [--interval N]" interval=2
+  local usage="usage: lctl watch [--interval N]" interval=2
   while [ $# -gt 0 ]; do
     case "$1" in
       --interval=*) interval="${1#*=}" ;;
       --interval)   [ $# -ge 2 ] || die "$usage"; interval="$2"; shift ;;
-      *)            die "watch: неизвестный аргумент '$1' — $usage" ;;
+      *)            die "watch: unknown argument '$1' — $usage" ;;
     esac
     shift
   done
-  isint "$interval" || die "watch: интервал должен быть целым числом секунд, получено '$interval'"
-  [ "$interval" -ge 1 ] || die "watch: интервал должен быть ≥ 1 s"
+  isint "$interval" || die "watch: the interval must be an integer number of seconds, got '$interval'"
+  [ "$interval" -ge 1 ] || die "watch: the interval must be ≥ 1 s"
   if [ ! -f "$ENGINE_WATCH_TUI" ]; then
-    echo "watch-панель не предусмотрена адаптером ($ENGINE) — точка входа $ENGINE_WATCH_TUI отсутствует"
+    echo "watch panel not provided by the adapter ($ENGINE) — the entry point $ENGINE_WATCH_TUI is missing"
     return 0
   fi
   if declare -F engine_watch_env >/dev/null 2>&1; then engine_watch_env; fi
@@ -831,7 +831,7 @@ cmd_watch() {
 #   Models and the image are removed only by explicit flags.
 #
 # Side effects (in order): the ask confirmation (non-TTY or without --yes —
-#   auto-no → "отменено", exit 0 without changes); cmd_off || true
+#   auto-no → "cancelled", exit 0 without changes); cmd_off || true
 #   (stopping the containers, the stop marker, the ~/.config/systemd/user/*
 #   units removed, daemon-reload, linger off); compose down in a subshell
 #   (containers + the project network; || true); sudo rm -f $LIMITS_FILE
@@ -859,23 +859,23 @@ cmd_uninstall() {
       --purge-models) purge_models=1; shift ;;
       --purge-image)  purge_image=1; shift ;;
       --yes)          ASSUME_YES=1; shift ;;
-      *) die "неизвестный флаг uninstall: $1 (доступны: --purge-models --purge-image --yes)" ;;
+      *) die "unknown uninstall flag: $1 (available: --purge-models --purge-image --yes)" ;;
     esac
   done
-  echo "uninstall снимет: юниты+таймер автозапуска, linger,"
-  echo "контейнер и сеть проекта (compose down), limits.d $LIMITS_FILE."
-  echo "ОСТАВИТ: клон $STACK_DIR (код и борд), .data/ — модели, профили, логи,"
-  echo "симлинк ~/.local/bin/lctl."
-  echo "Модели $MODELS_BASE: $([ "$purge_models" = 1 ] && echo 'УДАЛЯЮТСЯ (--purge-models)' || echo 'СОХРАНЯЮТСЯ (--purge-models — удалить)')"
-  echo "Образ $IMAGE: $([ "$purge_image" = 1 ] && echo 'УДАЛЯЕТСЯ (--purge-image)' || echo 'остаётся (--purge-image — удалить)')"
-  echo "Не трогаем: podman, группа render, чужие каталоги."
-  ask "Продолжить? [y/N] " || { echo "отменено"; exit 0; }
+  echo "uninstall will remove: the autostart units+timer, linger,"
+  echo "the project container and network (compose down), limits.d $LIMITS_FILE."
+  echo "KEEPS: the $STACK_DIR clone (the code and the board), .data/ — models, profiles, logs,"
+  echo "the ~/.local/bin/lctl symlink."
+  echo "Models $MODELS_BASE: $([ "$purge_models" = 1 ] && echo 'DELETED (--purge-models)' || echo 'KEPT (--purge-models to delete)')"
+  echo "Image $IMAGE: $([ "$purge_image" = 1 ] && echo 'DELETED (--purge-image)' || echo 'kept (--purge-image to delete)')"
+  echo "Untouched: podman, the render group, foreign directories."
+  ask "Continue? [y/N] " || { echo "cancelled"; exit 0; }
   cmd_off || true
   ( cd "$STACK_DIR" 2>/dev/null && compose down 2>&1 | tail -2 ) || true
   if [ -f "$LIMITS_FILE" ]; then
     sudo rm -f "$LIMITS_FILE"
   fi
-  if [ "$purge_models" = 1 ]; then rm -rf "$MODELS_BASE"; echo "модели удалены"; fi   # fix:uninstall-v2 (models only; profiles intact)
-  if [ "$purge_image" = 1 ];  then podman rmi "$IMAGE" 2>/dev/null || true; echo "образ удалён"; fi
+  if [ "$purge_models" = 1 ]; then rm -rf "$MODELS_BASE"; echo "models deleted"; fi   # fix:uninstall-v2 (models only; profiles intact)
+  if [ "$purge_image" = 1 ];  then podman rmi "$IMAGE" 2>/dev/null || true; echo "image deleted"; fi
   echo "uninstall DONE"
 }

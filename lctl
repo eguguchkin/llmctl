@@ -1,46 +1,49 @@
 #!/usr/bin/env bash
 # === USAGE-BEGIN ===
-# lctl — единый пульт LLM-движков (ядро core/ + адаптеры engines/<имя>) на
-# Ubuntu/Debian (Strix Halo / gfx11xx). Живёт git-клоном: клон = стек
-# (диспетчер lctl + core/*.sh + engines/ — код; .data/<engine>/ — модели,
-# профили, логи; .env — канон активного движка); запускается ОТ СВОЕГО
-# ИМЕНИ (не root; sudo применяется точечно):
-#   git clone <repo> && cd llmctl && ./lctl start <движок> <профиль>
+# lctl — a single remote control for LLM engines (the core core/ + the
+# adapters engines/<name>) on Ubuntu/Debian (Strix Halo / gfx11xx). Lives as
+# a git clone: clone = stack (the lctl dispatcher + core/*.sh + engines/ —
+# code; .data/<engine>/ — models, profiles, logs; .env — the active engine's
+# canon); runs UNDER ITS OWN NAME (not root; sudo is applied pointwise):
+#   git clone <repo> && cd llmctl && ./lctl start <engine> <profile>
 #
-# Команды:
+# Commands:
 #   start <engine> <profile> [--port N] [--bind A] [--no-autostart]
 #        [--no-recreate] [--force] [--yes]
-#                                — эксклюзивный старт (автомат §А): если активен
-#                                  другой движок — его честный off; не развёрнут —
-#                                  bootstrap (preflight → модели → конфиг →
-#                                  контейнер → health → smoke → юниты последними);
-#                                  рендер всегда сходится с фактом: изменение
-#                                  шаблонов/правки → перезапись + recreate (WARN);
-#                                  «рендер совпадает» — no-op; --no-recreate —
-#                                  записать, живой стек не трогать (применится
-#                                  при recreate; надёжно: stop && start); канон !=
-#                                  profile — конфиг + recreate; автозапуск
-#                                  включается
-#   stop                        — остановить активный движок (честный off:
-#                                  явный podman stop, юниты, linger); ничего
-#                                  активно — «не запущено», rc 0
-#   pull <engine> <profile>     — prefetch весов сета, не трогая работающее
-#                                  (без старта/конфига/юнитов)
+#                                — exclusive start (the §A automat): if another
+#                                  engine is active — its honest off; not
+#                                  deployed — bootstrap (preflight → models →
+#                                  config → container → health → smoke → units
+#                                  last); the render always converges with the
+#                                  fact: template/param edits → overwrite +
+#                                  recreate (WARN); "render matches" — a no-op;
+#                                  --no-recreate — write it, leave the live
+#                                  stack alone (applied at recreate; reliable:
+#                                  stop && start); canon != profile — config +
+#                                  recreate; autostart is turned on
+#   stop                        — stop the active engine (honest off: an
+#                                  explicit podman stop, the units, linger);
+#                                  nothing active — "not running", rc 0
+#   pull <engine> <profile>     — prefetch the set's weights without touching
+#                                  the running stack (no start/config/units)
 #   status [--json] | logs [-f] [-n N] | doctor | models | watch [--interval N]
-#                                — живой дашборд движка (TUI в терминале /
-#                                  plain-стрим в пайпе; панель — адаптер)
+#                                — the engine's live dashboard (a TUI in a
+#                                  terminal / a plain stream in a pipe; the
+#                                  panel is an adapter)
 #   uninstall [--purge-models] [--purge-image] [--yes]
-#                                — снять привязки к машине (юниты, контейнер/
-#                                  сеть, linger, limits.d); клон, .data/ и
-#                                  образ не трогаются (образ — по флагу)
-#   agent-check                 — агентский чек (если предусмотрен адаптером)
+#                                — remove the machine bindings (units,
+#                                  container/network, linger, limits.d); the
+#                                  clone, .data/ and the image are untouched
+#                                  (the image — by flag)
+#   agent-check                 — the agent check (if the adapter provides it)
 #   bench [--runs N] [--parallel N[,M…]]
-#                                — бенч производительности ЖИВОГО движка
-#                                  (read-only; отчёт bench/reports/<engine>-
-#                                  <version>-<profile>.md, перезапись)
+#                                — benchmark of the LIVE engine
+#                                  (read-only; report bench/reports/<engine>-
+#                                  <version>-<profile>.md, overwritten)
 # === USAGE-END ===
 # NOTE: this USAGE block doubles as runtime output (printed by the bare
-# `lctl` call below), so it stays in Russian on purpose.
+# `lctl` call below) — it is kept in English together with the rest of the
+# runtime strings.
 set -euo pipefail
 
 # ── core globals (layout: clone = stack; code lives next to the dispatcher) ──
@@ -80,7 +83,7 @@ ASSUME_YES="${LCTL_YES:-}"
 # @returns integer # 0 — yes; 1 — no/auto-decline
 ask() {  # ask <question>
   [ "$ASSUME_YES" = 1 ] && return 0
-  if [ ! -t 0 ]; then echo "(неинтерактивный режим: авто-нет; повтори с --yes)"; return 1; fi
+  if [ ! -t 0 ]; then echo "(non-interactive: auto-no; rerun with --yes)"; return 1; fi
   local a; read -r -p "$1" a; [ "$a" = y ]
 }
 
@@ -99,7 +102,7 @@ source "$CORE_DIR/state.sh"        # set_models_dir
 source "$CORE_DIR/stack_files.sh"  # render_tpl, write_stack_files core, write_env
 source "$CORE_DIR/health.sh"       # wait_health
 source "$CORE_DIR/models.sh"       # pull_profile_models
-source "$CORE_DIR/commands.sh"     # start(§А)/stop/pull/status/…/uninstall
+source "$CORE_DIR/commands.sh"     # start(§A)/stop/pull/status/…/uninstall
 source "$CORE_DIR/bench.sh"        # cmd_bench (stage 7: live-engine benchmark)
 source "$CORE_DIR/autostart.sh"    # up/down/_boot/_watchdog/locks/self-healing/off
 
@@ -111,9 +114,9 @@ source "$CORE_DIR/autostart.sh"    # up/down/_boot/_watchdog/locks/self-healing/
 engine_load() {
   local e="$1"
   ADAPTER_DIR="$(dirname "$SELF")/engines/$e"
-  [ -f "$ADAPTER_DIR/adapter.sh" ] || die "адаптер '$e' не найден ($ADAPTER_DIR/adapter.sh нет)"
+  [ -f "$ADAPTER_DIR/adapter.sh" ] || die "adapter '$e' not found ($ADAPTER_DIR/adapter.sh missing)"
   source "$ADAPTER_DIR/adapter.sh"
-  [ "$ENGINE" = "$e" ] || die "адаптер '$e' объявил ENGINE='$ENGINE' — должно совпадать с именем каталога"
+  [ "$ENGINE" = "$e" ] || die "adapter '$e' declared ENGINE='$ENGINE' — must match the directory name"
   # core globals (the adapter does NOT set these): unit/path names derived from the engine id
   UNIT_NAME="$ENGINE-compose"                      # base name of user units (+…-watchdog.*)
   STOP_MARKER="$DATA_DIR/$ENGINE/.stopped"         # explicit stop: the watchdog stays down
@@ -141,7 +144,7 @@ if [ -z "$cmd" ]; then
 fi
 case "$cmd" in
   start|stop|pull|status|logs|doctor|models|agent-check|uninstall|up|down|_boot|_watchdog|on|off|use|switch|install|watch|bench) ;;
-  *) echo "неизвестная команда '$cmd'. Команды: start <engine> <profile> | stop | pull <engine> <profile> | status [--json] | doctor | logs | models | watch [--interval N] | agent-check | uninstall" >&2; exit 1 ;;
+  *) echo "unknown command '$cmd'. Commands: start <engine> <profile> | stop | pull <engine> <profile> | status [--json] | doctor | logs | models | watch [--interval N] | agent-check | uninstall" >&2; exit 1 ;;
 esac
 
 # stop/off — BEFORE engine resolution: they work on an empty machine (rc 0
@@ -154,8 +157,8 @@ case "$cmd" in
     engine_opt=""
     while [ $# -gt 0 ]; do
       case "$1" in
-        --engine) [ $# -ge 2 ] || die "--engine требует значение"; engine_opt="$2"; shift 2 ;;
-        *) die "неизвестный флаг off: $1 (доступен --engine <E>)" ;;
+        --engine) [ $# -ge 2 ] || die "--engine requires a value"; engine_opt="$2"; shift 2 ;;
+        *) die "unknown off flag: $1 (--engine <E> is available)" ;;
       esac
     done
     if [ -n "$engine_opt" ]; then engine_off_foreign "$engine_opt"; else cmd_stop; fi
@@ -167,12 +170,12 @@ esac
 engine_opt=""; prof_opt=""
 case "$cmd" in
   start|pull)
-    [ $# -ge 1 ] || die "использование: lctl $cmd <engine> <profile> — движок обязателен (адаптеры: $(ls "$(dirname "$SELF")/engines" 2>/dev/null | tr '\n' ' '))"
+    [ $# -ge 1 ] || die "usage: lctl $cmd <engine> <profile> — the engine is required (adapters: $(ls "$(dirname "$SELF")/engines" 2>/dev/null | tr '\n' ' '))"
     engine_opt="$1"; shift
     if [ "$cmd" = start ]; then
-      [ $# -ge 1 ] || die "использование: lctl start <engine> <profile> [--port N] [--no-recreate]"
+      [ $# -ge 1 ] || die "usage: lctl start <engine> <profile> [--port N] [--no-recreate]"
     else
-      [ $# -ge 1 ] || die "использование: lctl pull <engine> <profile>"
+      [ $# -ge 1 ] || die "usage: lctl pull <engine> <profile>"
     fi
     prof_opt="$1"; shift
     ;;
@@ -180,8 +183,8 @@ case "$cmd" in
     rest_args=()
     while [ $# -gt 0 ]; do
       case "$1" in
-        --engine)  [ $# -ge 2 ] || die "--engine требует значение"; engine_opt="$2"; shift 2 ;;
-        --profile) [ $# -ge 2 ] || die "--profile требует значение"; prof_opt="$2"; shift 2 ;;
+        --engine)  [ $# -ge 2 ] || die "--engine requires a value"; engine_opt="$2"; shift 2 ;;
+        --profile) [ $# -ge 2 ] || die "--profile requires a value"; prof_opt="$2"; shift 2 ;;
         *) rest_args+=("$1"); shift ;;
       esac
     done
@@ -190,18 +193,18 @@ case "$cmd" in
   switch)
     while [ $# -gt 0 ]; do
       case "$1" in
-        --engine) [ $# -ge 2 ] || die "--engine требует значение"; engine_opt="$2"; shift 2 ;;
-        *) die "неизвестный флаг switch: $1 (доступен --engine <E>)" ;;
+        --engine) [ $# -ge 2 ] || die "--engine requires a value"; engine_opt="$2"; shift 2 ;;
+        *) die "unknown switch flag: $1 (--engine <E> is available)" ;;
       esac
     done
-    [ -n "$engine_opt" ] || die "использование: lctl switch --engine <E>"
+    [ -n "$engine_opt" ] || die "usage: lctl switch --engine <E>"
     ;;
 esac
 
 # engine resolution: explicit (positional/--engine) > env LCTL_ENGINE (units write it) > LCTL_ENGINE from the root .env
 ENGINE="${engine_opt:-${LCTL_ENGINE:-}}"
 [ -n "$ENGINE" ] || ENGINE=$(env_val LCTL_ENGINE)
-[ -n "$ENGINE" ] || die "движок не определён — укажи его: lctl start <engine> <profile>. Адаптеры: $(ls "$(dirname "$SELF")/engines" 2>/dev/null | tr '\n' ' ')"
+[ -n "$ENGINE" ] || die "engine not resolved — specify it: lctl start <engine> <profile>. Adapters: $(ls "$(dirname "$SELF")/engines" 2>/dev/null | tr '\n' ' ')"
 engine_load "$ENGINE"
 
 case "$cmd" in

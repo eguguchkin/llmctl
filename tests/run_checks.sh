@@ -274,7 +274,7 @@ scen_f1_fail() {
   out=$(LCTL_FAUX_STOPFAIL=1 hf 'cmd_off' 2>&1); rc=$?
   grep -qF 'podman stop hipfire_hipfire_1' "$FAUXLOG" \
     && grep -qE 'compose .* stop' "$FAUXLOG" \
-    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'ВЫКЛ'
+    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OFF'
 }
 
 # Ф1 happy: a compose stop ok → a podman stop called too (harmless by the contract)
@@ -284,7 +284,7 @@ scen_f1_happy() {
   out=$(hf 'cmd_off' 2>&1); rc=$?
   grep -qF 'podman stop hipfire_hipfire_1' "$FAUXLOG" \
     && grep -qE 'compose .* stop' "$FAUXLOG" \
-    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'ВЫКЛ'
+    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OFF'
 }
 
 # Ф2 locked: up#1 — an orphan error, the heal removes the ID, up#2 ok → rc 0, exactly 2 ups
@@ -294,7 +294,7 @@ scen_f2_locked() {
   out=$(LCTL_FAUX_UP=orphan-once hf 'hf_up_locked' 2>&1); rc=$?
   grep -qF "containers-storage delete-container $ORPHAN_ID" "$FAUXLOG" \
     && [ "$(ups_count)" = 2 ] && [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'повторяю up'
+    && printf '%s' "$out" | grep -q 'retrying up'
 }
 
 # Ф2 devsafe: the same scenario via the boot/watchdog path
@@ -337,7 +337,7 @@ scen_f2_guard() {
   new_stack f2guard; fresh_log
   local out rc
   out=$(LCTL_FAUX_UP=orphan-once LCTL_FAUX_INSPECT_ID=running hf 'hf_up_locked' 2>&1); rc=$?
-  printf '%s' "$out" | grep -q 'не сирота, самолечение отменено' \
+  printf '%s' "$out" | grep -q 'not an orphan, self-heal cancelled' \
     && [ "$(deletes_count)" = 0 ] && [ "$(ups_count)" = 1 ]
 }
 
@@ -352,7 +352,7 @@ scen_f3_stale() {
   lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
   out=$(LCTL_LOCK_STALE=1 hf 'hf_up_locked' 2>&1); rc=$?
   is_dead "$hp" \
-    && ! printf '%s' "$out" | grep -q 'уже выполняется' \
+    && ! printf '%s' "$out" | grep -q 'already in progress' \
     && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
 
@@ -365,7 +365,7 @@ scen_f3_fresh() {
   lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
   out=$(hf 'hf_up_locked' 2>&1); rc=$?
   ! is_dead "$hp" \
-    && printf '%s' "$out" | grep -q 'up уже выполняется — пропуск' \
+    && printf '%s' "$out" | grep -q 'up already in progress — skipping' \
     && [ "$(ups_count)" = 0 ] && [ "$rc" = 0 ]
 }
 
@@ -378,7 +378,7 @@ scen_f3_nofuser() {
   lock_is_held "$lock" || { echo "holder не держит лок (сценарий пустой)"; return 1; }
   out=$(LCTL_LOCK_STALE=1 LCTL_TEST_PATH="$NOFU" hf 'hf_up_locked' 2>&1); rc=$?
   ! is_dead "$hp" \
-    && printf '%s' "$out" | grep -q 'up уже выполняется — пропуск' \
+    && printf '%s' "$out" | grep -q 'up already in progress — skipping' \
     && [ "$(ups_count)" = 0 ] && [ "$rc" = 0 ]
 }
 
@@ -389,7 +389,7 @@ scen_f4_empty() {
   out=$(LCTL_FAUX_POD_INFRA=empty hf 'hf_up_locked' 2>&1); rc=$?
   rm_line=$(grep -n 'podman pod rm -f pod_hipfire' "$FAUXLOG" | head -1 | cut -d: -f1)
   up_line=$(grep -n 'up -d' "$FAUXLOG" | head -1 | cut -d: -f1)
-  printf '%s' "$out" | grep -q 'пустым INFRA ID' \
+  printf '%s' "$out" | grep -q 'an empty INFRA ID' \
     && [ -n "$rm_line" ] && [ -n "$up_line" ] && [ "$rm_line" -lt "$up_line" ] \
     && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
@@ -483,8 +483,8 @@ scen_p_c() {
   new_stack pc; fresh_log
   local out rc
   out=$(LCTL_KFD="$TMP/no-kfd" LCTL_DRI="$TMP/no-dri" hf 'preflight' 2>&1); rc=$?
-  printf '%s' "$out" | grep -q 'GPU-подготовка пропущена' \
-    && printf '%s' "$out" | grep -q '/dev/kfd нет' \
+  printf '%s' "$out" | grep -q 'GPU prep skipped' \
+    && printf '%s' "$out" | grep -q '/dev/kfd missing' \
     && [ "$rc" != 0 ] \
     && ! grep -qE 'usermod|install -m 0644|enable-linger|apt-get' "$FAUXLOG"
 }
@@ -498,7 +498,7 @@ scen_p_d() {
   out=$(LCTL_FAUX_GROUPS="tester render" LCTL_KFD="$TMP/kfd-node" \
     LCTL_DRI="$TMP/dri-node" hf 'preflight' 2>&1); rc=$?
   grep -qF 'sudo usermod -aG render,video tester' "$FAUXLOG" \
-    && printf '%s' "$out" | grep -q 'после перезахода' \
+    && printf '%s' "$out" | grep -q 'after a re-login' \
     && [ "$rc" = 42 ] \
     && ! grep -qE 'install -m 0644|enable-linger|apt-get' "$FAUXLOG"
 }
@@ -548,7 +548,7 @@ scen_p_g() {
   out=$( ( ulimit -l 65536; \
            LCTL_TEST_MEMLOCK=2097152 LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
            hf 'preflight' ) 2>&1 ); rc=$?
-  printf '%s' "$out" | grep -q 'Требуется ребут' \
+  printf '%s' "$out" | grep -q 'A reboot is required' \
     && [ -f "$lim" ] && [ "$rc" = 42 ] \
     && ! grep -q 'enable-linger' "$FAUXLOG"
 }
@@ -577,7 +577,7 @@ scen_p_h() {
 #   wait_health/smoke pass without the network and without a real server.
 
 # N1 bootstrap-happy: the first `on` on a clean clone — the pipeline in
-#     order, the units LAST (Р1: enable after smoke/check_route), the
+#     order, the units LAST (R1: enable after smoke/check_route), the
 #     marker taken, the .env — the LCTL_* canon + the .data/hipfire/…
 #     paths (root, relative)
 scen_n1_bootstrap() {
@@ -596,8 +596,8 @@ scen_n1_bootstrap() {
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
     && printf '%s' "$out" | grep -q 'HEALTHY' \
-    && printf '%s' "$out" | grep -q 'автозапуск ВКЛ' \
-    && printf '%s' "$out" | grep -q 'активно: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'autostart ON' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ -n "$smoke_ln" ] && [ -n "$logs_ln" ] \
     && [ "$recreate" -lt "$en" ] && [ "$smoke_ln" -lt "$en" ] && [ "$logs_ln" -lt "$en" ] \
     && [ "$(ups_count)" = 3 ] \
@@ -626,7 +626,7 @@ scen_n2_idempotent() {
   [ "$rc" = 0 ] \
     && ! grep -qE 'apt-get|usermod|sudo install' "$FAUXLOG" \
     && ! grep -q 'podman run' "$FAUXLOG" \
-    && printf '%s' "$out" | grep -q 'автозапуск ВКЛ' \
+    && printf '%s' "$out" | grep -q 'autostart ON' \
     && [ "$(ups_count)" = 1 ]
 }
 
@@ -640,12 +640,12 @@ scen_n3_guard() {
   local out1 rc1 out2 rc2
   out1=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start --port 1234' 2>&1); rc1=$?
   out2=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start --no-autostart' 2>&1); rc2=$?
-  [ "$rc1" != 0 ] && printf '%s' "$out1" | grep -q "меняет 'stop' + повторный 'start'" \
-    && [ "$rc2" != 0 ] && printf '%s' "$out2" | grep -q "поднять без него: 'lctl up'" \
+  [ "$rc1" != 0 ] && printf '%s' "$out1" | grep -q "is changed by 'stop' + a repeated 'start'" \
+    && [ "$rc2" != 0 ] && printf '%s' "$out2" | grep -q "to raise without it: 'lctl up'" \
     && [ "$(ups_count)" = 0 ] && ! grep -q 'systemctl --user enable' "$FAUXLOG"
 }
 
-# N4 a bootstrap with a ready .data/hipfire/models (the §М migration
+# N4 a bootstrap with a ready .data/hipfire/models (the §M migration
 #     scenario): the mv move — the podman run mount points into
 #     .data/hipfire/models/27b, the files in place are not wiped, the
 #     image pull skipped (image exists), the .env — the .data paths
@@ -701,8 +701,8 @@ scen_n6_purge() {
     && [ ! -e "$LCTL_TEST_STACK/.data/hipfire/models" ] \
     && [ -d "$LCTL_TEST_STACK/.data/hipfire/profiles" ] \
     && grep -qF 'podman rmi ghcr.io/warpfront/hipfire:0.4.8' "$FAUXLOG" \
-    && printf '%s' "$out" | grep -q 'модели удалены' \
-    && printf '%s' "$out" | grep -q 'образ удалён'
+    && printf '%s' "$out" | grep -q 'models deleted' \
+    && printf '%s' "$out" | grep -q 'image deleted'
 }
 
 # N7 the layout statics (.gitignore, the engine_load .data globals, the
@@ -731,8 +731,8 @@ scen_n7_layout_statics() {
     LCTL_ENGINE=hipfire \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" \
     LCTL_FAUX_TMP="$TMP" bash "$sub/lctl" doctor 2>&1)
-  printf '%s' "$dout" | grep -qF "НЕ УСТАНОВЛЕН ($sub/.env нет)" \
-    && printf '%s' "$dout" | grep -q "сначала 'lctl start'"
+  printf '%s' "$dout" | grep -qF "NOT INSTALLED ($sub/.env missing)" \
+    && printf '%s' "$dout" | grep -q "run 'lctl start' first"
 }
 
 # N10 a faux end-to-end through the REAL dispatcher: `lctl start hipfire
@@ -754,8 +754,8 @@ scen_n10_e2e_dispatcher() {
   smoke_ln=$(grep -n 'chat/completions' "$FAUXLOG" | tail -1 | cut -d: -f1)
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
-    && printf '%s' "$out" | grep -q 'автозапуск ВКЛ' \
-    && printf '%s' "$out" | grep -q 'активно: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'autostart ON' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ -n "$smoke_ln" ] \
     && [ "$recreate" -lt "$en" ] && [ "$smoke_ln" -lt "$en" ] \
     && [ -f "$LCTL_TEST_STACK/.env" ] \
@@ -764,7 +764,7 @@ scen_n10_e2e_dispatcher() {
     && [ -f "$TMP/home/.config/systemd/user/hipfire-compose.service" ]
 }
 
-# N11 the switch (§А-1): `lctl start hipfire 27b` with ANOTHER engine
+# N11 the switch (§A-1): `lctl start hipfire 27b` with ANOTHER engine
 #     active (the canon .env=LCTL_ENGINE=stub) = an honest stub off (its
 #     container/units) → the hipfire bootstrap; a podman stop stub in the
 #     journal before the first hipfire up; the final canon — hipfire; the
@@ -793,16 +793,16 @@ scen_n11_switch() {
   stop_ln=$(grep -n 'podman stop stub_stub_1' "$FAUXLOG" | head -1 | cut -d: -f1)
   up1_ln=$(grep -n 'up -d' "$FAUXLOG" | head -1 | cut -d: -f1)
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'ВЫКЛ' \
+    && printf '%s' "$out" | grep -q 'OFF' \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
-    && printf '%s' "$out" | grep -q 'активно: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
     && [ -n "$stop_ln" ] && [ -n "$up1_ln" ] && [ "$stop_ln" -lt "$up1_ln" ] \
     && grep -qF 'LCTL_ENGINE=hipfire' "$LCTL_TEST_STACK/.env" \
     && [ -f "$TMP/home/.config/systemd/user/hipfire-compose.service" ] \
     && [ ! -e "$TMP/home/.config/systemd/user/stub-compose.service" ]
 }
 
-# N12 a port conflict via start (§А-2): a faux ss (LCTL_FAUX_SS_LISTEN=1)
+# N12 a port conflict via start (§A-2): a faux ss (LCTL_FAUX_SS_LISTEN=1)
 #     shows a foreign listener on PORT → the bootstrap phase dies with a
 #     hint BEFORE the first up; without a listener — the pipeline goes
 scen_n12_port_conflict() {
@@ -817,7 +817,7 @@ scen_n12_port_conflict() {
   out2=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
     hf 'cmd_start 27b --yes --force' 2>&1); rc2=$?
-  [ "$rc1" != 0 ] && printf '%s' "$out1" | grep -q 'уже занят другим процессом' \
+  [ "$rc1" != 0 ] && printf '%s' "$out1" | grep -q 'is already taken by another process' \
     && printf '%s' "$out1" | grep -q 'lctl start <engine> <profile> --port' \
     && [ "$ups1" = 0 ] \
     && [ "$rc2" = 0 ] && [ "$(ups_count)" -ge 1 ]
@@ -838,11 +838,11 @@ scen_n13_env_model() {
   [ "$m" = "$(sed -n 's/^HIPFIRE_MODEL=//p' "$LCTL_TEST_STACK/.env")" ]
 }
 
-# ── 1.2: the §А automat — the use absorption, a no-op, stop, pull, the verb aliases ─
+# ── 1.2: the §A automat — the use absorption, a no-op, stop, pull, the verb aliases ─
 
-# S1 the use absorption: a start with a profile FOREIGN to the canon = §А-4
+# S1 the use absorption: a start with a profile FOREIGN to the canon = §A-4
 #     (apply_profile + a recreate, the former use): the canon rewritten,
-#     the cfgset keys in the journal, the units last (Р1), a status line
+#     the cfgset keys in the journal, the units last (R1), a status line
 scen_s1_use_absorbed() {
   new_stack s1; fresh_log
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
@@ -858,7 +858,7 @@ scen_s1_use_absorbed() {
     && grep -qF 'LCTL_PROFILE=27b-parallel' "$LCTL_TEST_STACK/.env" \
     && grep -qF 'config set serve.multi_slot true' "$FAUXLOG" \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
-    && printf '%s' "$out" | grep -q 'активно: hipfire/27b-parallel' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/27b-parallel' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ "$recreate" -lt "$en" ]
 }
 
@@ -875,8 +875,8 @@ scen_s2_start_noop() {
   local out rc
   out=$(hf 'cmd_start 27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'уже запущено: hipfire/27b' \
-    && printf '%s' "$out" | grep -q '— рендер совпадает' \
+    && printf '%s' "$out" | grep -q 'already running: hipfire/27b' \
+    && printf '%s' "$out" | grep -q '— render matches' \
     && [ "$md5_before" = "$(md5sum "$LCTL_TEST_STACK/.env" "$LCTL_TEST_STACK"/compose*.yml)" ] \
     && [ "$(ups_count)" = 0 ] \
     && ! grep -q 'up -d' "$FAUXLOG" \
@@ -897,8 +897,8 @@ scen_s2_autostart_heal() {
   local out rc
   out=$(hf 'cmd_start 27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'уже запущено: hipfire/27b' \
-    && printf '%s' "$out" | grep -q 'автозапуск ВКЛ' \
+    && printf '%s' "$out" | grep -q 'already running: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'autostart ON' \
     && grep -q 'systemctl --user enable' "$FAUXLOG" \
     && [ "$(ups_count)" = 0 ]
 }
@@ -930,10 +930,10 @@ scen_s2a_render_converge() {
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 1 ] || return 1
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 0 ] || return 1
   grep -qF 'config set memory.max_seq' "$FAUXLOG" || return 1   # apply_profile пройден
-  printf '%s' "$out" | grep -q 'рендер изменился' || return 1
+  printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
-  printf '%s' "$out" | grep -q 'автозапуск ВКЛ' || return 1
-  printf '%s' "$out" | grep -q 'активно: hipfire/27b' || return 1
+  printf '%s' "$out" | grep -q 'autostart ON' || return 1
+  printf '%s' "$out" | grep -q 'active: hipfire/27b' || return 1
   [ "$rc" = 0 ]
 }
 
@@ -957,14 +957,14 @@ scen_s2b_no_recreate() {
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 0 ] || return 1
   [ "$(ups_count)" = 0 ] || return 1
   ! grep -q 'config set' "$FAUXLOG" || return 1                 # apply_profile не звался
-  printf '%s' "$out" | grep -q 'рендер изменился' || return 1
-  printf '%s' "$out" | grep -q 'не пересоздавался' || return 1
+  printf '%s' "$out" | grep -q 'render changed' || return 1
+  printf '%s' "$out" | grep -q 'stack not recreated' || return 1
   printf '%s' "$out" | grep -q 'stop && lctl start' || return 1
   # a repeated start WITHOUT the flag: «the render matches», no recreate (the flag gap)
   : > "$FAUXLOG"
   out=$(hf 'cmd_start 27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q '— рендер совпадает' \
+    && printf '%s' "$out" | grep -q '— render matches' \
     && [ "$(ups_count)" = 0 ]
 }
 
@@ -983,8 +983,8 @@ scen_s2c_cold_diff() {
   hf "set_models_dir 27b; render_env_to '$ref/.env' 27b \"\$(profile_field 27b 1)\"" >/dev/null 2>&1 || return 1
   cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
-  printf '%s' "$out" | grep -q 'рендер изменился' || return 1
-  printf '%s' "$out" | grep -q 'стек поднимется с новым рендером' || return 1
+  printf '%s' "$out" | grep -q 'render changed' || return 1
+  printf '%s' "$out" | grep -q 'the stack will come up with the new render' || return 1
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 1 ] || return 1         # ровно 1 обычный up
   [ "$(grep -c 'force-recreate' "$FAUXLOG")" = 0 ] || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
@@ -998,7 +998,7 @@ scen_s3_stop_empty() {
   local out rc
   out=$(LCTL_FAUX_UNITS="" hf 'cmd_stop' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'не запущено' \
+    && printf '%s' "$out" | grep -q 'not running' \
     && ! grep -q 'podman stop' "$FAUXLOG" \
     && ! grep -q 'disable-linger' "$FAUXLOG"
 }
@@ -1013,7 +1013,7 @@ scen_s4_stop_active() {
   grep -qF 'podman stop hipfire_hipfire_1' "$FAUXLOG" \
     && grep -q 'disable-linger' "$FAUXLOG" \
     && grep -q 'systemctl --user disable' "$FAUXLOG" \
-    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'ВЫКЛ'
+    && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OFF'
 }
 
 # S5 a pull prefetch: a pull WITHOUT .env/units/a start — the set in place, 0 ups
@@ -1052,19 +1052,19 @@ scen_s5b_pull_dispatcher() {
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
     bash "$ROOT/lctl" pull hipfire flash 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -qF "готово: $LCTL_TEST_STACK/.data/hipfire/models/flash" \
+    && printf '%s' "$out" | grep -qF "done: $LCTL_TEST_STACK/.data/hipfire/models/flash" \
     && [ ! -f "$LCTL_TEST_STACK/.env" ] \
     && [ -d "$LCTL_TEST_STACK/.data/hipfire/models/flash" ] \
     && [ "$(ups_count)" = 0 ] \
     && ! grep -q 'systemctl --user enable' "$FAUXLOG"
 }
 
-# S7 the §А-1 fix + the stage-8 rework: foreign units with OUR canon — an
+# S7 the §A-1 fix + the stage-8 rework: foreign units with OUR canon — an
 #     off of the foreign one by the units; a canon with a custom port/bind
 #     set by a LEGITIMATE mechanism (the PORT/BIND globals before
 #     write_env — as in use) and it SURVIVES a start as the canonical
 #     render: the convergence sees a match (WITHOUT a false recreate),
-#     the §А-3 ensure — one up, no re-bootstrap
+#     the §A-3 ensure — one up, no re-bootstrap
 scen_s7_own_canon_survives() {
   new_stack s7; fresh_log
   rm -rf "$TMP/home"; mkdir -p "$TMP/home"
@@ -1095,9 +1095,9 @@ scen_s7_own_canon_survives() {
     && grep -qF 'LCTL_PROFILE=27b' "$LCTL_TEST_STACK/.env" \
     && ! grep -q 'apt-get' "$FAUXLOG" \
     && ! grep -q 'up -d --force-recreate' "$FAUXLOG" \
-    && ! grep -q 'рендер изменился' <<<"$out" \
+    && ! grep -q 'render changed' <<<"$out" \
     && [ "$(ups_count)" = 1 ] \
-    && printf '%s' "$out" | grep -q 'активно: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
     && printf '%s' "$out" | grep -q 'http://0.0.0.9:11444'
 }
 
@@ -1112,13 +1112,13 @@ scen_w0_cmd_watch() {
   new_stack w0; fresh_log
   local out rc
   out=$(hf 'cmd_watch --interval abc' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'интервал должен быть целым' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'the interval must be an integer' || return 1
   out=$(hf 'cmd_watch --interval 0' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'интервал должен быть ≥ 1 s' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'the interval must be ≥ 1 s' || return 1
   out=$(hf 'cmd_watch --interval' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'использование: lctl watch' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'usage: lctl watch' || return 1
   out=$(hf 'cmd_watch --garbage' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "неизвестный аргумент '--garbage'" || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q "unknown argument '--garbage'" || return 1
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" LCTL_WATCH_TICKS=1 \
     hf 'cmd_watch --interval=1' 2>&1); rc=$?
   [ "$rc" = 0 ] \
@@ -1220,7 +1220,7 @@ scen_k4_enough() {
   out=$(LCTL_FAUX_ULIMIT=8388608 LCTL_TEST_MEMLOCK=2097152 LCTL_LIMITS="$lim" \
     LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" hf 'preflight' 2>&1); rc=$?
   [ -f "$lim" ] && [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'достаточно (порог 8388608 kB)' \
+    && printf '%s' "$out" | grep -q 'enough (threshold 8388608 kB)' \
     && grep -q 'enable-linger' "$FAUXLOG"
 }
 
@@ -1232,7 +1232,7 @@ scen_k4_unlimited() {
   out=$(LCTL_FAUX_ULIMIT=unlimited LCTL_TEST_MEMLOCK=2097152 LCTL_LIMITS="$lim" \
     LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" hf 'preflight' 2>&1); rc=$?
   [ -f "$lim" ] && [ "$rc" = 0 ] \
-    && ! printf '%s' "$out" | grep -qE 'достаточно|Требуется ребут|ПЕРЕЛОГИНЬСЯ' \
+    && ! printf '%s' "$out" | grep -qE 'enough|reboot is required|RE-LOGIN' \
     && grep -q 'enable-linger' "$FAUXLOG"
 }
 
@@ -1247,7 +1247,7 @@ scen_k4_below() {
   out=$(LCTL_FAUX_ULIMIT=4194304 LCTL_TEST_MEMLOCK=2097152 LCTL_LIMITS="$lim" \
     LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" hf 'preflight' 2>&1); rc=$?
   [ -f "$lim" ] && [ "$rc" = 42 ] \
-    && printf '%s' "$out" | grep -q 'Требуется ребут' \
+    && printf '%s' "$out" | grep -q 'A reboot is required' \
     && ! grep -q 'enable-linger' "$FAUXLOG"
 }
 
@@ -1259,11 +1259,11 @@ scen_k4_unknown() {
   out=$(LCTL_FAUX_ULIMIT='?' LCTL_TEST_MEMLOCK=2097152 LCTL_LIMITS="$lim" \
     LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" hf 'preflight' 2>&1); rc=$?
   [ -f "$lim" ] && [ "$rc" = 42 ] \
-    && printf '%s' "$out" | grep -q 'ПЕРЕЛОГИНЬСЯ'
+    && printf '%s' "$out" | grep -q 'RE-LOGIN'
 }
 
 # K-2 the compose-rerender in use: a spoiled compose.yml on a deployed
-#     stack is restored by a re-render at a profile change (§А-4 →
+#     stack is restored by a re-render at a profile change (§A-4 →
 #     cmd_use)
 scen_k2_rerender() {
   new_stack k2; fresh_log
@@ -1575,8 +1575,8 @@ else
   bad "мутация w33-lat-keys: маркера нет в watch_tui.py (дрейф)"
 fi
 
-echo "== 9. лейаут .data/<engine>/ + §А-автомат start/stop: N1–N7, e2e-диспетчер, switch, порт-конфликт, env-model"
-if scen_n1_bootstrap; then ok "N1: bootstrap первого start — конвейер, юниты ПОСЛЕ smoke/check_route (Р1), маркер снят, .env LCTL_*/.data-пути/юниты/симлинк/статус-строка"; else bad "N1 bootstrap-happy"; fi
+echo "== 9. лейаут .data/<engine>/ + §A-автомат start/stop: N1–N7, e2e-диспетчер, switch, порт-конфликт, env-model"
+if scen_n1_bootstrap; then ok "N1: bootstrap первого start — конвейер, юниты ПОСЛЕ smoke/check_route (R1), маркер снят, .env LCTL_*/.data-пути/юниты/симлинк/статус-строка"; else bad "N1 bootstrap-happy"; fi
 if scen_n2_idempotent; then ok "N2: повторный start на развёрнутом стеке — без конвейера (нет apt/usermod/sudo-install и podman run), юниты+up"; else bad "N2 bootstrap-idempotent"; fi
 if scen_n3_guard; then ok "N3: guard cmd_start на развёрнутом стеке — --port/--bind и --no-autostart → die с подсказкой, ноль действий"; else bad "N3 start-мутаторы-guard"; fi
 if scen_n4_prepopulated; then ok "N4: bootstrap с готовым .data/hipfire/models (мигра-механика) — maунт .data, файлы целы, pull образа пропущен"; else bad "N4 готовые модели"; fi
@@ -1584,7 +1584,7 @@ if scen_n5_uninstall; then ok "N5: uninstall v2 — юниты/linger/limits/dow
 if scen_n6_purge; then ok "N6: uninstall --purge-models --purge-image — .data/hipfire/models удалена, profiles целы, rmi вызван"; else bad "N6 purge-флаги"; fi
 if scen_n7_layout_statics; then ok "N7: статика лейаута (.gitignore/.data-глобалы engine_load/lock в .data/tpl-conf/watchdog в logs/без sync_tree) + запуск из подкаталога клона"; else bad "N7 статика+подкаталог"; fi
 if scen_n10_e2e_dispatcher; then ok "N10: faux end-to-end через реальный диспетчер — start hipfire 27b: позиционные аргументы, конвейер, юниты последними, .env канон"; else bad "N10 e2e-диспетчер"; fi
-if scen_n11_switch; then ok "N11: §А-1 switch — start при активном другом = честный off stub (его контейнер) ДО первого up, канон переписан на hipfire"; else bad "N11 switch"; fi
+if scen_n11_switch; then ok "N11: §A-1 switch — start при активном другом = честный off stub (его контейнер) ДО первого up, канон переписан на hipfire"; else bad "N11 switch"; fi
 if scen_n12_port_conflict; then ok "N12: чужой слушатель на порту → bootstrap-фаза start die с подсказкой до первого up; свободный порт — конвейер идёт"; else bad "N12 порт-конфликт"; fi
 if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — write_env hipfire flash: HIPFIRE_MODEL в .env == LCTL_MODEL == реестровая модель профиля (не дефолт compose)"; else bad "N13 env-model"; fi
 
@@ -1599,8 +1599,8 @@ else
 fi
 if scen_bashn_second; then ok "негатив bash -n: поломка ВТОРОГО файла ловится гарде mutant_parses (легаси пропускал, rc 0)"; else bad "негатив bash -n (синтакс-ошибка не в первом файле)"; fi
 
-echo "== 11. 1.2 автомат §А: use-поглощение / no-op / stop / pull / verb-алиасы"
-if scen_s1_use_absorbed; then ok "S1: start с другим профилем = §А-4 use-поглощение — канон переписан, cfgset, recreate, юниты последними, статус-строка"; else bad "S1 use-поглощение"; fi
+echo "== 11. 1.2 автомат §A: use-поглощение / no-op / stop / pull / verb-алиасы"
+if scen_s1_use_absorbed; then ok "S1: start с другим профилем = §A-4 use-поглощение — канон переписан, cfgset, recreate, юниты последними, статус-строка"; else bad "S1 use-поглощение"; fi
 if scen_s2_start_noop; then ok "S2: start no-op — канон==profile, running, рендер совпадает → «уже запущено — рендер совпадает», ноль compose/systemctl, файлы md5-идентичны до/после"; else bad "S2 start no-op"; fi
 if scen_s2_autostart_heal; then ok "S2-heal: autostart-heal — running + STOP_MARKER (ручной старт после stop) → cmd_start доделывает автозапуск (systemctl enable в журнале, «автозапуск ВКЛ») и отвечает «уже запущено», без up"; else bad "S2-heal autostart-heal"; fi
 if scen_s2a_render_converge; then ok "S2a: конвергенция рендера (этап 8) — running + дифф (.env/compose.local.yml) → WARN «рендер изменился», файлы == свежему рендеру (cmp с независимым буфером), apply_profile + force-recreate (ровно 1, обычного up нет), HEALTHY, юниты последними, «активно:»"; else bad "S2a render-converge"; fi
@@ -1611,7 +1611,7 @@ if scen_s4_stop_active; then ok "S4: stop активного — честный 
 if scen_s5_pull_prefetch; then ok "S5: pull prefetch — сет на месте БЕЗ .env/юнитов/старта (ups 0)"; else bad "S5 pull prefetch"; fi
 if scen_s5b_pull_dispatcher; then ok "S5b: pull через диспетчер — позиционные <engine> <profile>, prefetch без .env/юнитов (регрессия раунда 2)"; else bad "S5b pull-диспетчер"; fi
 if scen_s6_verb_aliases; then ok "S6: verb-алиасы переходного периода — on/install|use|switch → cmd_start, off --engine → engine_off_foreign, stop → cmd_stop"; else bad "S6 verb-алиасы"; fi
-if scen_s7_own_canon_survives; then ok "S7: чужие юниты при своём каноне — off чужого по юнитам; кастомный порт/bind задан легитимно (PORT/BIND-глобалы → write_env) и переживает start как канонический рендер БЕЗ ложного recreate (нет WARN), ensure §А-3: 1 up, «активно:» с 0.0.9:11444 (этап 8)"; else bad "S7 свой канон переживает старт"; fi
+if scen_s7_own_canon_survives; then ok "S7: чужие юниты при своём каноне — off чужого по юнитам; кастомный порт/bind задан легитимно (PORT/BIND-глобалы → write_env) и переживает start как канонический рендер БЕЗ ложного recreate (нет WARN), ensure §A-3: 1 up, «активно:» с 0.0.9:11444 (этап 8)"; else bad "S7 свой канон переживает старт"; fi
 
 echo "== 12. K-волна (task 3.1 §2): health-path / off-now / memlock-gate / compose-rerender"
 if scen_k1_health_default; then ok "K-1: wait_health hipfire curls ДЕФОЛТНЫЙ /health (HEALTH_PATH-зеркало; gufo-оверрайд — адаптерный тест)"; else bad "K-1 health-путь дефолт"; fi
@@ -1634,13 +1634,13 @@ scen_render_die_tplpath() {
   printf 'канон: __RENDER_DIE__ хвост\n' > "$LCTL_TEST_STACK/broken.tpl"
   out=$(hf 'render_tpl "$STACK_DIR/broken.tpl" "$STACK_DIR/out.yml" MODELS_DIR=models STATE_DIR=prof' 2>&1); rc=$?
   [ "$rc" != 0 ] || return 1                                  # die → процесс вышел
-  printf '%s' "$out" | grep -q 'нераскрытые плейсхолдеры' || return 1
+  printf '%s' "$out" | grep -q 'unexpanded placeholders' || return 1
   printf '%s' "$out" | grep -q 'broken\.tpl' || return 1      # имя файла шаблона в сообщении
   ! printf '%s' "$out" | grep -qE '[A-Z0-9_]+=' || return 1   # KV-пара после shift не протекла
   # the mutation: a cut of tpl_path="$1" + die back onto $1 (the old bug)
 #     → the message must degrade to the KV pair → the scenario on the
 #     mutant must fail
-  dst=$(mutant_sed tpl-path core/stack_files.sh 's/tpl_path="\$1"; //; s/в шаблоне \$tpl_path/в шаблоне $1/')
+  dst=$(mutant_sed tpl-path core/stack_files.sh 's/tpl_path="\$1"; //; s/in template \$tpl_path/in template $1/')
   [ -n "$dst" ] || return 1
   mutant_parses "$dst" || return 1
   LCTL_TREE="$dst"
@@ -1679,7 +1679,7 @@ scen_b_router_usage() {
     LCTL_DIR="$LCTL_TEST_STACK" \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
     bash "$ROOT/lctl" bench 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'движок не определён'
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'engine not resolved'
 }
 
 # B the flags: --runs (a non-number/0/21), --parallel (9/a non-number),
@@ -1689,19 +1689,19 @@ scen_b_flags() {
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(hf 'cmd_bench --runs abc' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'целое 1–20' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'an integer 1–20' || return 1
   out=$(hf 'cmd_bench --runs 0' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'целое 1–20' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'an integer 1–20' || return 1
   out=$(hf 'cmd_bench --runs 21' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'целое 1–20' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'an integer 1–20' || return 1
   out=$(hf 'cmd_bench --parallel 9' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'целые 1..8' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'integers 1..8' || return 1
   out=$(hf 'cmd_bench --parallel 2,x' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'целые 1..8' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'integers 1..8' || return 1
   out=$(hf 'cmd_bench --wat' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'неизвестный флаг bench' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'unknown bench flag' || return 1
   out=$(hf 'cmd_bench --help' 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'использование: lctl bench' || return 1
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'usage: lctl bench' || return 1
   return 0
 }
 
@@ -1713,7 +1713,7 @@ scen_b_gate_noenv() {
   new_stack b1noenv
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q "стек не установлен — сначала 'lctl start'"
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q "stack not installed — run 'lctl start' first"
 }
 
 scen_b_gate_dead() {
@@ -1721,7 +1721,7 @@ scen_b_gate_dead() {
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFAIL=1 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'стек не поднят' || return 1
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'stack not up' || return 1
   ! grep -q 'chat/completions' "$FAUXLOG"   # ноль requests генерации — bench не начался
 }
 
@@ -1732,7 +1732,7 @@ scen_b_gate_loading() {
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFILE="$TMP/bench-loading.json" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" \
     hf 'cmd_bench --runs 1' 2>&1); rc=$?
-  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'модель ещё грузится'
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'the model is still loading'
 }
 
 # B the e2e+rewrite (a FILE-based assert): a healthy faux → the report
@@ -1749,7 +1749,7 @@ scen_b_e2e_overwrite() {
     hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   [ -f "$report" ] || return 1
-  printf '%s' "$out" | grep -q 'отчёт: ' || return 1
+  printf '%s' "$out" | grep -q 'report: ' || return 1
   printf '%s' "$out" | grep -q 'кратко: ' || return 1
   grep -q '^# bench hipfire 0.4.8 — профиль 27b$' "$report" || return 1
   grep -q 'движок: hipfire (версия 0.4.8)' "$report" || return 1
@@ -1774,7 +1774,7 @@ scen_b_e2e_overwrite() {
   [ "$(grep -c '^- дата: ' "$report")" = 1 ] || return 1
   [ "$(ls -1 "$LCTL_TEST_STACK/bench/reports" | wc -l)" = 2 ] || return 1   # .md + .json-снапшот
   [ -f "${report%.md}.json" ] || return 1
-  printf '%s' "$out" | grep -q 'матрица: ' || return 1
+  printf '%s' "$out" | grep -q 'matrix: ' || return 1
   grep -q '^# bench matrix' "$LCTL_TEST_STACK/bench/MATRIX.md" || return 1
   grep -q '^| hipfire 0.4.8 ' "$LCTL_TEST_STACK/bench/MATRIX.md" || return 1   # комбинация в матрице
   [ "$(grep -c '^# bench matrix' "$LCTL_TEST_STACK/bench/MATRIX.md")" = 1 ] || return 1
@@ -1795,7 +1795,7 @@ scen_b_md5_warn() {
   local out rc
   out=$(LCTL_TREE="$tree" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'сравнимость замеров под вопросом' \
+    && printf '%s' "$out" | grep -q 'comparability is in question' \
     && [ -f "$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-27b.md" ]
 }
 
@@ -1849,7 +1849,7 @@ scen_b_deadline() {
   grep -q 'ПРОГОН ОБОРВАН ПО ЛИМИТУ — цифры частичные' "$report" || return 1
   grep -q 'не выполнен' "$report" || return 1
   ! grep -q '^| прогон |' "$report" || return 1
-  printf '%s' "$out" | grep -q 'ОБОРВАН' || return 1
+  printf '%s' "$out" | grep -q 'CUT OFF' || return 1
   return 0
 }
 

@@ -144,9 +144,9 @@ gpu_prep() {
   # GPU host prep (I1): only when devices exist; non-GPU — an info-skip
   if [ -e "$kfd" ] || [ -e "$dri" ]; then
     if ! id -nG | grep -qw render || ! id -nG | grep -qw video; then
-      log "добавляю $USER в группы render,video (sudo точечно)"
+      log "adding $USER to the render,video groups (pointwise sudo)"
       sudo usermod -aG render,video "$USER"                        # fix:gpu-groups
-      warn "группы применятся только после перезахода. Выйди и зайди снова, затем повтори start."
+      warn "the groups apply only after a re-login. Log out and back in, then rerun start."
       exit 42
     fi
     # memlock for NPU-trunk (limits.d; needs a reboot/session recreation)
@@ -155,7 +155,7 @@ gpu_prep() {
     render_tpl "$CORE_TPL/99-lctl-memlock.conf.tpl" "$tmp" \
       MEMLOCK="$MEMLOCK" USER="$USER"
     if ! cmp -s "$tmp" "$lim"; then
-      log "пишу $lim (memlock $MEMLOCK)"
+      log "writing $lim (memlock $MEMLOCK)"
       sudo install -m 0644 "$tmp" "$lim"                           # fix:gpu-limits
       # memlock gate on the SUFFICIENCY threshold (fix:memlock-gate,
       # post-EXP-008, mirror 4.1-F2), not on "unlimited": in
@@ -168,19 +168,19 @@ gpu_prep() {
       # continue; < threshold → file + WARN + exit 42.
       local ml; ml=$(ulimit -Hl 2>/dev/null || echo "?")           # fix:memlock-gate
       if [ "$ml" = "?" ]; then                                     # fix:memlock-gate
-        warn "memlock не читается (ulimit -l) — записан $lim; ПЕРЕЛОГИНЬСЯ (или ребутни) и повтори start."
+        warn "memlock unreadable (ulimit -l) — wrote $lim; RE-LOGIN (or reboot) and rerun start."
         rm -f "$tmp"; exit 42                                      # fix:memlock-gate
       elif [ "$ml" != "unlimited" ] && [ "$ml" -lt 8388608 ]; then  # fix:memlock-gate
-        warn "текущая сессия ещё с memlock=${ml} kB < порога 8388608 kB. Требуется ребут (или перезаход+сервис-менеджер). Повтори on после ребута."
+        warn "the current session still has memlock=${ml} kB < the 8388608 kB threshold. A reboot is required (or a re-login + the service manager). Rerun on after the reboot."
         rm -f "$tmp"; exit 42                                      # fix:memlock-gate
       elif [ "$ml" != "unlimited" ]; then                           # fix:memlock-gate
-        warn "memlock ${ml} kB — достаточно (порог 8388608 kB); limits.d-файл перезаписан для будущих relogin"
+        warn "memlock ${ml} kB — enough (threshold 8388608 kB); the limits.d file rewritten for future relogins"
       fi                                                            # fix:memlock-gate
     fi
     rm -f "$tmp"
   fi
   # non-GPU machine — an info-skip and ZERO mutations (the hardware die lives in preflight below)
-  if ! [ -e "$kfd" ] && ! [ -e "$dri" ]; then log "GPU-устройства не найдены ($kfd, $dri) — GPU-подготовка пропущена"; fi   # fix:gpu-gate
+  if ! [ -e "$kfd" ] && ! [ -e "$dri" ]; then log "no GPU devices found ($kfd, $dri) — GPU prep skipped"; fi   # fix:gpu-gate
 }
 
 # Purpose: environment check and one-time host preparation before
@@ -212,15 +212,15 @@ gpu_prep() {
 # @returns integer # always 0 on return — exit 42 and die terminate the
 #   process without returning to the caller
 preflight() {
-  [ "$(id -u)" != 0 ] || die "не запускай от root — работай от своего имени (sudo lctl не нужен)"
+  [ "$(id -u)" != 0 ] || die "do not run as root — work under your own name (sudo lctl is not needed)"
   local id
   id=$(. /etc/os-release && echo "$ID")
-  case "$id" in ubuntu|debian) ;; *) die "дистрибутив '$id' не поддерживается (нужен Ubuntu/Debian)" ;; esac
+  case "$id" in ubuntu|debian) ;; *) die "the '$id' distribution is not supported (Ubuntu/Debian required)" ;; esac
   gpu_prep
   # hardware gate §6.3: path through the env hooks (see gpu_prep Limitations), same text as before
-  [ -e "${LCTL_KFD:-/dev/kfd}" ] || die "/dev/kfd нет: AMD GPU не виден (проверь драйвер amdgpu)"
+  [ -e "${LCTL_KFD:-/dev/kfd}" ] || die "/dev/kfd missing: the AMD GPU is not visible (check the amdgpu driver)"
   local mem_kb; mem_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo)
-  [ "$mem_kb" -ge 57671680 ] || warn "RAM ${mem_kb}kB < ~58 GiB: 27B@262K может не влезть (нужна Halo 60 GiB+)"
+  [ "$mem_kb" -ge 57671680 ] || warn "RAM ${mem_kb}kB < ~58 GiB: 27B@262K may not fit (a 60 GiB+ Halo required)"
   # the apt five in one need list: containers-storage — orphan storage inspect,
   # psmisc provides fuser for lock reclaim
   local need=""
@@ -230,12 +230,12 @@ preflight() {
   command -v fuser >/dev/null              || need+=" psmisc"               # fix:preflight-pkgs
   command -v curl >/dev/null               || need+=" curl"
   if [ -n "$need" ]; then
-    log "установка пакетов:$need (sudo точечно)"
+    log "installing packages:$need (pointwise sudo)"
     sudo apt-get update -qq && sudo apt-get install -y -qq $need
   fi
   # linger: the server must live without an active login and at boot
   if [ "$(loginctl show-user "$USER" --property=Linger 2>/dev/null | cut -d= -f2)" != "yes" ]; then
-    log "включаю linger для $USER (сервер переживает logout и стартует при boot)"
+    log "enabling linger for $USER (the server survives logout and starts at boot)"
     sudo loginctl enable-linger "$USER"
   fi
 }

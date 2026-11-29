@@ -5,12 +5,12 @@ After=podman-user-wait-network-online.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# не убивать cgroup контейнеров при остановке юнита
+# do not kill the containers cgroup when the unit stops
 KillMode=process
 WorkingDirectory=__STACK_DIR__
-# резолюция движка в _boot/_watchdog: юниты сами пишут LCTL_ENGINE
+# engine resolution in _boot/_watchdog: the units write LCTL_ENGINE themselves
 Environment=LCTL_ENGINE=__ENGINE__
-# CONTAINERS_CONF стека: tracked-файл клона core/tpl — существует всегда
+# the stack CONTAINERS_CONF: a tracked core/tpl file — always present
 Environment=CONTAINERS_CONF=__STACK_DIR__/core/tpl/lctl-containers.conf
 ExecStart=/usr/bin/env bash __STACK_DIR__/lctl _boot
 ExecStop=__PODMAN_BIN__ compose __CF__ stop
