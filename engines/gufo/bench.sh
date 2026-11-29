@@ -27,13 +27,13 @@
 # @returns integer  # does not return on an empty route — die
 engine_bench_model() {
   parse_route < <(podman logs "$CONTAINER" 2>&1)
-  [ -n "$ROUTE_MODEL" ] || die "bench: роут не найден (в логе нет model= из load_completed) — модель ещё грузится? проверь 'lctl status'"
+  [ -n "$ROUTE_MODEL" ] || die "bench: route не найден (в логе нет model= из load_completed) — модель ещё грузится? проверь 'lctl status'"
   printf '%s' "$ROUTE_MODEL"
 }
 
 # Purpose: the engine_bench_extras <runs_dir> hook — ONE JSON line with the
 #   engine metrics for the bench report's section; the core calls it once
-#   after all the scenarios. W3.2: the «средн» derivatives are over the
+#   after all the scenarios. W3.2: the "avg" derivatives are over the
 #   uptime (layout §5), so we capture `podman logs -t --tail 50` into a
 #   temp file and hand it to bench_extras (the env LCTL_BENCH_UPTIME_LOG;
 #   the uptime — from the first podman stamp ≈ the container start).

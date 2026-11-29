@@ -131,7 +131,7 @@ engine_smoke() {
   #   frame's core_smoke (5 requests, the frame prints «SMOKE: OK»); the
   #   dialect — only the model: ROUTE_MODEL from load_completed (the gufo
   #   smoke does NOT use LCTL_MODEL) and the route line.
-  printf 'роут: %s, sessions %s, ctx %s\n' "$ROUTE_SPEC" "$ROUTE_SESSIONS" "$ROUTE_CTX"
+  printf 'route: %s, sessions %s, ctx %s\n' "$ROUTE_SPEC" "$ROUTE_SESSIONS" "$ROUTE_CTX"
   # fix:w43-smoke-vision — the 6th request (a photo) only when the set's
   #   mmproj file is actually on disk (without it a gufo serve --mmproj
   #   would not have come up)
@@ -157,10 +157,10 @@ engine_check_route() {
   local prof="$1"
   parse_route < <(podman logs "$CONTAINER" 2>&1)
   if [ -n "$ROUTE_SPEC" ]; then
-    printf 'роут: %s, sessions %s, ctx %s (модель: %s)\n' \
+    printf 'route: %s, sessions %s, ctx %s (модель: %s)\n' \
       "$ROUTE_SPEC" "$ROUTE_SESSIONS" "$ROUTE_CTX" "${ROUTE_MODEL:-?}"
   else
-    warn "роут не найден в логе (load_completed нет) — сервер ещё загружается? смотри 'lctl logs'"
+    warn "route не найден в логе (load_completed нет) — сервер ещё загружается? смотри 'lctl logs'"
   fi
   return 0
 }
@@ -168,7 +168,7 @@ engine_check_route() {
 # Purpose: the health line for `lctl status` — the gufo version: it ignores
 #   the stdin /ready body; the sources — parse_route (podman logs) + a
 #   repeated /ready probe + a du of the profile's cache dir. The scheme as
-#   in cmd_status: «health: ok | профиль: X | роут: … | кэш: dir
+#   in cmd_status: «health: ok | профиль: X | route: … | cache: dir
 #   (N.N GiB)».
 #
 # Side effects: podman logs, a curl /ready (5 s), du; printing one line.
@@ -190,7 +190,7 @@ engine_status_health() {
     cache_b=$(du -sb "$cache_dir" 2>/dev/null | awk '{print $1}') || true
     [ -n "$cache_b" ] && cache_gib=$(awk -v b="$cache_b" 'BEGIN{printf "%.1f", b/1073741824}')
   fi
-  printf 'health: %s | профиль: %s | роут: %s | кэш: %s (%s GiB)\n' \
+  printf 'health: %s | профиль: %s | route: %s | cache: %s (%s GiB)\n' \
     "$st" "$prof" \
     "$([ -n "$ROUTE_SPEC" ] && printf '%s, sessions %s, ctx %s' "$ROUTE_SPEC" "${ROUTE_SESSIONS:-?}" "${ROUTE_CTX:-?}" || echo '—')" \
     "$cache_dir" "${cache_gib:-0.0}"

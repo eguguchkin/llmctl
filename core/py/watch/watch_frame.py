@@ -10,17 +10,17 @@
 #   header), LogStreamer (podman logs -t, F1: the podman RFC3339 stamp →
 #   HH:MM:SS at render, the engine stamp is cut off), the shared wire
 #   primitives (parse_metrics, TZ conversion, Deltas, sparkline), the
-#   shared v2 scheme: «Движок» (Uptime + a multi-line Configuration) and
-#   «Метрики» (7 shared rows, METRICS_ROWS), «Железо» v2.1 (CPU first),
-#   «Скорость» (the «Скорость» title, the pulse — in the docstring), «Логи»
+#   shared v2 scheme: "Engine" (Uptime + a multi-line Configuration) and
+#   "Metrics" (7 shared rows, METRICS_ROWS), "Hardware" v2.1 (CPU first),
+#   "Speed" (the "Speed" title, the pulse — in the docstring), «Логи»
 #   (the title on the frame — D6), dir_size_bytes (a dir used-scan — the
 #   adapter env seam), TUI (curses)/plain renders, the loop/interval/pause/
 #   keys, dead-server degradation, selfcheck.
 #
 #   LAYOUT — grouping panels by the `.row` attribute (int; default 2):
-#   row 1 — the shoulders (the adapter registers «Движок» before «Железо»),
-#   row 2 — «Метрики» (MetricsPanel without .row — the default; the
-#   mechanism is kept for future dialects), row 3 — «Скорость», the tail —
+#   row 1 — the shoulders (the adapter registers "Engine" before "Hardware"),
+#   row 2 — "Metrics" (MetricsPanel without .row — the default; the
+#   mechanism is kept for future dialects), row 3 — "Speed", the tail —
 #   the «Логи» block. Within a row the order = the registration order.
 #   No engine names in the frame (R6).
 #
@@ -95,16 +95,16 @@ C_RED, C_GREEN, C_YELLOW = 1, 2, 3
 FRAME_SPARK_UTF = '▁▂▃▄▅▆▇█'
 FRAME_SPARK_ASCII = ' .:-=+*#'
 
-# The v2 scheme (layout §1, names 1:1): row 1 «Движок» — FLAT rows (the
+# The v2 scheme (layout §1, names 1:1): row 1 "Engine" — FLAT rows (the
 # «Конфигурация» subtitle and the indents are gone — ratified 2026-11-24);
-# «Метрики» — a shared 7-row block for BOTH engines (the only differences
-# are «—»; «Межслотовый кэш» removed — ratified, the counter lives in the
+# "Metrics" — a shared 7-row block for BOTH engines (the only differences
+# are «—»; «Межслотовый cache» removed — ratified, the counter lives in the
 # engine). The «Статус» row removed (D4: the header bullet is the only
 # indicator).
-ENGINE_ROWS = ('Аптайм', 'Спекуляция', 'Контекст', 'KV-режим',
-               'Кэш RAM', 'Кэш диск')  # Device lost — in the header (fix:w39)
-METRICS_ROWS = ('Генерация', 'Prefill', 'Кэш', 'Спекуляция', 'Очередь',
-                'TTFT', 'Сгенерировано')
+ENGINE_ROWS = ('Аптайм', 'Speculation', 'Контекст', 'KV-режим',
+               'Cache RAM', 'Cache диск')  # Device lost — in the header (fix:w39)
+METRICS_ROWS = ('Generation', 'Prefill', 'Cache', 'Speculation', 'Queue',
+                'TTFT', 'Generated')
 
 # D5 (the bullet): the indent is exactly 1 column BEFORE the bullet (the
 # W3.2.1 acceptance: "the indent before the bullet is not visible live" —
@@ -186,16 +186,16 @@ def fmt_int_sep(n):
 
 
 def fmt_uptime(sec):
-    # @returns string  # uptime per layout §1: «6 ч 12 мин» / «52 мин» /
-    #   «<1 мин»; None → «—»
+    # @returns string  # uptime per layout §1: "6 h 12 min" / «52 min» /
+    #   «<1 min»; None → «—»
     if sec is None:
         return '—'
     s = max(0, int(sec))
     if s < 60:
-        return '<1 мин'
+        return '<1 min'
     if s < 3600:
-        return '%d мин' % (s // 60)
-    return '%d ч %d мин' % (s // 3600, (s % 3600) // 60)
+        return '%d min' % (s // 60)
+    return '%d h %d min' % (s // 3600, (s % 3600) // 60)
 
 
 def fmt_gib(b):
@@ -253,7 +253,7 @@ def dead_line(ts, port):
     # @returns string  # exactly ONE dead-server line (plain, per tick);
     #   the text is neutral: the endpoint is engine (adapter) dialect, not
     #   the core's (R6)
-    return '%s сервер недоступен (нет ответа на :%d); жду…' % (ts, port)
+    return '%s сервер unreachable (нет ответа на :%d); жду…' % (ts, port)
 
 
 def log_clip(ln, width):
@@ -586,7 +586,7 @@ class Deltas:
     reset) → None for the tick, the base is updated anyway; after the
     raise there are no false deltas. The values — Δ TOKENS/CYCLES per
     tick, not per time unit (the pulse units — the layout §2 registry:
-    decode/prefill — «ток/тик», drafts — «цикл/тик»)."""
+    decode/prefill — «tok/tick», drafts — «cycles/tick»)."""
 
     def __init__(self, keys):
         # @param 1: dict  # {'decode': K, 'prefill': K, 'drafts': K, …}
@@ -679,7 +679,7 @@ class Hold:
         return self._v  # fix:w33-hold
 
 
-# ── frame panels: «Движок» (the shared v2 scheme), «Метрики», «Железо», «Скорость» ─
+# ── frame panels: "Engine" (the shared v2 scheme), "Metrics", "Hardware", "Speed" ─
 
 def _scheme_str(s, key):
     # @returns string  # an adapter string from the scheme; empty/missing → «—»
@@ -688,7 +688,7 @@ def _scheme_str(s, key):
 
 
 class CommonEnginePanel:
-    # Row 1 «Движок» v2 (layout §1): Uptime + a multi-line Configuration
+    # Row 1 "Engine" v2 (layout §1): Uptime + a multi-line Configuration
     # (flat rows §1; Device lost — conditional, only with a source). The
     # values — from snap['scheme'] (a dict filled by the adapter's ENG
     # provider; missing/incomplete → «—» in its place — the "never «?»"
@@ -706,28 +706,28 @@ class CommonEnginePanel:
         #   header since fix:w39, no row here anymore)
         ctx = s.get('ctx_tokens')
         return [
-            ('Спекуляция', _scheme_str(s, 'spec_conf'), 0),
-            # «N × M ток [(лента K)]» (layout §1 4e4e0c4): N — the REAL
+            ('Speculation', _scheme_str(s, 'spec_conf'), 0),
+            # «N × M tok [(tape K)]» (layout §1 4e4e0c4): N — the REAL
             #     parallelism (multi-slot — the slots; standard — 1,
             #     mod.rs:1991), K = serve.multi_slot_slots on standard
             #     (the admission queue capacity; the adapter provides
             #     ctx_tape — the user's finding: «4 ×» on serial read as
             #     4-way parallelism, 2026-11-24)
-            ('Контекст', ('%s × %s ток%s'
+            ('Контекст', ('%s × %s tok%s'
                           % (fmti(s.get('slots')), fmt_int_sep(ctx),
-                             (' (лента %s)' % fmti(s['ctx_tape']))
+                             (' (tape %s)' % fmti(s['ctx_tape']))
                              if s.get('ctx_tape') else ''))
              if ctx is not None and s.get('slots') is not None else '—', 0),
             ('KV-режим', _scheme_str(s, 'kv_mode'), 0),
-            ('Кэш RAM', _scheme_str(s, 'cache_ram'), 0),
-            ('Кэш диск', _scheme_str(s, 'cache_disk'), 0),
+            ('Cache RAM', _scheme_str(s, 'cache_ram'), 0),
+            ('Cache диск', _scheme_str(s, 'cache_disk'), 0),
         ]
         # Device lost — moved to the header (fix:w39, the 2026-11-25
         # debt: a status_bar_layout segment, only engines with a source)
 
     def rows(self, snap, **_):
         if not snap['engine_ok']:
-            return [('недоступен', '')]
+            return [('unreachable', '')]
         s = snap.get('scheme') or {}
         return ([('Аптайм', fmt_uptime(s.get('uptime_sec')), 0)] +
                 self.config_rows(s))
@@ -737,13 +737,13 @@ class CommonEnginePanel:
             return []
         s = snap.get('scheme') or {}
         ctx = s.get('ctx_tokens')
-        ctx_s = (('%s × %s ток%s'
+        ctx_s = (('%s × %s tok%s'
                   % (fmti(s.get('slots')), fmt_int_sep(ctx),
-                     (' (лента %s)' % fmti(s['ctx_tape']))
+                     (' (tape %s)' % fmti(s['ctx_tape']))
                      if s.get('ctx_tape') else ''))
                  if ctx is not None and s.get('slots') is not None else '—')
-        line = ('%s [движок] аптайм %s | спек %s | ctx %s | kv %s'
-                ' | кэш-ram %s | кэш-диск %s'
+        line = ('%s [engine] uptime %s | spec %s | ctx %s | kv %s'
+                ' | cache-ram %s | cache-disk %s'
                 % (ts, fmt_uptime(s.get('uptime_sec')),
                    _scheme_str(s, 'spec_conf'), ctx_s,
                    _scheme_str(s, 'kv_mode'), _scheme_str(s, 'cache_ram'),
@@ -754,9 +754,9 @@ class CommonEnginePanel:
 
 
 class MetricsPanel:
-    # «Метрики» v2 (layout §1): a SHARED 7-row block for both engines
+    # "Metrics" v2 (layout §1): a SHARED 7-row block for both engines
     # (METRICS_ROWS, names/order 1:1; the differences — only «—»). No .row
-    # attribute — the frame default = row 2. Спекуляция — A_BOLD.
+    # attribute — the frame default = row 2. Speculation — A_BOLD.
     title = 'Метрики'
 
     def bind(self, glyphs):
@@ -768,68 +768,68 @@ class MetricsPanel:
         #   source of rows/plain — the §1 formats in one place)
         cc, ct, cp = s.get('cache_cached'), s.get('cache_total'), \
             s.get('cache_pct')
-        cache = ('%s из %s ток из кэша (%s)'
+        cache = ('%s of %s tok from cache (%s)'
                  % (fmt_tok(cc), fmt_tok(ct), fmt_pct(cp))) \
             if cc is not None and ct is not None and cp is not None else '—'
         qd, qc = s.get('queue_depth'), s.get('queue_capacity')
         if qd is None:
             queue = '—'
         elif qc is None:
-            queue = '%s запросов' % fmti(qd)
+            queue = '%s requests' % fmti(qd)
         else:
-            queue = '%s из %s запросов' % (fmti(qd), fmti(qc))
+            queue = '%s of %s requests' % (fmti(qd), fmti(qc))
         ttft = s.get('ttft_s')
         ttft_w = s.get('ttft_win')  # W3.3 c1+c2: the dual «container · session»
         if ttft is None and ttft_w is None:
             ttft_str = '—'
         else:
-            ttft_str = '%s (средн) · %s (окно)' % (
-                ('%.2f с' % ttft) if ttft is not None else '—',
-                ('%.2f с' % ttft_w) if ttft_w is not None else '—')
+            ttft_str = '%s (avg) · %s (win)' % (
+                ('%.2f s' % ttft) if ttft is not None else '—',
+                ('%.2f s' % ttft_w) if ttft_w is not None else '—')
         gt = s.get('gen_total')
         it = s.get('in_total')
-        gen_row = ('%s ток' % fmt_tok(gt)) if gt is not None else '—'
-        if it is not None:      # «принято» — an adapter with a source (without — the base row)
-            gen_row += ' · принято %s' % fmt_tok(it)
+        gen_row = ('%s tok' % fmt_tok(gt)) if gt is not None else '—'
+        if it is not None:      # «accepted» — an adapter with a source (without — the base row)
+            gen_row += ' · accepted %s' % fmt_tok(it)
         return {
-            'Генерация': '%s (средн) · %s (посл) tok/s'
+            'Generation': '%s (avg) · %s (last) tok/s'
                          % (fmt1(s.get('gen_avg')), fmt1(s.get('gen_last'))),
-            'Prefill': '%s (средн) · %s (посл) tok/s'
+            'Prefill': '%s (avg) · %s (last) tok/s'
                        % (fmt1(s.get('prefill_avg')),
                           fmt1(s.get('prefill_last'))),
-            'Кэш': cache,
-            'Спекуляция': 'принято %s · τ %s ток/цикл'
+            'Cache': cache,
+            'Speculation': 'accepted %s · τ %s tok/cycle'
                           % (fmt_pct(s.get('spec_pct')), fmt1(s.get('tau'))),
-            'Очередь': queue,
+            'Queue': queue,
             'TTFT': ttft_str,
-            'Сгенерировано': gen_row,
+            'Generated': gen_row,
         }
 
     def rows(self, snap, **_):
         if not snap['engine_ok']:
-            return [('недоступен', '')]
+            return [('unreachable', '')]
         v = self.values(snap.get('scheme') or {})
         out = [(label, v[label]) for label in METRICS_ROWS]
-        out[3] = (out[3][0], out[3][1], curses.A_BOLD)  # Спекуляция
+        out[3] = (out[3][0], out[3][1], curses.A_BOLD)  # Speculation
         return out
 
     def plain_lines(self, snap, ts, **_):
         if not snap['engine_ok']:
             return []
         v = self.values(snap.get('scheme') or {})
-        return ['%s [метрики] ген %s | prefill %s | кэш %s | спек %s | оч %s'
-                ' | ttft %s | сген %s'
-                % (ts, v['Генерация'], v['Prefill'], v['Кэш'],
-                   v['Спекуляция'], v['Очередь'],
-                   v['TTFT'], v['Сгенерировано'])]
+        return ['%s [metrics] gen %s | prefill %s | cache %s | spec %s | queue %s'
+                ' | ttft %s | generated %s'
+                % (ts, v['Generation'], v['Prefill'], v['Cache'],
+                   v['Speculation'], v['Queue'],
+                   v['TTFT'], v['Generated'])]
 
 
 class HwPanel:
-    # The «Железо» block v2.1 (W3 + the W3.2.1 acceptance: the CPU temp
+    # The "Hardware" block v2.1 (W3 + the W3.2.1 acceptance: the CPU temp
     # as the FIRST line — layout §1): CPU temp + GPU temp/freq/load/power +
     # RAM (moved from «Память», a bar colored by fill). The VRAM/GTT rows
     # removed, Device lost removed (that is an engine metric — in the
-    # «Движок» Configuration), no-data → «—»
+    # "Engine" Configuration), no-data → «—»
     row = 1
     title = 'Железо'
 
@@ -891,10 +891,10 @@ class HwPanel:
 
 
 class SpeedPanel:
-    # «Скорость» (row 3; the W3.2.1 acceptance: the name without a pulse —
+    # "Speed" (row 3; the W3.2.1 acceptance: the name without a pulse —
     # the methodology in the docstring): a sparkline of the PULSE over the
     # history (hist — the eng provider's, via ctx). The pulse — a per-TICK
-    # delta, not a speed: decode/prefill — ток/тик, drafts — цикл/тик
+    # delta, not a speed: decode/prefill — tok/tick, drafts — cycles/tick
     # (layout §2); a tick = the poll interval (the +/− keys change it,
     # default 2 s); empty = a tick without completions
     row = 3
@@ -919,8 +919,8 @@ class SpeedPanel:
         #     knows no engine names): None → the §2 default (drafts — the
         #     verification-round cycles)
         pu = (snap.get('scheme') or {}).get('pulse_units') or \
-            ('ток/тик', 'ток/тик', 'цикл/тик')
-        return ['%s [скорость] decode +%s · prefill +%s (%s)'
+            ('tok/tick', 'tok/tick', 'cycles/tick')
+        return ['%s [speed] decode +%s · prefill +%s (%s)'
                 ' · drafts +%s (%s)'
                 % (ts, d.get('decode') or 0, d.get('prefill') or 0, pu[1],
                    d.get('drafts') or 0, pu[2])]
@@ -1015,7 +1015,7 @@ class Watch:
 
     def run_plain(self):
         # Lines UNCONDITIONALLY once per interval (the first at once). A
-        # dead server: EXACTLY one «недоступен» line per tick, no spam; no
+        # dead server: EXACTLY one «unreachable» line per tick, no spam; no
         # full snapshot is printed while unavailable. «Логи» — the tail (1
         # line, TZ-converted) in the same block.
         self.streamer.seed()
@@ -1033,7 +1033,7 @@ class Watch:
                                               conf=conf, deltas=self.last_deltas):
                         print(line, flush=True)
                 if self.log_view:
-                    print('%s [логи] %s' % (ts, self.log_view[-1]), flush=True)
+                    print('%s [logs] %s' % (ts, self.log_view[-1]), flush=True)
             else:
                 print(dead_line(ts, self.port), flush=True)
             self.tick_done()
@@ -1161,7 +1161,7 @@ class Watch:
             put(win, 0, right_x, right)
         if H < 4 or W < 8:
             return
-        # grouping the rows by .row (default 2 — «Метрики» does not set
+        # grouping the rows by .row (default 2 — "Metrics" does not set
         # the attribute); within a row — the registration order
         r1 = [p for p in self.panels if getattr(p, 'row', 2) == 1]
         r2 = [p for p in self.panels if getattr(p, 'row', 2) == 2]
@@ -1182,7 +1182,7 @@ class Watch:
                 heights[i] -= 1
                 rem += 1
         y = 1
-        if heights[0]:  # row 1: the shoulders («Движок» left, «Железо» right)
+        if heights[0]:  # row 1: the shoulders ("Engine" left, "Hardware" right)
             self.block(win, 0, y, col_w, heights[0], r1[0].title, rows1[0])
             if len(r1) > 1 and W >= 2 * col_w:
                 self.block(win, W - col_w, y, col_w, heights[0],
@@ -1196,7 +1196,7 @@ class Watch:
                 self.block(win, W - col_w, y, col_w, heights[1],
                            r2[1].title, rows2[1])
             y += heights[1]
-        if heights[2]:  # row 3: «Скорость» full width
+        if heights[2]:  # row 3: "Speed" full width
             self.block(win, 0, y, W, heights[2], r3[0].title, rows3[0])
             y += heights[2]
         rem = budget - (y - 1)
@@ -1254,7 +1254,7 @@ def selfcheck():
     #   (D3), the D5 constants (the indent before the bullet),
     #   dir_size_bytes (a recursive used-scan), the v2 scheme of
     #   CommonEnginePanel/MetricsPanel (scheme → the §1 layout rows), the
-    #   «Железо» (CPU first)/«Скорость» (the «Скорость» title) panels, the
+    #   "Hardware" (CPU first)/"Speed" (the "Speed" title) panels, the
     #   wire primitives (parse_metrics/Deltas/sparkline/TZ +
     #   podman-RFC3339), LogStreamer (no podman / a shim stderr→stdout /
     #   the args WITH -t in the seed and live, the dedup), watch_hw on fake
@@ -1291,7 +1291,7 @@ def selfcheck():
     ck('temp_color fmti: 79.96→"79"→0, 89.96→"89"→жёлтый, 90.0→красный',
        temp_color(79.96, fmti) == 0 and temp_color(89.96, fmti) == C_YELLOW
        and temp_color(90.0, fmti) == C_RED)
-    ck('mem_fill_color: <3 ГиБ красный, <6 жёлтый, ≥6 нет цвета (пороги '
+    ck('mem_fill_color: <3 GiB красный, <6 жёлтый, ≥6 нет цвета (пороги '
        'абсолютные — total не нужен), нет avail → 0',
        mem_fill_color(2.9, 100) == C_RED and mem_fill_color(3, 100) == C_YELLOW
        and mem_fill_color(5.9, 0) == C_YELLOW and mem_fill_color(6, 100) == 0
@@ -1308,16 +1308,16 @@ def selfcheck():
        fmt_int_sep(None) == '—' and fmt_int_sep(262144) == '262 144'
        and fmt_int_sep(999) == '999' and fmt_int_sep(0) == '0'
        and fmt_int_sep(1000000) == '1 000 000')
-    ck('fmt_uptime: «6 ч 12 мин»/«52 мин»/«<1 мин»/None→«—»',
-       fmt_uptime(None) == '—' and fmt_uptime(59) == '<1 мин'
-       and fmt_uptime(60) == '1 мин' and fmt_uptime(3138) == '52 мин'
-       and fmt_uptime(3600) == '1 ч 0 мин' and fmt_uptime(22320) == '6 ч 12 мин')
+    ck('fmt_uptime: "6 h 12 min"/«52 min»/«<1 min»/None→«—»',
+       fmt_uptime(None) == '—' and fmt_uptime(59) == '<1 min'
+       and fmt_uptime(60) == '1 min' and fmt_uptime(3138) == '52 min'
+       and fmt_uptime(3600) == '1 h 0 min' and fmt_uptime(22320) == '6 h 12 min')
     ck('fmti/fmt1/fmt_c None→«—»', fmti(None) == '—' and fmt1(None) == '—'
        and fmt_c(None) == '—')
 
     # ── dead-line + status-bar (incl. the engine name) ─────────────────────
-    ck('plain dead line', 'недоступен' in dead_line('12:00:00', 8080)
-       and dead_line('x', 1).count('недоступен') == 1)
+    ck('plain dead line', 'unreachable' in dead_line('12:00:00', 8080)
+       and dead_line('x', 1).count('unreachable') == 1)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = status_bar_layout(
         80, 2, '', 'model-x-long-name', False)
     ck('status bar 80 cols gap≥1 (без движка)',
@@ -1432,7 +1432,7 @@ def selfcheck():
     mem = watch_hw.read_mem()
     ck('read_mem хост: GiB > 0', mem['total_gib'] is not None and mem['total_gib'] > 0)
 
-    # ── the «Железо» panel v2.1: rows + plain on a synthetic snapshot ──────
+    # ── the "Hardware" panel v2.1: rows + plain on a synthetic snapshot ──────
     snap = {'engine_ok': True, 'stats': None, 'ready': True,
             'gpu': {'temp_c': 54.0, 'sclk_mhz': 600.0, 'power_w': 5.45,
                     'busy_pct': 3.0, 'vram_used': 3435973836.8,
@@ -1465,12 +1465,12 @@ def selfcheck():
        ' | GPU 54.0°C 600MHz 5W 3%'
        ' | RAM ███████░░░ 45.2/60.4 GiB')
 
-    # ── the v2 «Движок» scheme: flat rows (layout §1, D4/D5 + 2026-11-24) ──
+    # ── the v2 "Engine" scheme: flat rows (layout §1, D4/D5 + 2026-11-24) ──
     cep = CommonEnginePanel()
     cep.bind(Glyphs(True))
     import curses
-    ck('движок: мёртвый сервер — ровно «недоступен» (TUI), plain пуст',
-       cep.rows({'engine_ok': False}) == [('недоступен', '')]
+    ck('движок: мёртвый сервер — ровно «unreachable» (TUI), plain пуст',
+       cep.rows({'engine_ok': False}) == [('unreachable', '')]
        and cep.plain_lines({'engine_ok': False}, '12:00:00') == [])
     rows_n = cep.rows({'engine_ok': True, 'scheme': None})
     ck('движок: лейблы == ENGINE_ROWS (плоские §1; Device lost — в шапке '
@@ -1480,15 +1480,15 @@ def selfcheck():
        [x[1] for x in rows_n] == ['—', '—', '—', '—', '—', '—'])
     scheme_full = {'uptime_sec': 3138, 'spec_conf': 'mtp K=7', 'slots': 2,
                    'ctx_tokens': 262144, 'kv_mode': 'q8 (vmm)',
-                   'cache_ram': '20.4 GiB (бюджет)', 'cache_disk': '',
+                   'cache_ram': '20.4 GiB (budget)', 'cache_disk': '',
                    'device_lost': 0}
     rows_f = cep.rows({'engine_ok': True, 'scheme': scheme_full})
-    ck('движок: значения полного scheme (аптайм «52 мин», контекст '
-       '«2 × 262 144 ток» — параллелизм × лента, layout §1; '
+    ck('движок: значения полного scheme (uptime «52 min», контекст '
+       '«2 × 262 144 tok» — параллелизм × tape, layout §1; '
        '6 рядов — lost ушёл в шапку)',
-       rows_f[0][1] == '52 мин' and rows_f[1][1] == 'mtp K=7'
-       and rows_f[2][1] == '2 × 262 144 ток' and rows_f[3][1] == 'q8 (vmm)'
-       and rows_f[4][1] == '20.4 GiB (бюджет)' and rows_f[5][1] == '—'
+       rows_f[0][1] == '52 min' and rows_f[1][1] == 'mtp K=7'
+       and rows_f[2][1] == '2 × 262 144 tok' and rows_f[3][1] == 'q8 (vmm)'
+       and rows_f[4][1] == '20.4 GiB (budget)' and rows_f[5][1] == '—'
        and len(rows_f) == 6)
     left, mid, right, mid_x, right_x, draw_mid, draw_right = \
         status_bar_layout(120, 2, 'engine-x', 'model', False,
@@ -1502,23 +1502,23 @@ def selfcheck():
        'lost' not in left)
     ck('движок: plain-стрим полного scheme (пин формата §1)',
        cep.plain_lines({'engine_ok': True, 'scheme': scheme_full}, '12:00:00')[0] ==
-       '12:00:00 [движок] аптайм 52 мин | спек mtp K=7'
-       ' | ctx 2 × 262 144 ток | kv q8 (vmm)'
-       ' | кэш-ram 20.4 GiB (бюджет) | кэш-диск — | lost 0')
+       '12:00:00 [engine] uptime 52 min | spec mtp K=7'
+       ' | ctx 2 × 262 144 tok | kv q8 (vmm)'
+       ' | cache-ram 20.4 GiB (budget) | cache-disk — | lost 0')
 
-    # ── the v2 «Метрики» scheme: 7 shared rows (layout §1) ─────────────────
+    # ── the v2 "Metrics" scheme: 7 shared rows (layout §1) ─────────────────
     mp = MetricsPanel()
     mp.bind(Glyphs(True))
-    ck('метрики: мёртвый сервер — ровно «недоступен» (TUI), plain пуст',
-       mp.rows({'engine_ok': False}) == [('недоступен', '')]
+    ck('метрики: мёртвый сервер — ровно «unreachable» (TUI), plain пуст',
+       mp.rows({'engine_ok': False}) == [('unreachable', '')]
        and mp.plain_lines({'engine_ok': False}, '12:00:00') == [])
     rows_mn = mp.rows({'engine_ok': True, 'scheme': None})
     ck('метрики: лейблы == константе METRICS_ROWS (7 рядов §1, без Статуса)',
        [x[0] for x in rows_mn] == list(METRICS_ROWS))
     ck('метрики: scheme нет → все ряды «—», не краш',
-       [x[1] for x in rows_mn] == ['— (средн) · — (посл) tok/s',
-                                   '— (средн) · — (посл) tok/s', '—',
-                                   'принято — · τ — ток/цикл', '—', '—',
+       [x[1] for x in rows_mn] == ['— (avg) · — (last) tok/s',
+                                   '— (avg) · — (last) tok/s', '—',
+                                   'accepted — · τ — tok/cycle', '—', '—',
                                    '—'])
     scheme_m = {'uptime_sec': 3138, 'spec_conf': 'mtp K=7', 'slots': 2,
                 'ctx_tokens': 262144, 'kv_mode': 'q8 (vmm)',
@@ -1529,55 +1529,55 @@ def selfcheck():
                 'tau': 4.91, 'queue_depth': 0, 'queue_capacity': 4,
                 'ttft_s': 0.24, 'ttft_win': None, 'gen_total': 5000.0}
     rows_m = mp.rows({'engine_ok': True, 'scheme': scheme_m})
-    ck('метрики: значения полного scheme (форматы §1: ген «1.6 (средн) · 24.6 '
-       '(посл) tok/s», кэш с абсолютами «9.0k из 12.0k … (75.0 %)», ttft dual '
-       '«средн · — (окно)» — W3.3)',
-       rows_m[0][1] == '1.6 (средн) · 24.6 (посл) tok/s'
-       and rows_m[1][1] == '1.0 (средн) · — (посл) tok/s'
-       and rows_m[2][1] == '9.0k из 12.0k ток из кэша (75.0 %)'
-       and rows_m[3][1] == 'принято — · τ 4.9 ток/цикл'
-       and rows_m[4][1] == '0 из 4 запросов'
-       and rows_m[5][1] == '0.24 с (средн) · — (окно)'
-       and rows_m[6][1] == '5.0k ток')
-    ck('метрики: Сгенерировано — «принято N» хвост при in_total (fix:w39; '
+    ck('метрики: значения полного scheme (форматы §1: gen «1.6 (avg) · 24.6 '
+       '(last) tok/s», cache с абсолютами «9.0k of 12.0k … (75.0 %)», ttft dual '
+       '«средн · — (win)» — W3.3)',
+       rows_m[0][1] == '1.6 (avg) · 24.6 (last) tok/s'
+       and rows_m[1][1] == '1.0 (avg) · — (last) tok/s'
+       and rows_m[2][1] == '9.0k of 12.0k tok from cache (75.0 %)'
+       and rows_m[3][1] == 'accepted — · τ 4.9 tok/cycle'
+       and rows_m[4][1] == '0 of 4 requests'
+       and rows_m[5][1] == '0.24 s (avg) · — (win)'
+       and rows_m[6][1] == '5.0k tok')
+    ck('метрики: Generated — «accepted N» хвост при in_total (fix:w39; '
        'адаптер с источником; базовый ряд без источника)',
-       mp.values(dict(scheme_m, in_total=349862.0))['Сгенерировано']
-       == '5.0k ток · принято 349.9k'
-       and mp.values(scheme_m)['Сгенерировано'] == '5.0k ток')
-    ck('метрики: Спекуляция — A_BOLD (принято % + τ ток/цикл)',
+       mp.values(dict(scheme_m, in_total=349862.0))['Generated']
+       == '5.0k tok · accepted 349.9k'
+       and mp.values(scheme_m)['Generated'] == '5.0k tok')
+    ck('метрики: Speculation — A_BOLD (accepted % + τ tok/cycle)',
        rows_m[3][2] == curses.A_BOLD)
-    ck('метрики: очередь depth без capacity → «D запросов» (ветка без ёмкости)',
-       mp.values({'queue_depth': 0})['Очередь'] == '0 запросов')
+    ck('метрики: queue depth без capacity → «D requests» (ветка без ёмкости)',
+       mp.values({'queue_depth': 0})['Queue'] == '0 requests')
     ck('метрики: только capacity без depth → «—» (нет числителя)',
-       mp.values({'queue_capacity': 4})['Очередь'] == '—')
+       mp.values({'queue_capacity': 4})['Queue'] == '—')
     ck('метрики: plain-стрим полного scheme (пин формата §1)',
        mp.plain_lines({'engine_ok': True, 'scheme': scheme_m}, '12:00:00')[0] ==
-       '12:00:00 [метрики] ген 1.6 (средн) · 24.6 (посл) tok/s'
-       ' | prefill 1.0 (средн) · — (посл) tok/s'
-       ' | кэш 9.0k из 12.0k ток из кэша (75.0 %)'
-       ' | спек принято — · τ 4.9 ток/цикл | оч 0 из 4 запросов'
-       ' | ttft 0.24 с (средн) · — (окно)'
-       ' | сген 5.0k ток')
-    ck('метрики: рендер ratio-of-sums 30.0 (методика «средн за аптайм» §5 — '
+       '12:00:00 [metrics] gen 1.6 (avg) · 24.6 (last) tok/s'
+       ' | prefill 1.0 (avg) · — (last) tok/s'
+       ' | cache 9.0k of 12.0k tok from cache (75.0 %)'
+       ' | spec accepted — · τ 4.9 tok/cycle | queue 0 of 4 requests'
+       ' | ttft 0.24 s (avg) · — (win)'
+       ' | generated 5.0k tok')
+    ck('метрики: рендер ratio-of-sums 30.0 (методика "avg over uptime" §5 — '
        'адаптеры подают scheme, каркас печатает как есть)',
-       mp.values({'gen_avg': 30.0, 'gen_last': None})['Генерация']
-       == '30.0 (средн) · — (посл) tok/s')
+       mp.values({'gen_avg': 30.0, 'gen_last': None})['Generation']
+       == '30.0 (avg) · — (last) tok/s')
 
-    # ── the «Скорость» panel (row 3): the «Скорость» title + plain ─────────
+    # ── the "Speed" panel (row 3): the "Speed" title + plain ─────────
     sp = SpeedPanel()
     sp.bind(Glyphs(True))
-    ck('скорость: title ровно «Скорость» (приёмка W3.2.1: без пульса — '
+    ck('скорость: title ровно "Speed" (приёмка W3.2.1: без пульса — '
        'методика в док-строке), set_interval-хука нет',
        sp.title == 'Скорость' and not hasattr(sp, 'set_interval'))
     ck('rows speed labels', [x[0] for x in sp.rows(
         {'engine_ok': True},
         hist={'decode': deque([0, 1, 2]), 'prefill': deque(), 'drafts': deque()},
         W=80)] == ['decode', 'prefill', 'drafts'])
-    ck('plain скорость (пульс, НЕ скорость; drafts — цикл/тик §2)',
+    ck('plain скорость (пульс, НЕ скорость; drafts — cycles/tick §2)',
        sp.plain_lines({'engine_ok': True}, '12:00:00',
                       deltas={'decode': 12, 'prefill': 93, 'drafts': 7})[0] ==
-       '12:00:00 [скорость] decode +12 · prefill +93 (ток/тик)'
-       ' · drafts +7 (цикл/тик)')
+       '12:00:00 [speed] decode +12 · prefill +93 (tok/tick)'
+       ' · drafts +7 (cycles/tick)')
 
     # ── Deltas (the frame, neutral counter keys) ───────────────────────────
     d = Deltas({'decode': 'ex:decode_total', 'prefill': 'ex:prompt_total',
@@ -1623,7 +1623,7 @@ def selfcheck():
     h = Hold()
     ck('hold: take на работе принимает; тихий тик ДЕРЖИТ (не тает, не «—»)',
        h.take(50.0, True) == 50.0 and h.take(49.0, False) == 50.0)
-    ck('hold: fail-тик (None) кэш не портит; reset (recreate) → «—»; '
+    ck('hold: fail-тик (None) cache не портит; reset (recreate) → «—»; '
        'после reset без работы — None (seed (а))',
        h.take(None, True) == 50.0 and h.reset() is None
        and h.take(49.0, False) is None and h.take(51.0, True) == 51.0)

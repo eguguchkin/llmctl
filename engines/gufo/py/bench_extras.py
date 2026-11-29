@@ -4,7 +4,7 @@
 #   derivatives from the watch_engine parser (REUSE — the watch panel's
 #   formulas, not a copy; PYTHONPATH is set by the hook) + the ROUTE_* of
 #   the last load_completed line (env ROUTE_*, set by the hook). W3.2: the
-#   «средн» derivatives — a ratio-of-sums OVER THE UPTIME (layout §5) —
+#   "avg" derivatives — a ratio-of-sums OVER THE UPTIME (layout §5) —
 #   the uptime comes from env LCTL_BENCH_UPTIME (sec, an explicit override
 #   — the battery seam) or from the container log LCTL_BENCH_UPTIME_LOG
 #   (`podman logs -t`, the hook writes it to a temp file; the first
@@ -75,7 +75,7 @@ def main():
     m = parse_metrics(sys.stdin.read())
     stats = watch_engine.engine_stats(m, bench_uptime(), window=m) or {}
     out = {"metrics_note": "cumulative counters since server start; "
-                           "производные «средн» — Σтокены/Σвремя прогона "
+                           "derived 'avg' — Σtokens/Σrun-time "
                            "(ratio-of-sums)"}
     for key in ("route_spec", "route_sessions", "route_ctx"):
         env_v = os.environ.get(key.upper()) or ""

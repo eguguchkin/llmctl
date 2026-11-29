@@ -90,7 +90,7 @@ engine_agent_check() {
   local port out p=0 w=0 f=0 v session_w k5 k25 k100 docq_w restore_w cachen state
   state="$LOG_DIR/agent-check-restore.json"
   port="$PORT"
-  echo "== lctl agent-check — профиль $prof, модель $ROUTE_MODEL (25 запросов, SPEC §7)"
+  echo "== lctl agent-check — профиль $prof, модель $ROUTE_MODEL (25 requests, SPEC §7)"
   out=$(LCTL_AGENT_STATE="$state" python3 "$ADAPTER_DIR/py/agent_check.py" stage1 "$port" "$ROUTE_MODEL") \
     || die "agent-check: stage1 структурно не прошёл (транспорт/timings/JSON — причина в stderr выше)"
   printf '%s\n' "$out"
@@ -104,7 +104,7 @@ engine_agent_check() {
   v=$(cmp_ref "сессия 15 ходов" "$session_w" "$(ref_get "$prof" session)"); printf '%s\n' "$v"
   case "$v" in PASS*) p=$((p + 1)) ;; *) w=$((w + 1)) ;; esac
   echo "follow-up 5k: ${k5}s | follow-up 100k: ${k100}s (без сравнения — референс только у 25k)"
-  v=$(cmp_ref "follow-up 25k" "$k25" "$(ref_get "$prof" followup)" "проверь кэш-поля канона (RAM+диск)"); printf '%s\n' "$v"
+  v=$(cmp_ref "follow-up 25k" "$k25" "$(ref_get "$prof" followup)" "проверь cache-поля канона (RAM+диск)"); printf '%s\n' "$v"
   case "$v" in PASS*) p=$((p + 1)) ;; *) w=$((w + 1)) ;; esac
   v=$(cmp_ref "[док 25k] q2" "$docq_w" "$(ref_get "$prof" docq)"); printf '%s\n' "$v"
   case "$v" in PASS*) p=$((p + 1)) ;; *) w=$((w + 1)) ;; esac

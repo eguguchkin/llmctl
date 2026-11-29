@@ -9,6 +9,6 @@ import sys
 
 tau, spec = sys.argv[1], sys.argv[2]
 out = {"tau_s": float(tau) if tau else None,
-       "tau_note": "последняя строка tau= в логах контейнера (не кумулятивная)",
+       "tau_note": "the last tau= line in the container log (not cumulative)",
        "route_spec": spec or None}
 print(json.dumps(out, ensure_ascii=False))

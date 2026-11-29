@@ -544,7 +544,7 @@ cmd_boot() {
     fi
     sleep 10
   done
-  echo "boot: контейнер так и не запущен за ~7 мин" >&2
+  echo "boot: контейнер так и не запущен за ~7 min" >&2
   return 1
 }
 

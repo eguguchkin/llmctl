@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Purpose: the gufo panel's entry point of `lctl watch` (ENGINE_WATCH_TUI,
 #   W3.2 — the restyle per the approved dashboard-layout.md layout) — it
-#   assembles the panels [«Движок» (the frame's CommonEnginePanel: Uptime +
-#   Configuration), «Железо» (the frame), «Метрики» (the frame's
-#   MetricsPanel — a shared 8-row block), «Скорость» (the frame, row 3)]
+#   assembles the panels ["Engine" (the frame's CommonEnginePanel: Uptime +
+#   Configuration), "Hardware" (the frame), "Metrics" (the frame's
+#   MetricsPanel — a shared 8-row block), "Speed" (the frame, row 3)]
 #   from the core/py/watch/watch_frame.py frame (PYTHONPATH is set
 #   by the adapter's engine_watch_env via cmd_watch; the battery sets it
 #   directly), provides the engine-data ENG provider and aggregates the
@@ -13,7 +13,7 @@
 #
 #   The row-2 specifics panels are REMOVED (the Route dissolved into the
 #   Configuration, KV/Queue/Prefill-tokens/Generated — into the shared
-#   «Метрики», Prompt-lookup has no row in the approved scheme); the
+#   "Metrics", Prompt-lookup has no row in the approved scheme); the
 #   frame's .row-default mechanism is kept for future dialects.
 #
 # The shared v2 scheme (the frame's scheme dict): uptime_sec — from the
@@ -23,14 +23,14 @@
 #   load_completed); slots/ctx — load_completed; kv_mode — the HARDCODE
 #   KV_MODE_GUFO (the user's 2026-11-23 decision, layout §3);
 #   cache_ram/cache_disk — the budget from event=configured
-#   («12 GiB (бюджет)» — the used is not returned by the engine, the recon
+#   («12 GiB (budget)» — the used is not returned by the engine, the recon
 #   semantics); device_lost — a counter; gen/prefill averages — a
-#   ratio-of-sums over uptime; gen/prefill (посл) — a gauge (the last
+#   ratio-of-sums over uptime; gen/prefill (last) — a gauge (the last
 #   NON-zero speed); cache — cached/(prompt+cached); accepted —
 #   accepted/draft_tokens; τ — accepted/cycles; queue — processing
-#   (deferred not printed separately, no capacity → «N запросов»);
+#   (deferred not printed separately, no capacity → «N requests»);
 #   inter-slot/ttft — gufo has none → «—»; generated —
-#   tokens_predicted_total. The draft pulse — ΔK_ROUNDS (цикл/тик,
+#   tokens_predicted_total. The draft pulse — ΔK_ROUNDS (cycles/tick,
 #   layout §5).
 #
 # Side effects: see watch_frame.main_loop (every tick — GET /metrics +
@@ -63,7 +63,7 @@ import watch_frame  # noqa: E402
 # llama-compatible core's default applies = f16; f32 is never the default.
 # NOT the frame (R6). Verify against a KV log line at the next live
 # window; if a kv flag lands in the profile — remove the hardcode.
-KV_MODE_GUFO = 'f16 (16 бит)'
+KV_MODE_GUFO = 'f16 (16 bit)'
 
 
 def _int(s):
@@ -77,8 +77,8 @@ def _int(s):
 class _SecDeltas:
     """Per-TICK seconds Δ (float): the frame's Deltas truncates
     int(cur−prev) — legitimate for token/cycle pulses, but a prefill-seconds
-    jump of 0.268 s gave int→0 → the prefill-«средн» hold gate never fired
-    (the live window 2026-11-24: «prefill — (средн)» with a live
+    jump of 0.268 s gave int→0 → the prefill-"avg" hold gate never fired
+    (the live window 2026-11-24: «prefill — (avg)» with a live
     window). The Deltas discipline 1:1 (a None failure, a negative Δ →
     None for the tick)."""
 
@@ -106,16 +106,16 @@ class _SecDeltas:
 
 
 def _disk_str(used, budget):
-    # @returns string  # «U / X GiB (бюджет)» / budget-only / used-only / ''
+    # @returns string  # «U / X GiB (budget)» / budget-only / used-only / ''
     #   (parity with the hipfire _disk_budget_str; the used — the host-side
-    #   dir_size_bytes of the profile's cache dir — методики-gufo §Кэш диск)
+    #   dir_size_bytes of the profile's cache dir — методики-gufo §Cache диск)
     if budget is None and used is None:
         return ''
     if budget is None:
         return '%s GiB' % watch_frame.fmt1(used / (1024.0 ** 3))
     if used is None:
-        return '%s GiB (бюджет)' % watch_frame.fmt1(budget / (1024.0 ** 3))
-    return '%s / %s GiB (бюджет)' % (watch_frame.fmt1(used / (1024.0 ** 3)),
+        return '%s GiB (budget)' % watch_frame.fmt1(budget / (1024.0 ** 3))
+    return '%s / %s GiB (budget)' % (watch_frame.fmt1(used / (1024.0 ** 3)),
                                      watch_frame.fmt1(budget / (1024.0 ** 3)))
 
 
@@ -124,12 +124,12 @@ def compose_scheme(stats, conf, uptime_sec, route, cache_disk_used=None):
     #   (a pure function — collect and the selfcheck; everything
     #   None-safe, absent → «—» in the render). The averages — a
     #   ratio-of-sums over uptime (engine_stats computes them); the cache
-    #   budgets — the BUDGET only («12 GiB (бюджет)», no used — §5)
+    #   budgets — the BUDGET only («12 GiB (budget)», no used — §5)
     stats = stats or {}
     route = route or {}
     capacity = (conf or {}).get('capacity')
     disk = (conf or {}).get('disk')
-    cache_ram = ('%s GiB (бюджет)' % watch_frame.fmt1(float(capacity)
+    cache_ram = ('%s GiB (budget)' % watch_frame.fmt1(float(capacity)
                                                       / (1024.0 ** 3))
                  if capacity else '')
     cache_disk = _disk_str(cache_disk_used,
@@ -160,7 +160,7 @@ def compose_scheme(stats, conf, uptime_sec, route, cache_disk_used=None):
         'spec_pct': stats.get('spec_pct'),
         'tau': stats.get('tau'),
         'queue_depth': stats.get('q_proc'),   # deferred not printed separately (§5)
-        'queue_capacity': None,               # no capacity in /metrics → «N запросов»
+        'queue_capacity': None,               # no capacity in /metrics → «N requests»
         'ttft_s': None,
         'gen_total': stats.get('tok_pred'),
         # the incoming = the cache's denominator (prompt excludes cache
@@ -207,7 +207,7 @@ class GufoEng:
         self.session = watch_frame.SessionBase()
         # The Hold carriers (the W3.3 consolidation of W3.2.2/4 + the τ
         # window d1):
-        self.h_gen = watch_frame.Hold()     # ген-средн
+        self.h_gen = watch_frame.Hold()     # gen-средн
         self.h_pf_avg = watch_frame.Hold()  # prefill-средн
         self.h_tau = watch_frame.Hold()     # the τ window
 
@@ -242,7 +242,7 @@ class GufoEng:
         # The deltas + the pulse history: a live tick — an update by
         # /metrics, a dead one — a reset (no false deltas after a
         # recreate); a None delta in the history → 0 (a flat sparkline
-        # line). The draft pulse — ΔK_ROUNDS (цикл/тик)
+        # line). The draft pulse — ΔK_ROUNDS (cycles/tick)
         if snap['engine_ok']:
             d = self.deltas.update(snap['metrics'])
             gd = self.gd.update(snap['metrics'])  # W3.3: the seconds gates
@@ -299,7 +299,7 @@ class GufoEng:
         # event=configured) are pushed out of the `--tail 200` seed window
         # by any chatty load: --log-progress gives ~7k lines/hour under a
         # prefill, bench runs finish it off right away (the live case
-        # 2026-11-25: Спекуляция/Контекст/Кэш RAM/uptime/prefill-avg = «—»).
+        # 2026-11-25: Speculation/Контекст/Cache RAM/uptime/prefill-avg = «—»).
         # The full scan: one full scan of the container log; found → the
         # cache forever (a new engine after a recreate delivers a fresh
         # boot line into the live stream — "the last one wins").
@@ -330,9 +330,9 @@ class GufoEng:
 
 
 def build_panels():
-    # The entry point's panel composition: row 1 — «Движок» + «Железо»
-    # (the registration order = the columns), row 2 — «Метрики» (the
-    # frame, the .row default), row 3 — «Скорость»
+    # The entry point's panel composition: row 1 — "Engine" + "Hardware"
+    # (the registration order = the columns), row 2 — "Metrics" (the
+    # frame, the .row default), row 3 — "Speed"
     return [watch_frame.CommonEnginePanel(), watch_frame.HwPanel(),
             watch_frame.MetricsPanel(), watch_frame.SpeedPanel()]
 
@@ -404,7 +404,7 @@ def selfcheck_engine():
        abs(m7['spec_pct'] - 36.6667) < 0.01)
     ck('stats EXP-007 tau≈1.57 (Δaccepted/Δrounds = 11/7 — v2 session)',
        abs(m7['tau'] - 11.0 / 7.0) < 0.001)
-    ck('stats EXP-007 KV/пик/очередь/lost',
+    ck('stats EXP-007 KV/пик/queue/lost',
        m7['kv_pct'] == 0.0 and m7['kv_peak'] == 27155.0
        and m7['q_proc'] == 0.0 and m7['q_def'] == 0.0 and m7['device_lost'] == 0.0)
     ck('stats lookup нули → pct None',
@@ -459,10 +459,10 @@ def selfcheck_engine():
             ' 200 duration_ms=900.0 ttft_ms=110.0']
     ck('ttft_ms_list: 2 значения из 3 строк (progress без ttft скипается)',
        watch_engine.ttft_ms_list(tbuf) == [310.5, 110.0])
-    ck('ttft_scheme: средн сессии 0.21025 с · окно (мс → с, рендер «%.2f с»)',
+    ck('ttft_scheme: средн сессии 0.21025 s · окно (мс → с, рендер «%.2f с»)',
        watch_engine.ttft_scheme([310.5, 110.0])['ttft_s'] == 0.21025
        and watch_engine.ttft_scheme([310.5, 110.0])['ttft_win'] == 0.21025)
-    ck('ttft_scheme: окно = последние 10 из 11 (мс → с: 0.5/0.55 с)',
+    ck('ttft_scheme: окно = последние 10 of 11 (мс → с: 0.5/0.55 s)',
        watch_engine.ttft_scheme([i * 100.0 for i in range(11)])['ttft_s'] == 0.5
        and watch_engine.ttft_scheme([i * 100.0 for i in range(11)])['ttft_win'] == 0.55)
     ck('ttft_scheme: seconds-масштаб на 2 значениях',
@@ -470,7 +470,7 @@ def selfcheck_engine():
 
     # ── the 2026-11-24 live regression: a gauge dive reset the session ─────
     # (processing 1→0 on every done = a negative Δ on a gauge in the full
-    #  snapshot → SessionBase.reset on a working tick → «средн»/τ «—»
+    #  snapshot → SessionBase.reset on a working tick → "avg"/τ «—»
     #  forever; the fix: the window by SESSION_KEYS only). The http_get
     #  stub — the full collect/apply_tick flow without the network; the
     #  counters jump on tick 2, the gauge dives.
@@ -503,7 +503,7 @@ def selfcheck_engine():
         s3 = {'engine_ok': True}
         eng_r.collect(s3); eng_r.apply_tick(s3)
         ck('session-фильтр: нырок гейджа processing НЕ сбрасывает окно — '
-           'ген-средн 100/2.5=40.0 принят и держится (регресс 2026-11-24)',
+           'gen-средн 100/2.5=40.0 принят и держится (регресс 2026-11-24)',
            s2['scheme']['gen_avg'] == 40.0
            and s3['scheme']['gen_avg'] == 40.0)
     finally:
@@ -520,15 +520,15 @@ def selfcheck_engine():
 
     # ── the Cache disk: used+budget (a host-side du, методики-gufo) ────────
     ck('_disk_str: обе ветки (used+бюджет / бюджет-only / used-only / пусто)',
-       _disk_str(1073741824.0, 68719476736.0) == '1.0 / 64.0 GiB (бюджет)'
-       and _disk_str(None, 68719476736.0) == '64.0 GiB (бюджет)'
+       _disk_str(1073741824.0, 68719476736.0) == '1.0 / 64.0 GiB (budget)'
+       and _disk_str(None, 68719476736.0) == '64.0 GiB (budget)'
        and _disk_str(1073741824.0, None) == '1.0 GiB'
        and _disk_str(None, None) == '')
 
     # ── v2: the active window — uptime/wall is NOT the denominator (amendment 12) ─
     mb = watch_frame.parse_metrics('llamacpp:tokens_predicted_total 300\n')
-    ck('v2 «2 мин работы из 5» ≡ «5 мин непрерывных»: 300/Δ10с = ровно 30.0 '
-       'при любом аптайме лога (ratio-of-sums сессии, не дельта за тик)',
+    ck('v2 «2 min работы из 5» ≡ «5 min непрерывных»: 300/Δ10с = ровно 30.0 '
+       'при любом uptimeе лога (ratio-of-sums сессии, не дельта за тик)',
        watch_engine.engine_stats(mb, 10, window={
            watch_engine.K_PRED: 300.0,
            watch_engine.K_PRED_S: 10.0})['gen_avg'] == 30.0
@@ -588,14 +588,14 @@ def selfcheck_engine():
     conf = {'sessions': '1', 'ram_cache': 'on', 'capacity': '12884901888',
             'automatic': '4294967296', 'disk': '68719476736'}
     sch = compose_scheme(st1, conf, 2500, route)
-    ck('scheme snap1: полный словарь v2 (аптайм, dflash2 K=7, f16-хардкод, '
-       'бюджеты 12/64 GiB, ratio-of-sums, τ ток/цикл-источник)',
+    ck('scheme snap1: полный словарь v2 (uptime, dflash2 K=7, f16-хардкод, '
+       'бюджеты 12/64 GiB, ratio-of-sums, τ tok/cycle-источник)',
        sch == {
            'uptime_sec': 2500,
            'spec_conf': 'dflash2 K=7',
            'slots': 1, 'ctx_tokens': 262144,
            'kv_mode': KV_MODE_GUFO,
-           'cache_ram': '12.0 GiB (бюджет)', 'cache_disk': '64.0 GiB (бюджет)',
+           'cache_ram': '12.0 GiB (budget)', 'cache_disk': '64.0 GiB (budget)',
            'device_lost': 0.0,
            'gen_avg': 20.0, 'gen_last': 21.4,
            'prefill_avg': 4.0, 'prefill_last': 98.7,
@@ -614,8 +614,8 @@ def selfcheck_engine():
     ck('scheme: пустой stats (старый образ) → None-поля, не краш',
        compose_scheme(None, conf, 2500, route)['gen_avg'] is None
        and compose_scheme(None, conf, 2500, route)['spec_conf'] == 'dflash2 K=7')
-    ck('scheme: KV_MODE_GUFO — f16 (16 бит), хардкод адаптера (лейаут §3)',
-       KV_MODE_GUFO == 'f16 (16 бит)')
+    ck('scheme: KV_MODE_GUFO — f16 (16 bit), хардкод адаптера (лейаут §3)',
+       KV_MODE_GUFO == 'f16 (16 bit)')
 
     # ── the GufoEng route_conf: the route/conf/uptime cache ────────────────
     eng = GufoEng()
@@ -628,10 +628,10 @@ def selfcheck_engine():
     r3, c3 = eng.route_conf(buf)
     ck('route_conf: route+conf из буфера (+ draft_limit в роуте)',
        r3 == route and c3 == conf)
-    ck('route_conf: аптайм закэширован (fix:w32-uptime, int ≥ 0)',
+    ck('route_conf: uptime закэширован (fix:w32-uptime, int ≥ 0)',
        isinstance(eng._uptime, int) and eng._uptime >= 0)
 
-    # ── apply_tick: the draft pulse ΔK_ROUNDS (цикл/тик) ───────────────────
+    # ── apply_tick: the draft pulse ΔK_ROUNDS (cycles/tick) ───────────────────
     snap = {'engine_ok': True, 'metrics': m1, 'stats': st1, 'ready': True,
             'scheme': dict(sch), 'gpu': None, 'cpu_t': None,
             'mem': {'available_gib': 45.2, 'total_gib': 60.4}}
@@ -651,7 +651,7 @@ def selfcheck_engine():
     snap3 = dict(snap2, metrics=m3,
                  stats=watch_engine.engine_stats(m3, 2500))
     d3 = eng.apply_tick(snap3)
-    ck('apply_tick тик3: done-пульс drafts +60 (ΔK_ROUNDS = цикл/тик §5)',
+    ck('apply_tick тик3: done-пульс drafts +60 (ΔK_ROUNDS = cycles/tick §5)',
        d3 == {'prefill': 0, 'decode': 0, 'drafts': 60})
     eng.apply_tick({'engine_ok': False})
     d4 = eng.apply_tick(dict(snap, metrics=m1))
@@ -735,17 +735,17 @@ def selfcheck_engine():
     snap_p = dict(snap, scheme=sch)
     ck('plain движок (каркас, gufo-scheme snap1; формат §1)',
        ep.plain_lines(snap_p, '12:00:00')[0] ==
-       '12:00:00 [движок] аптайм 41 мин | спек dflash2 K=7'
-       ' | ctx 1 × 262 144 ток | kv f16 (16 бит) | кэш-ram 12.0 GiB (бюджет)'
-       ' | кэш-диск 64.0 GiB (бюджет) | lost 0')
-    ck('plain метрики (каркас, gufo-scheme snap1; ген-средн от аптайма '
-       'снапшота, посл — gauge, очередь без capacity «0 запросов»)',
+       '12:00:00 [engine] uptime 41 min | spec dflash2 K=7'
+       ' | ctx 1 × 262 144 tok | kv f16 (16 bit) | cache-ram 12.0 GiB (budget)'
+       ' | cache-disk 64.0 GiB (budget) | lost 0')
+    ck('plain метрики (каркас, gufo-scheme snap1; gen-средн от uptimeа '
+       'снапшота, посл — gauge, queue без capacity «0 requests»)',
        mp.plain_lines(snap_p, '12:00:00')[0] ==
-       '12:00:00 [метрики] ген 20.0 (средн) · 21.4 (посл) tok/s'
-       ' | prefill 4.0 (средн) · 98.7 (посл) tok/s'
-       ' | кэш 990.0k из 1.0M ток из кэша (99.0 %)'
-       ' | спек принято 60.0 % · τ 12.0 ток/цикл | оч 0 запросов'
-       ' | ttft — | сген 50.0k ток · принято 1.0M')
+       '12:00:00 [metrics] gen 20.0 (avg) · 21.4 (last) tok/s'
+       ' | prefill 4.0 (avg) · 98.7 (last) tok/s'
+       ' | cache 990.0k of 1.0M tok from cache (99.0 %)'
+       ' | spec accepted 60.0 % · τ 12.0 tok/cycle | queue 0 requests'
+       ' | ttft — | generated 50.0k tok · accepted 1.0M')
     ck('rows: лейблы обеих панелей == константам каркаса (лейаут §1 1:1; '
        'Device lost — в шапке с fix:w39, ряда нет)',
        [x[0] for x in ep.rows(snap_p)] == list(watch_frame.ENGINE_ROWS)

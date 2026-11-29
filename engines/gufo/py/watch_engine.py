@@ -2,7 +2,7 @@
 # Purpose: the gufo panel's engine data for `lctl watch` (W3.2 — the
 #   restyle per the approved dashboard-layout.md §5 layout): the K_*
 #   /metrics constants of gufo, the computed indicators (the FINAL
-#   methodologies: «средн» = a ratio-of-sums OVER THE UPTIME — gen/prefill
+#   methodologies: "avg" = a ratio-of-sums OVER THE UPTIME — gen/prefill
 #   are computed from uptime, the v2 seconds formulas are gone;
 #   τ = accepted/cycles), the uptime from the first `podman logs -t` stamp
 #   (no uptime key in HTTP — the recon semantics), the route parsers
@@ -83,9 +83,9 @@ def engine_stats(m, uptime_sec=None, window=None):
     # @param 1: dict|None   # the watch_frame.parse_metrics /metrics of
     #   this tick
     # @param 2: float|None  # the uptime sec (gufo — uptime_from_log; v2:
-    #   not part of «средн» — an active window, not lifetime)
+    #   not part of "avg" — an active window, not lifetime)
     # @param 3: dict|None   # the session deltas (the frame's SessionBase,
-    #   W3.3 v2): «средн» = an exact ratio-of-sums over the session's
+    #   W3.3 v2): "avg" = an exact ratio-of-sums over the session's
     #   seconds counters — gen-avg Δpredicted/Δpredicted_seconds,
     #   prefill-avg Δprompt/Δprompt_seconds (cached excluded by the
     #   emitter, HELP:1601), τ = Δaccepted/Δrounds; a None window (no base
@@ -122,7 +122,7 @@ def engine_stats(m, uptime_sec=None, window=None):
         # acceptance — over the PROPOSED TOKENS; K_ROUNDS (rounds) is not the denominator
         'spec_pct': _pct(m.get(K_ACC), m.get(K_DRAFT_TOK)),
         # τ — the average accepted draft length per cycle (D2: the
-        # «ток/цикл» unit is printed by the frame); v2: the session window
+        # «tok/cycle» unit is printed by the frame); v2: the session window
         'tau': tau,
         'kv_pct': None if m.get(K_KV) is None else m[K_KV] * 100.0,
         'kv_peak': m.get(K_PEAK),
@@ -141,7 +141,7 @@ def engine_stats(m, uptime_sec=None, window=None):
 # The keys for the session window (SessionBase): COUNTERS ONLY. The gauges
 # (predicted/prompt_tokens_seconds, requests_processing, the kv ratio)
 # dive — a negative Δ = a false session reset exactly on a working tick
-# (the live window 2026-11-24: «средн»/τ «—» forever, processing 1→0
+# (the live window 2026-11-24: "avg"/τ «—» forever, processing 1→0
 # on every done). The frame knows no keys (R6) — the filter is here.
 SESSION_KEYS = (K_LOST, K_PROMPT, K_CACHED, K_PRED, K_PRED_S, K_PROMPT_S,
                 K_PEAK, K_ROUNDS, K_DRAFT_TOK, K_ACC, K_LOOKUP,
@@ -169,9 +169,9 @@ def ttft_ms_list(buf):
 def ttft_scheme(tt):
     # @param 1: list[float]  # the session's ttft_ms (the order = the
     #   buffer's line order)
-    # @returns dict  # {'ttft_s','ttft_win'}; the §TTFT dual: «средн» — the
+    # @returns dict  # {'ttft_s','ttft_win'}; the §TTFT dual: "avg" — the
     #   whole session in the buffer (after a recreate the buffer is fresh),
-    #   «окно» — the rolling 10 requests; the hipfire-lifetime branch is
+    #   "win" — the rolling 10 requests; the hipfire-lifetime branch is
     #   unreproducible (the 200-line rotation — ratified). Empty → both
     #   None (the seed «—»); the between-requests hold is natural (the
     #   buffer unchanged)
@@ -188,7 +188,7 @@ def parse_route_lines(lines):
     #   the LAST event=load_completed line (the last one wins — the last
     #   recreate); the parse_route lib/health.sh semantics 1:1: model —
     #   the substring between 'model=' and 'sessions=' (gufo names contain
-    #   spaces); + draft_limit (the Спекуляция config «dflash2 K=7» is
+    #   spaces); + draft_limit (the Speculation config «dflash2 K=7» is
     #   assembled by compose_scheme); no line → all ''
     spec = draft_limit = sessions = ctx = model = ''
     for line in lines:

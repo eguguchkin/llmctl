@@ -38,12 +38,12 @@ for a in "$@"; do
       m=$(printf '%s' "$*" | grep -o '"model":"[^"]*"' | head -1 | cut -d'"' -f4)
       case "$*" in
         *'"stream":true'*)
-          printf 'data: {"model":"%s","choices":[{"delta":{"content":"ок"}}]}\n\n' "${m:-m}"
+          printf 'data: {"model":"%s","choices":[{"delta":{"content":"ok"}}]}\n\n' "${m:-m}"
           printf 'data: {"model":"%s","choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' "${m:-m}"
           printf 'data: [DONE]\n\n'
           exit 0 ;;
       esac
-      printf '{"model":"%s","choices":[{"message":{"content":"ок"}}]}' "${m:-m}"; exit 0 ;;
+      printf '{"model":"%s","choices":[{"message":{"content":"ok"}}]}' "${m:-m}"; exit 0 ;;
   esac
 done
 exit 0

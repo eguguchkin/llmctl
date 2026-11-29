@@ -1,6 +1,6 @@
 # 4.5 watch v2 — фикстура /metrics, снапшот 2 (live-тик БЕЗ done).
 # Token-счётчики LIVE по чанкам (docs server.md:1557–1558): predicted
-# +300 (=50300), prompt +512 (=10512), cached +512 (=990512 → кэш-эффект
+# +300 (=50300), prompt +512 (=10512), cached +512 (=990512 → cache-эффект
 # 98.95 ≤100). Секундные/раунды/draft_tokens/accepted/n_tokens_max — только
 # на done → БЕЗ изменений: decode-пульс +300, prefill +512, drafts +0;
 # gen_avg крип вверх (50300/2500 = 20.12), acceptance заморожена (60.0).

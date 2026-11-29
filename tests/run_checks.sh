@@ -57,7 +57,7 @@ if [ "${LCTL_CHECKS_UNSHARED:-0}" != 1 ] && command -v unshare >/dev/null 2>&1 \
    && command -v mount >/dev/null 2>&1 && unshare -rm true 2>/dev/null; then
   exec unshare -rm env LCTL_CHECKS_UNSHARED=1 bash "$0" "$@"
 fi
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/lctl-checks.XXXXXX")" || { echo "run_checks: mktemp недоступен" >&2; exit 1; }
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/lctl-checks.XXXXXX")" || { echo "run_checks: mktemp unreachable" >&2; exit 1; }
 trap '[ -n "${TMP:-}" ] && rm -rf "$TMP"' EXIT
 # the /etc/os-release swap inside the namespace (the product reads the absolute path)
 if [ "${LCTL_CHECKS_UNSHARED:-0}" = 1 ]; then
@@ -1107,14 +1107,14 @@ scen_s7_own_canon_survives() {
 #     panel EXISTS — the exec branch is finite by the battery seam
 #     LCTL_WATCH_TICKS=1 (one tick — the frame's loop terminates itself;
 #     no eternal waits — the timeout rule):
-#     a faux curl answers /health on :11435 → [движок] in plain
+#     a faux curl answers /health on :11435 → [engine] in plain
 scen_w0_cmd_watch() {
   new_stack w0; fresh_log
   local out rc
   out=$(hf 'cmd_watch --interval abc' 2>&1); rc=$?
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'интервал должен быть целым' || return 1
   out=$(hf 'cmd_watch --interval 0' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'интервал должен быть ≥ 1 с' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'интервал должен быть ≥ 1 s' || return 1
   out=$(hf 'cmd_watch --interval' 2>&1); rc=$?
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'использование: lctl watch' || return 1
   out=$(hf 'cmd_watch --garbage' 2>&1); rc=$?
@@ -1122,7 +1122,7 @@ scen_w0_cmd_watch() {
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" LCTL_WATCH_TICKS=1 \
     hf 'cmd_watch --interval=1' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q '\[движок\]' \
+    && printf '%s' "$out" | grep -q '\[engine\]' \
     && grep -qF 'http://127.0.0.1:11435/health' "$FAUXLOG" \
     && grep -qF 'http://127.0.0.1:11435/stats' "$FAUXLOG" \
     && grep -qF 'http://127.0.0.1:11435/metrics' "$FAUXLOG" || return 1
@@ -1141,7 +1141,7 @@ scen_w0_cmd_watch() {
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" LCTL_WATCH_TICKS=1 \
     LCTL_FAUX_PODMAN_LOGS="$TMP/w0-longlog" \
     hf 'cmd_watch --interval=1' 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '\[логи\]' || return 1
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '\[logs\]' || return 1
   # the router: watch in the command list + the ENGINE_WATCH_TUI guard in the core
   grep -q 'watch)' "$ROOT/lctl" && grep -q 'ENGINE_WATCH_TUI' "$ROOT/core/commands.sh" || return 1
   return 0
@@ -1152,7 +1152,7 @@ scen_w0_cmd_watch() {
 #     the status-bar (incl. the engine name), log_clip + log_lines_fit
 #     (the D3 vertical clip), the D5 constants, the v2 scheme of the
 #     CommonEnginePanel (the flat §1 rows) + the MetricsPanel (the 7 §1
-#     rows), the hardware (CPU first)/speed («Скорость» title) panels,
+#     rows), the hardware (CPU first)/speed ('Speed' title) panels,
 #     dir_size_bytes (a recursive used-scan of a dir), the wire primitives
 #     (parse_metrics/Deltas/sparkline/TZ + the podman RFC3339 F1),
 #     watch_hw on fake trees, the LogStreamer (no podman /
@@ -1485,7 +1485,7 @@ else
   bad "мутация w3-summary-parse: маркера нет в watch_tui.py (дрейф)"
 fi
 # the W3.2 mutations (the §5 layout): a cut of the draft_positions
-#     aggregate (принято %) — the aggregate's selfcheck pins fail; a cut
+#     aggregate (accepted %) — the aggregate's selfcheck pins fail; a cut
 #     of uptime_from_log (the gufo uptime from the first -t stamp) — the
 #     uptime/средн pins of the selfcheck fail
 if grep -q '# fix:w32-draft-agg' "$ROOT/engines/hipfire/py/watch_tui.py"; then
@@ -1526,7 +1526,7 @@ else
 fi
 # the W3.2.1 mutation (p.5): a cut of the cache budgets' env seam (the
 #     cache_dir from LCTL_WATCH_HIPFIRE_CACHE_DIR) → collect dead → the
-#     env-stub scenario «12 GiB (бюджет) / used-скан» fails
+#     env-stub scenario «12 GiB (budget) / used-скан» fails
 if grep -q '# fix:w321-cache-env' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w321-cache-env" "$(mutant_sed w321-cache-env engines/hipfire/py/watch_tui.py '/# fix:w321-cache-env/d')" scen_w2_cache_env
 else
@@ -1535,9 +1535,9 @@ fi
 # the W3.3 mutations (the methodologies revision, dashboard-layout §5 v2):
 #     SessionBase (the active window's base not pinned → all the session
 #     rows «—»), hold (the W3.2.2/3/4 consolidation: a cut of the hold
-#     patches → a quiet tick melts), done (ген-посл not parsed from the
+#     patches → a quiet tick melts), done (gen-посл not parsed from the
 #     log), slot-branch (the multi_slot «—» removed), gufo-window (the
-#     session ratio-of-sums cut), the K_LAT pairs (the hipfire ген-средн
+#     session ratio-of-sums cut), the K_LAT pairs (the hipfire gen-средн
 #     degrades — a NameError, the protection is not silent)
 if grep -q '# fix:w33-session-base' "$ROOT/core/py/watch/watch_frame.py"; then
   check_mutation "w33-session-base" "$(mutant_sed w33-session-base core/py/watch/watch_frame.py '/# fix:w33-session-base/d')" scen_w2_panel
@@ -1654,8 +1654,8 @@ echo "== 12a. 2.2 die-косметика render_tpl: путь шаблона в 
 if scen_render_die_tplpath; then ok "2.2: die при нераскрытом __KEY__ печатает broken.tpl (не KV-пару); мутация «вырез tpl_path=» — сценарий упал"; else bad "2.2 die-путь шаблона"; fi
 
 echo "== 13. W0 watch-каркас (ядро): cmd_watch-гварды + selfcheck каркаса + R6-статика"
-if scen_w0_cmd_watch; then ok "W0: cmd_watch — кривой --interval/аргумент → die; exec-ветка W2 (TICKS=1 — один тик): faux /health+/stats+/metrics на :11435 → [движок] plain rc 0; env-шов LCTL_WATCH_ENGINE (grep ядра + Watch.engine=engine-x); длинная лог-строка не роняет plain; роутер+гвардия на месте"; else bad "W0 cmd_watch-гварды"; fi
-if scen_w0_selfcheck; then ok "W0: selfcheck каркаса 94/94 — глифы/цвета/«—»-инвариант (все fmt*, вкл. fmt_uptime/fmt_int_sep/fmt_pct «58.0 %»), status-bar с именем движка, log_clip + log_lines_fit (D3), D5-константы (отступ 1 перед буллетом), dir_size_bytes, схема v2 «Движок» (плоские ряды §1) + «Метрики» (7 рядов §1), железо (CPU первой)/скорость (title «Скорость»), wire-примитивы (parse_metrics/Deltas/sparkline/TZ + podman-RFC3339), LogStreamer с -t, шапка «engine · ip:порт · model» addr-сегментом (W3.2.2, primary_ip + LCTL_WATCH_IP-шов)"; else bad "W0 selfcheck каркаса"; fi
+if scen_w0_cmd_watch; then ok "W0: cmd_watch — кривой --interval/аргумент → die; exec-ветка W2 (TICKS=1 — один тик): faux /health+/stats+/metrics на :11435 → [engine] plain rc 0; env-шов LCTL_WATCH_ENGINE (grep ядра + Watch.engine=engine-x); длинная лог-строка не роняет plain; роутер+гвардия на месте"; else bad "W0 cmd_watch-гварды"; fi
+if scen_w0_selfcheck; then ok "W0: selfcheck каркаса 94/94 — глифы/цвета/«—»-инвариант (все fmt*, вкл. fmt_uptime/fmt_int_sep/fmt_pct «58.0 %»), status-bar с именем движка, log_clip + log_lines_fit (D3), D5-константы (отступ 1 перед буллетом), dir_size_bytes, схема v2 'Engine' (плоские ряды §1) + 'Metrics' (7 рядов §1), железо (CPU первой)/скорость (title 'Speed'), wire-примитивы (parse_metrics/Deltas/sparkline/TZ + podman-RFC3339), LogStreamer с -t, шапка «engine · ip:порт · model» addr-сегментом (W3.2.2, primary_ip + LCTL_WATCH_IP-шов)"; else bad "W0 selfcheck каркаса"; fi
 if scen_w0_r6_watch; then ok "W0: R6-статика W3 — grep gufo|hipfire по core/py/watch/ пуст (граница каркас↔адаптер)"; else bad "W0 R6-статика каркаса"; fi
 if scen_core_r6_static; then ok "Core-R6: grep gufo|hipfire|halogen по lctl + core/*.sh + smoke_resp/systemd/containers.tpl пуст (имена движков — только engines/<имя>/)"; else bad "Core-R6 статика ядра"; fi
 
@@ -1722,7 +1722,7 @@ scen_b_gate_dead() {
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFAIL=1 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'стек не поднят' || return 1
-  ! grep -q 'chat/completions' "$FAUXLOG"   # ноль запросов генерации — bench не начался
+  ! grep -q 'chat/completions' "$FAUXLOG"   # ноль requests генерации — bench не начался
 }
 
 scen_b_gate_loading() {
@@ -1764,7 +1764,7 @@ scen_b_e2e_overwrite() {
   grep -qE '^\| 4 \| [0-9]' "$report" || return 1   # parallel-4 отмерял
   ! grep -q 'не выполнен' "$report" || return 1      # полный прогон: ВСЕ секции с данными (поймает молчаливый пропуск сценария — T1-класс)
   ! grep -q 'bench_run:' <<<"$out" || return 1       # раннер не ругался на кривые argv (rc 2 без set -e в условном контексте — T1)
-  grep -q '^## Движковые метрики (адаптер)' "$report" || return 1
+  grep -q '^## Engine metrics (adapter)' "$report" || return 1
   ! grep -qE '192\.168\.|hostname|HOSTNAME' "$report" || return 1
   grep -q 'qwen3.8:27b-mq4-xts' "$TMP/bench-body.log" || return 1
   out=$(LCTL_FAUX_BENCH_BODY="$TMP/bench-body.log" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" \
@@ -1918,7 +1918,7 @@ echo "== B. bench (этап 7.1): роутер/флаги/гейты/e2e+пер�
 if scen_b_router_usage; then ok "B0: bench в usage/case/arm/source диспетчера; пустой клон → rc!=0 «движок не определён … lctl start»"; else bad "B0 роутер"; fi
 if scen_b_flags; then ok "B0: флаги — --runs abc/0/21, --parallel 9/2,x, неизвестный → die; --help → rc 0"; else bad "B0 флаги"; fi
 if scen_b_gate_noenv; then ok "B1: .env нет → die «стек не установлен — сначала 'lctl start'»"; else bad "B1 гейт no-env"; fi
-if scen_b_gate_dead; then ok "B1: health-отказ → die «стек не поднят…», ноль запросов генерации"; else bad "B1 гейт dead"; fi
+if scen_b_gate_dead; then ok "B1: health-отказ → die «стек не поднят…», ноль requests генерации"; else bad "B1 гейт dead"; fi
 if scen_b_gate_loading; then ok "B1: loading_model → die «модель ещё грузится» (БЕЗ ожидания — bench не виснет молча)"; else bad "B1 гейт loading"; fi
 if scen_b_e2e_overwrite; then ok "B2: e2e на faux — отчёт hipfire-0.4.8-27b.md (+ .json-снапшот + bench/MATRIX.md с комбинацией), шапка/4 секции/extras/гигиена-без-хоста, модель=канон, повторный прогон ПЕРЕЗАПИСЫВАЕТ"; else bad "B2 e2e+перепись"; fi
 if scen_b_md5_warn; then ok "B3: битая фикстура (копия дерева) → WARN «сравнимость под вопросом», прогон дошёл до отчёта"; else bad "B3 md5-гейт"; fi

@@ -24,7 +24,7 @@
 # @returns integer                 # 0 — the model in place (or already was); non-zero — a podman/pull refusal
 engine_pull_model() {
   local tag="$1"
-  log "тяну модель $tag"
+  log "pulling model $tag"
   podman run --rm -v "$MODELS_DIR:/home/hipfire/.hipfire/models" "$IMAGE" \
     hipfire pull "$tag" --yes 2>&1 | tail -2
 }

@@ -17,20 +17,20 @@
 #   not start), not a return error.
 #
 # @stdout string   # the «gpu-lock» lines and «── health ──» sections
-# @returns integer # always 0 — read refusals silenced by the «НЕТ» branches
+# @returns integer # always 0 — read refusals silenced by the "NO" branches
 engine_doctor() {
   local lockdir="/run/lock/$ENGINE" f
   if [ -d "$lockdir" ]; then
     for f in "$lockdir"/gpu-pci-*.lock; do
       [ -e "$f" ] || continue
       if fuser -v "$f" 2>&1 | grep -q hipfire; then
-        warn "gpu-lock занят: $f ($(fuser -v "$f" 2>&1 | tail -1)) — второй serve не стартует"
+        warn "gpu-lock busy: $f ($(fuser -v "$f" 2>&1 | tail -1)) — a second serve will not start"
       else
-        echo "gpu-lock: свободен ($f)"
+        echo "gpu-lock: free ($f)"
       fi
     done
   fi
   echo "── health ──"
-  curl -fsS -m 5 "http://127.0.0.1:$PORT/health" 2>/dev/null | head -c 200 || echo "(сервер не отвечает)"
+  curl -fsS -m 5 "http://127.0.0.1:$PORT/health" 2>/dev/null | head -c 200 || echo "(server not responding)"
   echo
 }

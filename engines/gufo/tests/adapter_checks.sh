@@ -293,7 +293,7 @@ scen_g2_health() {
   # parse_route: a name with spaces in full (EXP-005 live — the GLOGSP fixture)
   LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" hf 'engine_check_route 27b' >/dev/null 2>&1 || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_check_route 27b' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'роут: mtp, sessions 2, ctx 262144 (модель: Qwen3.8 Flash Next)' || return 1
+  printf '%s' "$out" | grep -qF 'route: mtp, sessions 2, ctx 262144 (модель: Qwen3.8 Flash Next)' || return 1
   # engine_health_ok: any /ready body — healthy (curl -f filtered the 5xx)
   LCTL_TEST_ENGINE=gufo hf 'printf "OK" | engine_health_ok' >/dev/null 2>&1 || return 1
   LCTL_TEST_ENGINE=gufo hf 'printf "" | engine_health_ok' >/dev/null 2>&1 || return 1
@@ -305,7 +305,7 @@ scen_g2_health() {
     hf 'engine_smoke' 2>&1); rc=$?
   [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'SMOKE: OK' || return 1
   n=$(grep -c 'chat/completions' "$FAUXLOG")
-  [ "$n" = 6 ] || return 1   # 5 запросов (fix:w42-smoke-core) + 1 ретрай
+  [ "$n" = 6 ] || return 1   # 5 requests (fix:w42-smoke-core) + 1 ретрай
   printf '%s' "$out" | grep -q 'повторяю через 0с' || return 1
   # the smoke: both prompt answers empty (EMPTYN 1,2) → die rc 1
   new_stack g2smoke2; fresh_log
@@ -316,14 +316,14 @@ scen_g2_health() {
   # the smoke without health (an empty ROUTE_MODEL) → die «health не выполнен»
   out=$(LCTL_TEST_ENGINE=gufo LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_smoke' 2>&1); rc=$?
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'health не выполнен' || return 1
-  # the status lines: the hline («health/профиль/роут/кэш») and the JSON (valid, route/autostart)
+  # the status lines: the hline («health/профиль/route/cache») and the JSON (valid, route/autostart)
   cat "$GLOGOK" "$GLOGCONF" > "$TMP/glog-full"
   mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles/27b"
   truncate -s 104857600 "$LCTL_TEST_STACK/.data/gufo/profiles/27b/cache.bin"   # 0.1 GiB кэша для JSON-ассерта
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_status_health' 2>&1) || return 1
-  printf '%s' "$out" | grep -q 'health: ok | профиль: 27b | роут: dflash2, sessions 1, ctx 262144' || return 1
-  printf '%s' "$out" | grep -q 'кэш: .*/27b (' || return 1
+  printf '%s' "$out" | grep -q 'health: ok | профиль: 27b | route: dflash2, sessions 1, ctx 262144' || return 1
+  printf '%s' "$out" | grep -q 'cache: .*/27b (' || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     PROFILE="27b" AUTO="enabled" WDOG="disabled" hf 'engine_status_json' 2>&1) || return 1
   printf '%s' "$out" | python3 -c '
@@ -388,8 +388,8 @@ scen_g3_cmp_ref() {
   [[ "$v" == 'WARN: метка 3.2s — референс не снят (EXP-007)' ]] || return 1
   v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "3.20" "3.00"') || return 1
   [[ "$v" == 'PASS: метка 3.2s (референс 3.0s)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "4.50" "3.00" "проверь кэш"') || return 1
-  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь кэш)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "4.50" "3.00" "проверь cache"') || return 1
+  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь cache)' ]] || return 1
   return 0
 }
 
@@ -520,6 +520,7 @@ wrun() {  # wrun <env-префикс уже задан caller> — stdout+stderr
 }
 
 scen_w1_plain() {
+  : # DBG
   new_stack w1; fresh_log
   local out rc lg e1 m1
   out=$(wrun LCTL_FAUX_PODMAN_LOGS="$LOGTZ" \
@@ -529,31 +530,31 @@ scen_w1_plain() {
   [ "$(grep -c '/metrics' "$FAUXLOG")" = 3 ] || return 1   # 1 вызов на тик
   [ "$(grep -c '/ready' "$FAUXLOG")" = 3 ] || return 1     # готовность
   grep -q 'podman logs --tail 200 -t' "$FAUXLOG" || return 1  # F1: сид С -t, окно 200 (W3.2.1-D1)
-  lg=$(grep ' \[логи\] ' <<<"$out" | tail -1)
-  printf '%s' "$lg" | grep -qE '\[логи\] [0-9]{2}:[0-9]{2}:[0-9]{2} \[INFO\] \[cache\]' || return 1
+  lg=$(grep ' \[logs\] ' <<<"$out" | tail -1)
+  printf '%s' "$lg" | grep -qE '\[logs\] [0-9]{2}:[0-9]{2}:[0-9]{2} \[INFO\] \[cache\]' || return 1
   ! printf '%s' "$lg" | grep -q '2026-11-18' || return 1   # podman-метка → HH:MM:SS, движковый штамп срезан (F1)
-  e1=$(grep ' \[движок\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$e1" | grep -q 'аптайм ' || return 1        # от первой -t-метки (значение — реальное время, пин по presence)
-  printf '%s' "$e1" | grep -q 'спек dflash2 K=7 | ctx 1 × 262 144 ток | kv f16 (16 бит)' || return 1
-  printf '%s' "$e1" | grep -q 'кэш-ram 12.0 GiB (бюджет) | кэш-диск 64.0 GiB (бюджет) | lost 0' || return 1
+  e1=$(grep ' \[engine\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$e1" | grep -q 'uptime ' || return 1        # от первой -t-метки (значение — реальное время, пин по presence)
+  printf '%s' "$e1" | grep -q 'spec dflash2 K=7 | ctx 1 × 262 144 tok | kv f16 (16 bit)' || return 1
+  printf '%s' "$e1" | grep -q 'cache-ram 12.0 GiB (budget) | cache-disk 64.0 GiB (budget) | lost 0' || return 1
   ! grep -q 'готов' <<<"$out" || return 1                  # D4: ряда Статус нет — буллет шапки единственный индикатор
-  ! grep -qE '\[(роут|счётчики|очередь)\]' <<<"$out" || return 1  # специфика ряда 2 удалена (лейаут §1)
-  m1=$(grep ' \[метрики\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$m1" | grep -q '· 21.4 (посл) tok/s' || return 1    # gen_last gauge
-  printf '%s' "$m1" | grep -q '· 98.7 (посл) tok/s' || return 1    # prefill_last gauge
-  printf '%s' "$m1" | grep -q 'кэш 990.0k из 1.0M ток из кэша (99.0 %)' || return 1
-  printf '%s' "$m1" | grep -q 'принято 60.0 % · τ — ток/цикл' || return 1  # W3.3 v2: тик1 — база session → τ «—» (seed (а))
-  printf '%s' "$m1" | grep -q 'оч 0 запросов | ttft — | сген 50.0k ток' || return 1
+  ! grep -qE '\[(route|счётчики|queue)\]' <<<"$out" || return 1  # специфика ряда 2 удалена (лейаут §1)
+  m1=$(grep ' \[metrics\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$m1" | grep -q '· 21.4 (last) tok/s' || return 1    # gen_last gauge
+  printf '%s' "$m1" | grep -q '· 98.7 (last) tok/s' || return 1    # prefill_last gauge
+  printf '%s' "$m1" | grep -q 'cache 990.0k of 1.0M tok from cache (99.0 %)' || return 1
+  printf '%s' "$m1" | grep -q 'accepted 60.0 % · τ — tok/cycle' || return 1  # W3.3 v2: тик1 — база session → τ «—» (seed (а))
+  printf '%s' "$m1" | grep -q 'queue 0 requests | ttft — | generated 50.0k tok' || return 1
   grep -q '| RAM ' <<<"$(grep ' \[железо\] ' <<<"$out" | head -1)" || return 1
   ! grep -q 'lost' <<<"$(grep ' \[железо\] ' <<<"$out" | head -1)" || return 1  # W3: lost — в Конфигурации «Движка»
   ! grep -qi 'lookup' <<<"$out" || return 1                # prompt-lookup — ряда в схеме нет
   ! grep -q 'prompt_state' <<<"$out" || return 1           # не читаются (claim-раннеры)
   ! grep -q '?' <<<"$out" || return 1                      # инвариант W3: «?» не существует
-  grep -q '· 53.3 (посл) tok/s' <<<"$(grep ' \[метрики\] ' <<<"$out" | sed -n 3p)" || return 1  # done-тик: gauge сменился
-  grep -q 'decode +300 · prefill +512 (ток/тик) · drafts +0 (цикл/тик)' \
-    <<<"$(grep ' \[скорость\] ' <<<"$out" | sed -n 2p)" || return 1
-  grep -q 'decode +0 · prefill +0 (ток/тик) · drafts +60 (цикл/тик)' \
-    <<<"$(grep ' \[скорость\] ' <<<"$out" | sed -n 3p)" || return 1  # ΔK_ROUNDS 5000→5060
+  grep -q '· 53.3 (last) tok/s' <<<"$(grep ' \[metrics\] ' <<<"$out" | sed -n 3p)" || return 1  # done-тик: gauge сменился
+  grep -q 'decode +300 · prefill +512 (tok/tick) · drafts +0 (cycles/tick)' \
+    <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 2p)" || return 1
+  grep -q 'decode +0 · prefill +0 (tok/tick) · drafts +60 (cycles/tick)' \
+    <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 3p)" || return 1  # ΔK_ROUNDS 5000→5060
   return 0
 }
 
@@ -563,7 +564,7 @@ scen_w1_dead() {
   out=$(wrun LCTL_FAUX_CURL_FAILALL=1 \
     LCTL_WATCH_PORT=8080 LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=3); rc=$?
   [ "$rc" = 0 ] || return 1
-  [ "$(grep -c 'недоступен' <<<"$out")" = 3 ] || return 1  # ровно одна строка на тик
+  [ "$(grep -c 'unreachable' <<<"$out")" = 3 ] || return 1  # ровно одна строка на тик
   [ "$(grep -c '/metrics' "$FAUXLOG")" = 3 ] || return 1
   ! grep -qi 'traceback' <<<"$out" || return 1
   return 0
@@ -590,7 +591,7 @@ scen_w1_dispatcher() {
     LCTL_WATCH_TICKS=1 \
     bash "$ROOT/lctl" watch --interval 1 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-w1disp rc=$rc: $(tail -4 <<<"$out")" >&2; return 1; }
-  printf '%s' "$out" | grep -q ' \[движок\] ' || return 1
+  printf '%s' "$out" | grep -q ' \[engine\] ' || return 1
   return 0
 }
 
@@ -625,13 +626,13 @@ scen_g_bench_hooks() {
   [ "$out" = "qwen3.8-27b-IQ4_XS-pure" ] || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" hf 'engine_bench_model') || return 1
   [ "$out" = "Qwen3.8 Flash Next" ] || return 1
-  LCTL_TEST_ENGINE=gufo hf 'engine_bench_model' >/dev/null 2>&1 && return 1   # пустой роут обязан умирать
+  LCTL_TEST_ENGINE=gufo hf 'engine_bench_model' >/dev/null 2>&1 && return 1   # пустой route обязан умирать
   fresh_log
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGOK" \
     LCTL_FAUX_METRICS="$ROOT/engines/gufo/tests/fixtures/metrics_snap1.txt" \
     LCTL_BENCH_UPTIME=2500 \
     LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_bench_extras bench-runs-x' 2>&1) || return 1
-  grep -q 'podman logs -t --tail 50' "$FAUXLOG" || return 1  # аптайм-захват W3.2 (ratio-of-sums §5)
+  grep -q 'podman logs -t --tail 50' "$FAUXLOG" || return 1  # uptime-захват W3.2 (ratio-of-sums §5)
   printf '%s' "$out" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
@@ -648,7 +649,7 @@ gufo_scenarios() {
   if scen_g0_registry; then ok "G1: реестр gufo — 9 полей × 3 профиля литералам task 3.1, алиасы R1+legacy, лестницы, ref EXP-007, суммы пинов (flash=111334654778)"; else bad "G1 реестр/пины"; fi
   if scen_g0_pins_download; then ok "G2: пины/доставка — file:// PASS sha, SKIP без сети, SHA-MISMATCH с удалением, «мало места» до трафика, pull по имени (неизвестный → die)"; else bad "G2 пины/доставка"; fi
   if scen_g0_check_types; then ok "G3: check_types на фиксдурах gguf — зелёный/КРАСНЫЙ/«нечего проверять»"; else bad "G3 check_types"; fi
-  if scen_g1_serve_args; then ok "G4: serve_args — канон 27b байт-в-байт (с --mmproj, fix:w43), parallel/flash токены ролей + кэш-тиры, чистота, чужой токен → die"; else bad "G4 serve_args"; fi
+  if scen_g1_serve_args; then ok "G4: serve_args — канон 27b байт-в-байт (с --mmproj, fix:w43), parallel/flash токены ролей + cache-тиры, чистота, чужой токен → die"; else bad "G4 serve_args"; fi
   if scen_g1_canon; then ok "G5: canon.env — upsert без дублей, чужие ключи целы, чтение, неизвестный → ''"; else bad "G5 canon.env"; fi
   if scen_g1_compose; then ok "G6: compose-золотой — name: gufo, F9-флаги, маунты/порт, fallback поля 7, canon.env-контекст побеждает, LCTL_SESSIONS-оверрайд; контракт этапа 8: target-каталог получает compose.yml (входы tpl+canon.env), без аргумента — \$STACK_DIR"; else bad "G6 compose-рендер"; fi
   if scen_g1_probe_ok; then ok "G7: probe-лестница ok — 196608(load_failed)→163840(ok): ровно 2 up, канон 163840, журнал с вердиктами, 131072 не достигнута"; else bad "G7 probe ok"; fi
@@ -664,10 +665,10 @@ gufo_scenarios() {
   if scen_g3_agent_warn; then ok "G16: agent-check 27b-parallel — референсы не сняты: PASS=0 WARN=4 FAIL=0 rc 0, reuse=disk"; else bad "G16 agent-check WARN"; fi
   if scen_g3_agent_fail; then ok "G17: agent-check reuse=none — FAIL=1 rc 1 (disk-restore не сработал)"; else bad "G17 agent-check FAIL"; fi
   if scen_g3_switch; then ok "G18: switch hipfire↔gufo — off hipfire ДО первого up, bootstrap gufo flash (пины SKIP, canon предзасеян → probe пропущен), юниты gufo-compose, канон gufo"; else bad "G18 switch"; fi
-  if scen_w1_plain; then ok "W1: gufo-панель plain W3.2 — 3 тика по метрик-фикстурам: [движок] (аптайм от -t-метки presence, dflash2 K=7, f16 (16 бит), бюджеты 12/64 GiB, lost 0; Статус-ряда нет — D4), [метрики] общий блок (посл 21.4/98.7 gauge, кэш 990.0k из 1.0M (99.0 %), принято 60.0 % · τ — (тик1 — база session, v2), оч 0 запросов, ttft —, сген 50.0k), специфика ряда 2 удалена, live-пульс +300/+512, done-пульс drafts +60 цикл/тик (ΔK_ROUNDS), логи с -t (штамп срезан), «?» нет"; else bad "W1 plain-стрим"; fi
-  if scen_w1_dead; then ok "W1: dead-server — ровно 3 строки «недоступен» (одна на тик), /metrics = тикам, без traceback"; else bad "W1 dead-server"; fi
-  if scen_w1_selfcheck; then ok "W1: selfcheck gufo-панели — каркас 104/104 + движок 60/60 (методики §5 v2 W3.3: активное окно — session ratio-of-sums по секундным счётчикам (ген/prefill/τ), анти-wall «2 мин из 5», гейджи-«посл», uptime_from_log, scheme v2, draft-пульс ΔK_ROUNDS, hold-семантика (Δseconds-гейты: seed «—», done → кэш, тихий → держит, recreate → сброс), парсеры+draft_limit, plain-пины)"; else bad "W1 selfcheck"; fi
+  if scen_w1_plain; then ok "W1: gufo-панель plain W3.2 — 3 тика по метрик-фикстурам: [engine] (uptime от -t-метки presence, dflash2 K=7, f16 (16 bit), бюджеты 12/64 GiB, lost 0; Статус-ряда нет — D4), [metrics] общий блок (посл 21.4/98.7 gauge, cache 990.0k of 1.0M (99.0 %), accepted 60.0 % · τ — (тик1 — база session, v2), queue 0 requests, ttft —, generated 50.0k), специфика ряда 2 удалена, live-пульс +300/+512, done-пульс drafts +60 cycles/tick (ΔK_ROUNDS), логи с -t (штамп срезан), «?» нет"; else bad "W1 plain-стрим"; fi
+  if scen_w1_dead; then ok "W1: dead-server — ровно 3 строки «unreachable» (одна на тик), /metrics = тикам, без traceback"; else bad "W1 dead-server"; fi
+  if scen_w1_selfcheck; then ok "W1: selfcheck gufo-панели — каркас 104/104 + движок 60/60 (методики §5 v2 W3.3: активное окно — session ratio-of-sums по секундным счётчикам (gen/prefill/τ), анти-wall «2 min из 5», гейджи-"last", uptime_from_log, scheme v2, draft-пульс ΔK_ROUNDS, hold-семантика (Δseconds-гейты: seed «—», done → cache, тихий → держит, recreate → сброс), парсеры+draft_limit, plain-пины)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch через реальный диспетчер — exec python ENGINE_WATCH_TUI (engine_watch_env → PYTHONPATH каркаса, LCTL_WATCH_ENGINE от ядра), стрим rc 0"; else bad "W1 watch-диспетчер"; fi
   if scen_g19_inpod; then ok "fix-r1: compose-глобал адаптера — gufo: '--in-pod false' ДО -f на up/stop/down; hipfire: вызов без флага (EXP-002: pod-обёртка × --userns несовместимы)"; else bad "fix-r1 in-pod"; fi
-  if scen_g_bench_hooks; then ok "G20: bench-хуки (этап 7) — engine_bench_model имя из load_completed (в т.ч. с пробелами), пустой роут → die; engine_bench_extras gen_avg 20.0 (аптайм-шов W3.2, -t-захват в журнале) + tau 12 + route_spec из лога"; else bad "G20 bench-хуки"; fi
+  if scen_g_bench_hooks; then ok "G20: bench-хуки (этап 7) — engine_bench_model имя из load_completed (в т.ч. s пробелами), пустой route → die; engine_bench_extras gen_avg 20.0 (uptime-шов W3.2, -t-захват в журнале) + tau 12 + route_spec из лога"; else bad "G20 bench-хуки"; fi
 }

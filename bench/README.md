@@ -24,7 +24,7 @@ Every `lctl bench` run now writes, next to the `.md` report:
   same combination silently loses). It renders the per-profile tables
   (solo / prose / session / prefill / parallel columns, the columns' metric
   definitions = the report's), marks a date mismatch between the
-  combinations («межсеансовое сравнение условно») and honestly shows `-`
+  combinations ("cross-session comparison is approximate") and honestly shows `-`
   for a scenario a snapshot lacks. The file is deterministic — same
   snapshots, same bytes.
 

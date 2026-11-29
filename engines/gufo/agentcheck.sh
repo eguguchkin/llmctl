@@ -85,7 +85,7 @@ engine_agent_check() {
   local port out p=0 w=0 f=0 v session_w k5 k25 k100 docq_w restore_w reuse state
   state="$LOG_DIR/agent-check-restore.json"
   port="$PORT"
-  echo "== lctl agent-check — профиль $prof, модель $ROUTE_MODEL (25 запросов, SPEC §7)"
+  echo "== lctl agent-check — профиль $prof, модель $ROUTE_MODEL (25 requests, SPEC §7)"
   out=$(LCTL_AGENT_STATE="$state" python3 "$ADAPTER_DIR/py/agent_check.py" stage1 "$port" "$ROUTE_MODEL") \
     || die "agent-check: stage1 структурно не прошёл (транспорт/timings/JSON — причина в stderr выше)"
   printf '%s\n' "$out"
@@ -117,7 +117,7 @@ engine_agent_check() {
   case "$v" in PASS*) p=$((p + 1)) ;; *) w=$((w + 1)) ;; esac
   case "$reuse" in
     live|disk) echo "restore: reuse=$reuse — disk-restore работает" ;;
-    none) printf 'FAIL: disk-restore не сработал (reuse=none) — проверь кэш-тиры профиля (поле 8 реестра)\n'; f=$((f + 1)) ;;
+    none) printf 'FAIL: disk-restore не сработал (reuse=none) — проверь cache-тиры профиля (поле 8 реестра)\n'; f=$((f + 1)) ;;
     *) printf 'FAIL: restore: reuse не распознан (%s)\n' "${reuse:-?}"; f=$((f + 1)) ;;
   esac
   printf 'AGENT-CHECK: PASS=%s WARN=%s FAIL=%s\n' "$p" "$w" "$f"

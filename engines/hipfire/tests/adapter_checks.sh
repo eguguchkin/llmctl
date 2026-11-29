@@ -28,7 +28,7 @@ scen_a_registry() {
   local out
   out=$(hf 'echo "$(resolve_profile 27b-parallel)/$(resolve_profile slots)/$(resolve_profile flash-multi)/$(resolve_profile 27b-single)"') || return 1
   [ "$out" = "27b-parallel/27b-parallel/flash/27b" ] || return 1
-  hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # неизвестный — rc 1
+  hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(hf 'echo "$PROFILE_DEFAULT"') || return 1
   [ "$out" = "27b" ] || return 1
   out=$(hf 'echo "$(profile_field 27b 1) $(profile_field 27b 3) $(profile_field flash 4)"') || return 1
@@ -46,7 +46,7 @@ scen_a_health() {
 # A-smoke: engine_smoke (core_smoke, 5 requests) via the faux curl → SMOKE: OK; the assert — ≥2 chat/completions in the journal
 scen_a_smoke() {
   new_stack a-smoke; fresh_log
-  printf 'LCTL_MODEL=qwen3.8:27b-mq4-xts\n' > "$LCTL_TEST_STACK/.env"   # fix:w42-smoke-core — эхо-модель валидатора требует непустую модель (в проде cur_model всегда непуст)
+  printf 'LCTL_MODEL=qwen3.8:27b-mq4-xts\n' > "$LCTL_TEST_STACK/.env"   # fix:w42-smoke-core — the validator echoes the model, it must be non-empty (in prod cur_model is always set)
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'engine_smoke' 2>&1); rc=$?
   [ "$rc" = 0 ] \
@@ -94,7 +94,7 @@ scen_a_apply_profile() {
 scen_a_route() {
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'engine_check_route 27b-parallel' 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'роут: multi_slot'
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'route: multi_slot'
 }
 
 # A-status lines: engine_status_health (hline) and engine_status_json
@@ -103,8 +103,8 @@ scen_a_status_lines() {
   out=$(hf 'printf "%s" "{\"status\":\"ok\",\"model\":\"m\",\"capabilities\":{\"mode\":\"multi-slot\",\"multi_slot_slots\":2}}" | engine_status_health' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'health: ok' \
-    && printf '%s' "$out" | grep -q 'модель: m' \
-    && printf '%s' "$out" | grep -q 'слоты: 2' || return 1
+    && printf '%s' "$out" | grep -q 'model: m' \
+    && printf '%s' "$out" | grep -q 'slots: 2' || return 1
   out=$(hf 'printf "%s" "{\"status\":\"ok\",\"model\":\"m\"}" | PROFILE="27b" AUTO="enabled" WDOG="enabled" engine_status_json' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q '"profile": "27b"' \
@@ -170,14 +170,14 @@ scen_w2_panel() {
   local troot="${LCTL_TREE:-$ROOT}" out rc
   [ -f "$troot/engines/hipfire/py/watch_tui.py" ] || return 1
   grep -qF 'ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch_tui.py"' "$ROOT/engines/hipfire/adapter.sh" || return 1
-  grep -qF 'engine_watch_env()' "$ROOT/engines/hipfire/adapter.sh" || return 1   # PYTHONPATH-хук каркаса
+  grep -qF 'engine_watch_env()' "$ROOT/engines/hipfire/adapter.sh" || return 1   # the frame's PYTHONPATH hook
   out=$(PYTHONPATH="$troot/core/py/watch" timeout 120 \
     python3 "$troot/engines/hipfire/py/watch_tui.py" --selfcheck 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
     && printf '%s' "$out" | grep -q 'selfcheck engine: 72/72 ok' || return 1
   W2_CNT=$(printf '%s' "$out" | awk '/^selfcheck engine: /{print $3}')
-  [ "${W2_CNT%%/*}" = "${W2_CNT##*/}" ] || return 1   # N/N без провалов
+  [ "${W2_CNT%%/*}" = "${W2_CNT##*/}" ] || return 1   # N/N with no failures
   return 0
 }
 
@@ -192,18 +192,19 @@ wrun2() {
 
 # W2-plain (W3.2): 3 ticks on the fixtures — tick 1 the base (the scheme
 #     v2 from /health+/stats+/metrics, the « | » parser, the uptime
-#     «52 мин», the queue 0 of 4, «τ 4.9 ток/цикл», «ttft 0.24 с»), tick 2
-#     the live pulse of the done counters (ген-средн 1.7 — a ratio-of-sums
+#     «52 min», the queue 0 of 4, «τ 4.9 tok/cycle», «ttft 0.24 s»), tick 2
+#     the live pulse of the done counters (gen-средн 1.7 — a ratio-of-sums
 #     over uptime), tick 3 the drafts done-pulse (+10 = the Δspec_cycles
 #     from the /stats SEQ); a long log line does not crash plain; a dead
 #     /stats → a dead line; a dead /metrics → «—» in the metrics with the
-#     config alive (оч «0 запросов» — the capacity from /metrics)
+#     config alive (queue «0 requests» — the capacity from /metrics)
 scen_w2_plain() {
+  : # DBG
   new_stack w2plain; fresh_log
   local fx="$ROOT/engines/hipfire/tests/fixtures" out rc e1 m1 q1
   # tick2 = the done tick: the counters + the histograms moved (the v2
   #     session formulas: Δcompletion 300, Δ(lat−ttft) = 6480−480 = 6000 ms
-  #     → ген-средн exactly 50.0; Δpf 1000/1 → prefill 1000.0; Δttft 480 ms
+  #     → gen-средн exactly 50.0; Δpf 1000/1 → prefill 1000.0; Δttft 480 ms
   #     → the window 0.48; Δtau 5.0)
   sed 's/^hipfire_completion_tokens_total 5000$/hipfire_completion_tokens_total 5300/; s/^hipfire_prompt_tokens_total 12000$/hipfire_prompt_tokens_total 12500/; s/^hipfire_request_latency_milliseconds_sum 12000$/hipfire_request_latency_milliseconds_sum 18480/; s/^hipfire_request_latency_milliseconds_count 2$/hipfire_request_latency_milliseconds_count 3/; s/^hipfire_ttft_milliseconds_sum 480$/hipfire_ttft_milliseconds_sum 960/; s/^hipfire_ttft_milliseconds_count 2$/hipfire_ttft_milliseconds_count 3/; s/^hipfire_prefill_tokens_per_second_sum 800$/hipfire_prefill_tokens_per_second_sum 1800/; s/^hipfire_prefill_tokens_per_second_count 2$/hipfire_prefill_tokens_per_second_count 3/; s/^hipfire_spec_tau_sum 9.82$/hipfire_spec_tau_sum 14.82/; s/^hipfire_spec_tau_count 2$/hipfire_spec_tau_count 3/' \
     "$fx/watch_metrics.txt" > "$TMP/w2-m2.txt"
@@ -219,65 +220,65 @@ scen_w2_plain() {
   [ "$(grep -c '/stats' "$FAUXLOG")" = 3 ] || return 1   # 1 вызов на тик
   [ "$(grep -c '/metrics' "$FAUXLOG")" = 3 ] || return 1
   grep -q 'podman logs --tail 200 -t' "$FAUXLOG" || return 1  # F1: сид С -t, окно 200 (W3.2.1-D1)
-  e1=$(grep ' \[движок\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$e1" | grep -qF 'аптайм 52 мин | спек mtp K=7 | ctx 1 × 262 144 ток (лента 4) | kv q8 (vmm)' || return 1
-  printf '%s' "$e1" | grep -qF 'кэш-ram — | кэш-диск —' || return 1  # swap-семейство пусто (соло-прод, §5); lost скрыт (источника нет)
+  e1=$(grep ' \[engine\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$e1" | grep -qF 'uptime 52 min | spec mtp K=7 | ctx 1 × 262 144 tok (tape 4) | kv q8 (vmm)' || return 1
+  printf '%s' "$e1" | grep -qF 'cache-ram — | cache-disk —' || return 1  # swap-семейство пусто (соло-прод, §5); lost скрыт (источника нет)
   ! grep -q 'qwen4 native mtp' <<<"$out" || return 1     # фасет сжат до «mtp K=7» (полный остался только в буфере лога)
   ! grep -q 'готов' <<<"$out" || return 1                # D4: ряда Статус нет
-  ! grep -qE '\[(очередь|роут|счётчики)\]' <<<"$out" || return 1  # специфика ряда 2 удалена (лейаут §1)
-  m1=$(grep ' \[метрики\] ' <<<"$out" | sed -n 1p)
-  # W3.3 v2: tick1 — the session base → ген/prefill-средн/τ «—» (the seed
-  #     (а)); ген-посл = the done-line 55.6 from the log buffer (the
+  ! grep -qE '\[(queue|route|counters)\]' <<<"$out" || return 1  # специфика ряда 2 удалена (лейаут §1)
+  m1=$(grep ' \[metrics\] ' <<<"$out" | sed -n 1p)
+  # W3.3 v2: tick1 — the session base → gen/prefill-avg/τ «—» (the seed
+  #     (а)); gen-посл = the done-line 55.6 from the log buffer (the
   #     СИДЕ-parse, NOT recent_tok_s 24.6 — the source anti-pin);
-  #     prefill-посл «—» (no work); the ttft dual: the lifetime 0.24 с
-  #     (средн) · «—» (the window — an empty session)
-  printf '%s' "$m1" | grep -qF 'ген — (средн) · 55.6 (посл) tok/s | prefill — (средн) · — (посл) tok/s' || return 1
-  printf '%s' "$m1" | grep -qF 'кэш 9.0k из 12.0k ток из кэша (75.0 %)' || return 1
-  printf '%s' "$m1" | grep -qF 'спек принято 70.1 % · τ — ток/цикл | оч 0 из 4 запросов' || return 1  # принято = tau/K (fallback сериала: done tau 4.91, K=7 — fix:w33-spec-pct); τ — база session
-  printf '%s' "$m1" | grep -qF 'оч 0 из 4 запросов | ttft 0.24 с (средн) · — (окно)' || return 1
-  printf '%s' "$m1" | grep -qF 'сген 5.0k ток' || return 1
-  m2l=$(grep ' \[метрики\] ' <<<"$out" | sed -n 2p)
-  m3l=$(grep ' \[метрики\] ' <<<"$out" | sed -n 3p)
-  # W3.3 v2 tick2 (the done tick, Δcount>0): ген-средн exactly 50.0
-  #     (300/(18480−960−11520)/1000 — Σтокены/Σдекод-время, NOT
-  #     300/uptime); prefill-средн/посл = 1000.0 (Δpf 1000/1); τ 5.0
-  #     (Δ5.0/1); the ttft dual «0.32 с (средн) · 0.48 с (окно)»
+  #     prefill-last «—» (no work); the ttft dual: the lifetime 0.24 s
+  #     (avg) · «—» (the window — an empty session)
+  printf '%s' "$m1" | grep -qF 'gen — (avg) · 55.6 (last) tok/s | prefill — (avg) · — (last) tok/s' || return 1
+  printf '%s' "$m1" | grep -qF 'cache 9.0k of 12.0k tok from cache (75.0 %)' || return 1
+  printf '%s' "$m1" | grep -qF 'spec accepted 70.1 % · τ — tok/cycle | queue 0 of 4 requests' || return 1  # accepted = tau/K (fallback сериала: done tau 4.91, K=7 — fix:w33-spec-pct); τ — база session
+  printf '%s' "$m1" | grep -qF 'queue 0 of 4 requests | ttft 0.24 s (avg) · — (win)' || return 1
+  printf '%s' "$m1" | grep -qF 'generated 5.0k tok' || return 1
+  m2l=$(grep ' \[metrics\] ' <<<"$out" | sed -n 2p)
+  m3l=$(grep ' \[metrics\] ' <<<"$out" | sed -n 3p)
+  # W3.3 v2 tick2 (the done tick, Δcount>0): gen-средн exactly 50.0
+  #     (300/(18480−960−11520)/1000 — Σtokens/Σdecode-time, NOT
+  #     300/uptime); prefill-avg/посл = 1000.0 (Δpf 1000/1); τ 5.0
+  #     (Δ5.0/1); the ttft dual «0.32 s (avg) · 0.48 s (win)»
   #     (the lifetime 960/3 · the session 480/1)
-  printf '%s' "$m2l" | grep -qF 'ген 50.0 (средн) · 55.6 (посл) tok/s | prefill 1000.0 (средн) · 1000.0 (посл) tok/s' || return 1
-  printf '%s' "$m2l" | grep -qF 'кэш 9.0k из 12.5k ток из кэша (72.0 %)' || return 1
-  printf '%s' "$m2l" | grep -qF 'спек принято 70.1 % · τ 5.0 ток/цикл' || return 1
-  printf '%s' "$m2l" | grep -qF 'ttft 0.32 с (средн) · 0.48 с (окно)' || return 1
-  printf '%s' "$m2l" | grep -qF 'сген 5.3k ток' || return 1
+  printf '%s' "$m2l" | grep -qF 'gen 50.0 (avg) · 55.6 (last) tok/s | prefill 1000.0 (avg) · 1000.0 (last) tok/s' || return 1
+  printf '%s' "$m2l" | grep -qF 'cache 9.0k of 12.5k tok from cache (72.0 %)' || return 1
+  printf '%s' "$m2l" | grep -qF 'spec accepted 70.1 % · τ 5.0 tok/cycle' || return 1
+  printf '%s' "$m2l" | grep -qF 'ttft 0.32 s (avg) · 0.48 s (win)' || return 1
+  printf '%s' "$m2l" | grep -qF 'generated 5.3k tok' || return 1
   # the W3.3 hold pin tick3 (Δcount=0 — raw «—»): all the rows HOLD exactly
-  printf '%s' "$m3l" | grep -qF 'ген 50.0 (средн) · 55.6 (посл) tok/s | prefill 1000.0 (средн) · 1000.0 (посл) tok/s' || return 1
-  printf '%s' "$m3l" | grep -qF 'τ 5.0 ток/цикл' || return 1
-  printf '%s' "$m3l" | grep -qF 'ttft 0.32 с (средн) · 0.48 с (окно)' || return 1
-  grep -qF 'decode +300 · prefill +500 (ток/тик) · drafts +0 (цикл/тик)' \
-    <<<"$(grep ' \[скорость\] ' <<<"$out" | sed -n 2p)" || return 1
-  grep -qF 'drafts +10 (цикл/тик)' \
-    <<<"$(grep ' \[скорость\] ' <<<"$out" | sed -n 3p)" || return 1  # Δspec_cycles 0→10 (fix:w3-r1-cycles)
-  lg=$(grep ' \[логи\] ' <<<"$out" | tail -1)
-  printf '%s' "$lg" | grep -qE '\[логи\] [0-9]{2}:[0-9]{2}:[0-9]{2} \[INFO\] \[req chatcmpl' || return 1
+  printf '%s' "$m3l" | grep -qF 'gen 50.0 (avg) · 55.6 (last) tok/s | prefill 1000.0 (avg) · 1000.0 (last) tok/s' || return 1
+  printf '%s' "$m3l" | grep -qF 'τ 5.0 tok/cycle' || return 1
+  printf '%s' "$m3l" | grep -qF 'ttft 0.32 s (avg) · 0.48 s (win)' || return 1
+  grep -qF 'decode +300 · prefill +500 (tok/tick) · drafts +0 (cycles/tick)' \
+    <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 2p)" || return 1
+  grep -qF 'drafts +10 (cycles/tick)' \
+    <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 3p)" || return 1  # Δspec_cycles 0→10 (fix:w3-r1-cycles)
+  lg=$(grep ' \[logs\] ' <<<"$out" | tail -1)
+  printf '%s' "$lg" | grep -qE '\[logs\] [0-9]{2}:[0-9]{2}:[0-9]{2} \[INFO\] \[req chatcmpl' || return 1
   ! printf '%s' "$lg" | grep -q '2026-11-23' || return 1  # podman-метка → HH:MM:SS, движковый штамп срезан (F1)
   ! grep -q '?' <<<"$out" || return 1                    # инвариант: «?» не существует
-  # a dead /stats → a dead line on every tick, no [движок]
+  # a dead /stats → a dead line on every tick, no [engine]
   out=$(wrun2 LCTL_FAUX_STATSFAIL=1 LCTL_WATCH_PORT=11435 \
     LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=2); rc=$?
   [ "$rc" = 0 ] || return 1
-  [ "$(grep -c 'недоступен' <<<"$out")" = 2 ] || return 1
-  ! grep -q ' \[движок\] ' <<<"$out" || return 1
+  [ "$(grep -c 'unreachable' <<<"$out")" = 2 ] || return 1
+  ! grep -q ' \[engine\] ' <<<"$out" || return 1
   # a dead /metrics with the rest alive → «—» in the metrics, the config
-  #     alive, the queue depth-only («0 запросов» — the capacity from
+  #     alive, the queue depth-only («0 requests» — the capacity from
   #     /metrics)
   out=$(wrun2 LCTL_FAUX_PODMAN_LOGS="$fx/watch_log.txt" \
     LCTL_FAUX_STATS="$fx/watch_stats.json" LCTL_FAUX_METRICSFAIL=1 \
     LCTL_WATCH_PORT=11435 LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=1); rc=$?
   [ "$rc" = 0 ] || return 1
-  m1=$(grep ' \[метрики\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$m1" | grep -qF 'ген — (средн) · 55.6 (посл) tok/s | prefill — (средн) · — (посл) tok/s | кэш —' || return 1  # W3.3: ген-посл = done-line жив (тик не dead)
-  printf '%s' "$m1" | grep -qF 'спек принято 70.1 % · τ — ток/цикл | оч 0 запросов | ttft — | сген —' || return 1
-  e1=$(grep ' \[движок\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$e1" | grep -qF 'аптайм 52 мин' || return 1
+  m1=$(grep ' \[metrics\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$m1" | grep -qF 'gen — (avg) · 55.6 (last) tok/s | prefill — (avg) · — (last) tok/s | cache —' || return 1  # W3.3: gen-посл = done-line жив (тик не dead)
+  printf '%s' "$m1" | grep -qF 'spec accepted 70.1 % · τ — tok/cycle | queue 0 requests | ttft — | generated —' || return 1
+  e1=$(grep ' \[engine\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$e1" | grep -qF 'uptime 52 min' || return 1
   ! grep -qi 'traceback' <<<"$out" || return 1
   return 0
 }
@@ -287,7 +288,7 @@ scen_w2_plain() {
 #     the way engine_watch_env delivers them from config.toml) + the disk
 #     used BY SCANNING the fixture dir (a sparse file 3435973837 B =
 #     3.2 GiB st_size + a 10 B file in a subdir — recursion); the render
-#     «12.0 GiB (бюджет)» and «3.2 / 32.0 GiB (бюджет)». No keys → «—»
+#     «12.0 GiB (budget)» and «3.2 / 32.0 GiB (budget)». No keys → «—»
 #     (covers scen_w2_plain). The w321-cache-env mutation (a cut of the
 #     env line in collect) fails the scenario
 scen_w2_cache_env() {
@@ -312,9 +313,9 @@ scen_w2_cache_env() {
     LCTL_WATCH_HIPFIRE_CACHE_DIR="$TMP/w2-cache" \
     python3 "$troot/engines/hipfire/py/watch_tui.py" 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-w2cache rc=$rc: $(tail -3 <<<"$out")" >&2; return 1; }
-  e1=$(grep ' \[движок\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$e1" | grep -qF 'кэш-ram 12.0 GiB (бюджет)' || return 1
-  printf '%s' "$e1" | grep -qF 'кэш-диск 3.2 / 32.0 GiB (бюджет)' || return 1
+  e1=$(grep ' \[engine\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$e1" | grep -qF 'cache-ram 12.0 GiB (budget)' || return 1
+  printf '%s' "$e1" | grep -qF 'cache-disk 3.2 / 32.0 GiB (budget)' || return 1
   return 0
 }
 
@@ -323,15 +324,15 @@ ADAPTER_FUNCS+=" hipfire_scenarios"
 hipfire_scenarios() {
   if scen_a_registry; then ok "A1: реестр/алиасы — resolve_profile канон+отказ, PROFILE_DEFAULT, поля формата"; else bad "A1 реестр/алиасы"; fi
   if scen_a_health; then ok "A2: health-диалект — ok→healthy, loading_model→не здоров, мусор→1"; else bad "A2 health-диалект"; fi
-  if scen_a_smoke; then ok "A3: engine_smoke — 5 запросов core_smoke (3 текста + стрим + tools, fix:w42) через faux curl, SMOKE: OK"; else bad "A3 смоук"; fi
+  if scen_a_smoke; then ok "A3: engine_smoke — 5 requests core_smoke (3 текста + стрим + tools, fix:w42) через faux curl, SMOKE: OK"; else bad "A3 смоук"; fi
   if scen_a_smoke_vision; then ok "A3v: смоук-vision гейт — vision.hfq в сете → 6-й запрос с image_url, SMOKE: OK (fix:w43)"; else bad "A3v смоук-vision"; fi
   if scen_a_smoke_novision; then ok "A3n: смоук без башни — image_url НЕТ (текстовый профиль не удорожается, fix:w43; на этом сценарии стоит мутация w43)"; else bad "A3n смоук-novision"; fi
   if scen_a_apply_profile; then ok "A4: engine_apply_profile 27b-parallel — cfgset dflash/slots/ctx/vmm в журнале, rc 0"; else bad "A4 apply_profile"; fi
-  if scen_a_route; then ok "A5: engine_check_route 27b-parallel — строка «роут: multi_slot»"; else bad "A5 роут"; fi
-  if scen_a_status_lines; then ok "A6: статусные строки — hline (health/модель/слоты) и JSON (profile/autostart)"; else bad "A6 статусные строки"; fi
+  if scen_a_route; then ok "A5: engine_check_route 27b-parallel — строка «route: multi_slot»"; else bad "A5 route"; fi
+  if scen_a_status_lines; then ok "A6: статусные строки — hline (health/модель/slots) и JSON (profile/autostart)"; else bad "A6 статусные строки"; fi
   if scen_a_compose; then ok "A7: engine_write_compose — golden'ы с name: hipfire + DFlash-wiring в compose.local.yml; контракт этапа 8: с target-каталогом тройка пишется туда, без аргумента — прежнее место; OPS1: ports-строка на каноне LCTL_BIND (дефолт 0.0.0.0, HIPFIRE_BIND удалён), .env несёт LCTL_BIND"; else bad "A7 compose-файлы"; fi
   if scen_a_bench_extras; then ok "A8: engine_bench_extras (этап 7) — τ=13.18 из логов в JSON tau_s, ROUTE_SPEC, нет tau → null"; else bad "A8 bench-extras"; fi
-  if scen_w2_panel; then ok "W2: hipfire-панель watch — ENGINE_WATCH_TUI существует (adapter.sh + файл + engine_watch_env-хук), selfcheck каркас 94/94 + движок ${W2_CNT:-?} на фикстурах (health/stats/metrics, « | »-парсер, scheme v2 W3.3: активное окно — ген-средн lat−ttft, mean-of-rates prefill, ttft dual, τ-окно, done-line ген-посл + done-parse, hold-семантика Δcount-гейтов, slot-branch e1, draft-агрегат, бюджеты, dead/пустой контейнер)"; else bad "W2 selfcheck панели"; fi
-  if scen_w2_plain; then ok "W2: plain-стрим W3.2 — 3 тика: [движок] (аптайм 52 мин из /stats, mtp K=7, ctx 1 × 262 144 ток (лента 4), q8 (vmm), бюджеты «—», lost скрыт), [метрики] общий блок (ген —→1.7 и prefill-средн —→1.1: заморозки W3.2.2/W3.2.4 — тип 1 «—», тип 2 пересчёт при работе, тип 3 держит; prefill-посл: активный >0 → тихий держит; кэш 9.0k из 12.0k (75.0 %), τ 4.9 ток/цикл, оч 0 из 4, ttft 0.24 с, сген 5.0k), live-пульс +300/+500, done-пульс drafts +10 цикл/тик, логи с -t (штамп срезан), «?» нет; мёртвый /stats → dead-line ×2; мёртвый /metrics → метрики «—», оч «0 запросов»"; else bad "W2 plain-стрим W3.2"; fi
-  if scen_w2_cache_env; then ok "W2-cache-env (W3.2.1 п.5): env-шов адаптера — бюджеты кэша из конфига (stub RAM/DISK, как доводит engine_watch_env из config.toml) + used диска СКАНОМ каталога-фикстуры (sparse 3.2 GiB st_size + подкаталог): «кэш-ram 12.0 GiB (бюджет)», «кэш-диск 3.2 / 32.0 GiB (бюджет)»; без ключей — «—» (W2-plain)"; else bad "W2 cache-env бюджеты"; fi
+  if scen_w2_panel; then ok "W2: hipfire-панель watch — ENGINE_WATCH_TUI существует (adapter.sh + файл + engine_watch_env-хук), selfcheck каркас 94/94 + движок ${W2_CNT:-?} на фикстурах (health/stats/metrics, « | »-парсер, scheme v2 W3.3: активное окно — gen-средн lat−ttft, mean-of-rates prefill, ttft dual, τ-окно, done-line gen-посл + done-parse, hold-семантика Δcount-гейтов, slot-branch e1, draft-агрегат, бюджеты, dead/пустой контейнер)"; else bad "W2 selfcheck панели"; fi
+  if scen_w2_plain; then ok "W2: plain-стрим W3.2 — 3 тика: [engine] (uptime 52 min из /stats, mtp K=7, ctx 1 × 262 144 tok (tape 4), q8 (vmm), бюджеты «—», lost скрыт), [metrics] общий блок (gen —→1.7 и prefill-avg —→1.1: заморозки W3.2.2/W3.2.4 — тип 1 «—», тип 2 пересчёт при работе, тип 3 держит; prefill-last: активный >0 → тихий держит; cache 9.0k of 12.0k (75.0 %), τ 4.9 tok/cycle, queue 0 of 4, ttft 0.24 s, generated 5.0k), live-пульс +300/+500, done-пульс drafts +10 cycles/tick, логи с -t (штамп срезан), «?» нет; мёртвый /stats → dead-line ×2; мёртвый /metrics → метрики «—», queue «0 requests»"; else bad "W2 plain-стрим W3.2"; fi
+  if scen_w2_cache_env; then ok "W2-cache-env (W3.2.1 п.5): env-шов адаптера — бюджеты кэша из конфига (stub RAM/DISK, как доводит engine_watch_env из config.toml) + used диска СКАНОМ каталога-фикстуры (sparse 3.2 GiB st_size + подкаталог): «cache-ram 12.0 GiB (budget)», «cache-disk 3.2 / 32.0 GiB (budget)»; без ключей — «—» (W2-plain)"; else bad "W2 cache-env бюджеты"; fi
 }

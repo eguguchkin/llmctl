@@ -54,7 +54,7 @@ halogen_route_info() {
   else
     ROUTE_SESSIONS="?"; ROUTE_CTX="?"
   fi
-  printf 'роут: %s, slots %s, ctx %s, vision %s, вход: %s\n' \
+  printf 'route: %s, slots %s, ctx %s, vision %s, вход: %s\n' \
     "${ROUTE_SPEC:-?}" "${ROUTE_SESSIONS:-?}" "${ROUTE_CTX:-?}" "$vision" "$mods"
   return 0
 }
@@ -80,7 +80,7 @@ engine_health_ok() {
 #   in the set ↔ the VISION_TOWER=1 render ↔ the 6th request).
 #
 # Side effects: the /health,/v1/models,/slots http requests + the core_smoke
-#   generations (up to 6) to 127.0.0.1:$PORT; printing «роут: …»; on a
+#   generations (up to 6) to 127.0.0.1:$PORT; printing «route: …»; on a
 #   failure — die (exit 1) inside core_smoke.
 #
 # @returns integer   # always 0 on return — a failure terminates the process
@@ -90,7 +90,7 @@ engine_smoke() {
      && [ -n "$mmproj_f" ] && [ -f "$MODELS_DIR/$mmproj_f" ]; then
     vision=1
   fi
-  halogen_route_info || warn "роут-инфо недоступен (/health не ответил) — продолжаю смоук"
+  halogen_route_info || warn "route-инфо unreachable (/health не ответил) — продолжаю смоук"
   core_smoke "$(model_id_canon)" "$vision"
 }
 
@@ -105,14 +105,14 @@ engine_smoke() {
 # @returns integer  # always 0 — informational printing
 engine_check_route() {
   local prof="$1"
-  halogen_route_info || warn "роут недоступен (/health не ответил) — сервер ещё загружается? смотри 'lctl logs'"
+  halogen_route_info || warn "route unreachable (/health не ответил) — сервер ещё загружается? смотри 'lctl logs'"
   return 0
 }
 
 # Purpose: the health line for `lctl status` — the halogen version: it
 #   ignores the stdin /health body (a fresh probe inside); the sources —
 #   halogen_route_info + a du of the profile's cache dir. The gufo status
-#   scheme: «health: ok | профиль: X | роут: … | кэш: dir (N.N GiB)».
+#   scheme: «health: ok | профиль: X | route: … | cache: dir (N.N GiB)».
 #
 # Side effects: curls /health,/v1/models,/slots (5 s), du; printing one
 #   line.
@@ -134,7 +134,7 @@ engine_status_health() {
     cache_b=$(du -sb "$cache_dir" 2>/dev/null | awk '{print $1}') || true
     [ -n "$cache_b" ] && cache_gib=$(awk -v b="$cache_b" 'BEGIN{printf "%.1f", b/1073741824}')
   fi
-  printf 'health: %s | профиль: %s | %s | кэш: %s (%s GiB)\n' \
+  printf 'health: %s | профиль: %s | %s | cache: %s (%s GiB)\n' \
     "$st" "$prof" "$route" "$cache_dir" "${cache_gib:-0.0}"
   return 0
 }

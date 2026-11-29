@@ -54,7 +54,7 @@ engine_model_set() { case "$1" in flash) echo flash ;; *) echo 27b ;; esac; }
 #   cmd_watch knows CORE_TPL).
 engine_watch_env() { PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$CORE_PY/watch"; export PYTHONPATH
   # the profile's cache dir (the /cache mount) — a host-side du for
-  # «Кэш диск: U / X» (методики-gufo; the env is read once at panel start —
+  # «Cache диск: U / X» (методики-gufo; the env is read once at panel start —
   # GOTCHAS)
   export LCTL_WATCH_GUFO_CACHE_DIR="$STATE_BASE/$(cur_profile)"
 }

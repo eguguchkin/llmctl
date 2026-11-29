@@ -7,7 +7,7 @@
 # it does not interpret. The cumulativeness/source are marked in the keys.
 
 # Purpose: the engine_bench_extras <runs_dir> hook — ONE JSON line with the
-#   engine metrics for the bench report's «Движковые метрики (адаптер)»
+#   engine metrics for the bench report's «Engine metrics (adapter)»
 #   section; the core calls it ONCE after all the scenarios.
 #
 # Side effects: podman logs subprocesses (reading the logs, read-only),

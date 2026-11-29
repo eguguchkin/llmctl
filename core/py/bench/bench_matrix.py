@@ -21,7 +21,7 @@
 #   снапшоте → «-» в клетке (частичный прогон честен); колонки параллели —
 #   union n по отобранным комбинациям (лестница настраивается --parallel);
 #   даты отобранных снапшотов различаются → пометка (межсеансовое
-#   сравнение условно — тёплый кэш/тепло железа, см. bench/README.md).
+#   сравнение условно — тёплый cache/тепло железа, см. bench/README.md).
 #
 # @param 1: string      # каталог со снапшотами (дефолт bench/reports)
 # @stdout string       # markdown-матрица
@@ -49,7 +49,7 @@ def metrics(data):
            if r.get("error") is None and r.get("agg_tok_s") is not None}
     tps = None
     if fu1 and fu1.get("wall_s") and fu1.get("prompt_tokens"):
-        tps = fu1["prompt_tokens"] / fu1["wall_s"]   # ток/с честного cache miss
+        tps = fu1["prompt_tokens"] / fu1["wall_s"]   # tok/с честного cache miss
     return {
         "solo": br.solo_median_toks(solo_rows),
         "prose": br.solo_median_toks(prose_rows),

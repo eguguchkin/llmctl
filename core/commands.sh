@@ -812,7 +812,7 @@ cmd_watch() {
     shift
   done
   isint "$interval" || die "watch: интервал должен быть целым числом секунд, получено '$interval'"
-  [ "$interval" -ge 1 ] || die "watch: интервал должен быть ≥ 1 с"
+  [ "$interval" -ge 1 ] || die "watch: интервал должен быть ≥ 1 s"
   if [ ! -f "$ENGINE_WATCH_TUI" ]; then
     echo "watch-панель не предусмотрена адаптером ($ENGINE) — точка входа $ENGINE_WATCH_TUI отсутствует"
     return 0

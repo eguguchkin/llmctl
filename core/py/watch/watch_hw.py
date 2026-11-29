@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Purpose: the system sources of the watch frame's «Железо»/«Память» block
+# Purpose: the system sources of the watch frame's "Hardware"/«Память» block
 #   (a 1:1 port of the legacy watch_sysfs.py + a seam of
 #   LCTL_ path overrides — an analog of the core's LCTL_KFD): the AMD GPU
 #   card from /sys/class/drm (the scales: freq1_input = Hz,

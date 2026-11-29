@@ -22,7 +22,7 @@
 #   files exist; a red verdict — its rc 1 is silenced (doctor is a report,
 #   not a gate).
 #
-# @stdout string   # the «веса»/«типы»/«кэш»/gpu-lock sections
+# @stdout string   # the «веса»/«типы»/«cache»/gpu-lock sections
 # @returns integer # always 0 — read failures silenced
 engine_doctor() {
   local prof set_name dir
@@ -37,7 +37,7 @@ engine_doctor() {
   else
     echo "(весов нет — проверка типов пропущена)"
   fi
-  echo "── кэш (профиль $prof) ──"
+  echo "── cache (профиль $prof) ──"
   parse_configured < <(podman logs "$CONTAINER" 2>/dev/null)
   if [ -n "$CC_CAPACITY" ]; then
     printf 'configured: sessions %s | ram-cache %s | capacity %s GiB | automatic %s GiB | disk %s GiB\n' \
@@ -46,7 +46,7 @@ engine_doctor() {
       "$(awk -v b="${CC_AUTOMATIC:-0}" 'BEGIN{printf "%.1f", b/1073741824}')" \
       "$(awk -v b="${CC_DISK:-0}" 'BEGIN{printf "%.1f", b/1073741824}')"
   else
-    echo "configured: строки event=configured в логе нет (кэш не настроен или лог пуст)"
+    echo "configured: строки event=configured в логе нет (cache не настроен или лог пуст)"
   fi
   local skipped evicted cached="?" mt
   skipped=$(podman logs "$CONTAINER" 2>/dev/null | grep -c 'event=skipped') || true

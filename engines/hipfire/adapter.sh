@@ -45,7 +45,7 @@ engine_model_set() { case "$1" in flash) echo flash ;; *) echo 27b ;; esac; }
 #   1) PYTHONPATH — the hipfire python panel imports the core/py/
 #   watch frame (the panel does not know where the core is; cmd_watch knows
 #   CORE_TPL);
-#   2) the cache budgets' env seam (W3.2.1 p.5, layout §1 «… (бюджет)»):
+#   2) the cache budgets' env seam (W3.2.1 p.5, layout §1 «… (budget)»):
 #   session_cache_bytes/session_cache_disk_bytes are read from the profile's
 #   CONFIG ($STACK_DIR/$HIPFIRE_STATE_DIR/config/config.toml — the same file
 #   engine_apply_profile/cfgset writes; .env does not contain the budgets —

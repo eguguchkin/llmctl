@@ -95,11 +95,11 @@ canon_catalog() {
 # @returns integer  # 0 — all keys written; 1 — at least one cfgset refused (a warn with the list)
 engine_apply_profile() {
   local prof="$1" failed=""
-  log "профиль движка: $prof ($(profile_field "$prof" 5))"
+  log "engine profile: $prof ($(profile_field "$prof" 5))"
   canon_catalog "$prof"   # fix:canon-alias
   if ! cfgset memory.max_seq "$MAX_SEQ"; then failed="$failed memory.max_seq"; fi
   if ! cfgset memory.session_cache_disk_bytes 34359738368; then failed="$failed memory.session_cache_disk_bytes"; fi
-  if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi   # the sessions' 12 GiB RAM tier: without it the session-cache as a whole (the disk tier included) does not attach (carriers.rs:10100 — the session_budget>0 gate; it was 0 on 27b/parallel → «Кэш RAM —», EXP-016 2026-11-24)
+  if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi   # the sessions' 12 GiB RAM tier: without it the session-cache as a whole (the disk tier included) does not attach (carriers.rs:10100 — the session_budget>0 gate; it was 0 on 27b/parallel → «Cache RAM —», EXP-016 2026-11-24)
   if ! cfgset serve.idle_timeout_seconds 0; then failed="$failed serve.idle_timeout_seconds"; fi   # the model is resident: loaded at start (pre-warm), not unloaded on idle
   case "$prof" in
     27b-parallel)
@@ -142,7 +142,7 @@ engine_apply_profile() {
       ;;
   esac
   if [ -n "$failed" ]; then
-    warn "cfgset: отказ ключей:$failed — движок мог применить конфиг частично (продолжаем)"
+    warn "cfgset: отказ ключей:$failed — the engine may have applied the config partially (continuing)"
     return 1
   fi
 }

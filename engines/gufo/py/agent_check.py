@@ -67,27 +67,27 @@ UNIT = ("Опиши подробно структуру связного спи�
 FACTS = [
     "gufo — движок вывода в образе gufo-runtime; сервер живёт в rootless podman с устройствами /dev/kfd и /dev/dri.",
     "драфт-спекуляция gufo: dflash2 для 27B и MTP для flash-next; draft_limit виден в load_completed.",
-    "кэш gufo двухтирный: ram-cache с capacity_bytes и disk-тир с disk_capacity_bytes; ram_cache=on/off в строке configured.",
+    "cache gufo двухтирный: ram-cache с capacity_bytes и disk-тир с disk_capacity_bytes; ram_cache=on/off в строке configured.",
     "component-cache переживает рестарт сервера через disk-тир: следующий ход того же разговора восстанавливается за доли секунды.",
     "reuse в timings.component_cache принимает значения none, live и disk: none — префилл целиком, live — из RAM, disk — из disk-тира.",
     "контекст в мульти-профиле подбирается probe-лестницей по убыванию; первый загрузившийся ступень становится каноном пары.",
     "две сессии по 262144 на 27B движок отказывает в admission: «leave 0 MiB for the RAM cache above the host reserve».",
-    "смена system-промпта ломает кэш: полный ре-префилл, cache_n обнуляется.",
-    "gufo не имеет /health-эндпоинта: роут читается из лога load_completed — speculative, sessions, context_tokens, model.",
+    "смена system-промпта ломает cache: полный ре-префилл, cache_n обнуляется.",
+    "gufo не имеет /health-эндпоинта: route читается из лога load_completed — speculative, sessions, context_tokens, model.",
     "имена моделей gufo бывают с пробелами, например «Qwen3.8 Flash Next», — парсить подстроку до sessions=.",
     "метрика /metrics llamacpp:prompt_tokens_cached_total — счётчик переиспользованных prompt-токенов кэша.",
-    "temperature 0 даёт greedy-декод, reasoning_effort none отключает рассуждения — конверт агентских запросов.",
+    "temperature 0 даёт greedy-декод, reasoning_effort none отключает рассуждения — конверт агентских requests.",
     "фикстура bench merge_sort имеет md5 253c7ac5 — правка байтов теряет сравнимость прогонов.",
     "watchdog поднимает сервер раз в минуту при отсутствии маркера остановки; явная остановка только командой off.",
     "watch читает /metrics, /proc/meminfo и hwmon-температуры; логи движка — через podman logs -f.",
     "smoke после recreate делает один ретрай: первый запрос на прогреве ядер бывает пустым.",
 ]
 QUESTIONS = [
-    "Как устроен кэш gufo и из каких тиров он состоит?",
+    "Как устроен cache gufo и из каких тиров он состоит?",
     "Что означает reuse в timings.component_cache и какие значения он принимает?",
     "Почему движок отказывает две сессии 262144 на 27B?",
     "Что происходит с кэшем при смене system-промпта?",
-    "Где gufo публикует роут загрузки и какие поля там есть?",
+    "Где gufo публикует route загрузки и какие поля там есть?",
     "Как парсить имя модели из load_completed?",
     "Какой счётчик /metrics показывает переиспользование кэша?",
     "Какой конверт запроса даёт greedy-декод без рассуждений?",
@@ -189,7 +189,7 @@ def load_state(path):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)["messages"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise StructFail("состояние не читается из %s: %s (первый чанк не запускался?)"
+        raise StructFail("состояние не читается of %s: %s (первый чанк не запускался?)"
                          % (path, e))
 
 

@@ -63,9 +63,9 @@ UNIT = ("Опиши подробно структуру связного спи�
 FACTS = [
     "halogen-flash-server — движок вывода для чекпойнта flash-next; на машине живёт в rootless podman, порт 11435.",
     "каждый ответ несёт timings в форме llama-server: prompt_n, predicted_n, prompt_ms, predicted_ms, cache_n, draft_n, draft_n_accepted.",
-    "cache_n в timings — сколько prompt-токенов отвечено из кэша; полный префилл даёт cache_n=0.",
+    "cache_n в timings — сколько prompt-токенов отвечено from cache; полный префилл даёт cache_n=0.",
     "prompt-cache двухтирный: записи в RAM плюс disk-тир HALOGEN_CACHE_DIR; разговор, которого нет в памяти, восстанавливается с диска на следующем ходе, байт-в-байт.",
-    "после рестарта RAM-кэш пуст: любой cache_n больше нуля на первом ходе того же разговора — восстановление из disk-тира.",
+    "после рестарта RAM-cache пуст: любой cache_n больше нуля на первом ходе того же разговора — восстановление из disk-тира.",
     "KV-пул: HALOGEN_KV_POOL_POSITIONS позиций на все разговоры сразу; дефолт 2×HALOGEN_CTX с шапкой 1048576; admission резервирует prompt плюс max_tokens.",
     "KV_SLOTS — сколько разговоров живут в пуле (latency-policy); прод — 4 слота над одним пулом 524288 позиций.",
     "HALOGEN_KV8=1 хранит KV в int8: та же память держит вдвое больше позиций; /health показывает формат как kv_cache=bf16|int8.",
@@ -73,9 +73,9 @@ FACTS = [
     "temperature 0 даёт байт-в-байт тот же вывод, что серийный greedy-декод — один запрос или батч, с кэшем или без.",
     "reasoning_effort none отключает рассуждения; значение off сервер отвергает с кодом 400.",
     "у halogen есть /health, /v1/models, /slots и Prometheus /metrics с именами llama-server плюс собственные счётчики halogen:*.",
-    "канон модели задаёт env HALOGEN_MODEL_ID; строки load_completed в логе нет — имя модели берут из константы, роут — из /health.",
+    "канон модели задаёт env HALOGEN_MODEL_ID; строки load_completed в логе нет — имя модели берут из константы, route — из /health.",
     "per-request строка лога serve_api: mtp N tok = T t/s | rounds, commit/round | prefill — источник живых скоростей watch.",
-    "HALOGEN_HOST_RESERVE_GIB (дефолт 20) — сколько RAM сервер оставляет свободным при размере KV-пула; ngram-таблица читается через файловый кэш.",
+    "HALOGEN_HOST_RESERVE_GIB (дефолт 20) — сколько RAM сервер оставляет свободным при размере KV-пула; ngram-таблица читается через файловый cache.",
     "watchdog поднимает сервер раз в минуту при отсутствии маркера остановки; smoke после recreate делает один ретрай на прогреве ядер.",
 ]
 QUESTIONS = [
@@ -187,7 +187,7 @@ def load_state(path):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)["messages"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise StructFail("состояние не читается из %s: %s (первый чанк не запускался?)"
+        raise StructFail("состояние не читается of %s: %s (первый чанк не запускался?)"
                          % (path, e))
 
 

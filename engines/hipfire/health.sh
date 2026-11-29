@@ -19,7 +19,7 @@ engine_health_ok() { python3 "$ADAPTER_DIR/py/health_ok.py"; }
 #   the status/model/mode. (a port of status_hline.py)
 #
 # @stdin string    # the /health body ('' — the server not answering)
-# @stdout string   # one line «health: … | модель: … | режим: …»
+# @stdout string   # one line «health: … | model: … | mode: …»
 # @returns integer # python3's rc
 engine_status_health() { python3 "$ADAPTER_DIR/py/status_hline.py"; }
 
@@ -70,7 +70,7 @@ engine_smoke() {
 }
 
 # Purpose: one snapshot of the actual route (the engine's «фактический
-#   роут»): reads the container log fully, streaming, and extracts the
+#   route»): reads the container log fully, streaming, and extracts the
 #   engine predicates (lanes staged / lanes refused / spec) + the health
 #   slots mode.
 #
@@ -121,14 +121,14 @@ route_snapshot() {
 #   authoritative, /health for the slots).
 #
 # Side effects: via route_snapshot — podman logs / curl / python3;
-#   stdout — the route line («lanes: …», «роут: multi_slot (…)» or
-#   «роут: singleton+DFlash (…)»); a warn() to stderr on a lanes refusal.
+#   stdout — the route line («lanes: …», «route: multi_slot (…)» or
+#   «route: singleton+DFlash (…)»); a warn() to stderr on a lanes refusal.
 #   Changes nothing.
 #
 # Limitations/assumptions: requires warn (the dispatcher) and this file's
 #   route_snapshot. The mismatch priority is decided by the snapshot:
 #   ROUTE_STAGED is already cleared there by a fresh refusal, then
-#   staged → refused → «данных нет». Best-effort by design: empty snapshot
+#   staged → refused → «no data». Best-effort by design: empty snapshot
 #   fields are normal branches; an unknown prof falls into the case's
 #   default branch (singleton+DFlash). The output texts are a contract —
 #   do not change.
@@ -142,15 +142,15 @@ engine_check_route() {
     flash)
       if [ -n "$ROUTE_STAGED" ]; then
         echo "lanes: $ROUTE_STAGED"
-        echo "      → настоящий батчинг принят (запросы делят trunk-шаг)"
+        echo "      → true batching accepted (requests share the trunk step)"
       elif [ -n "$ROUTE_REFUSED" ]; then
-        warn "vmm lanes ОТКАЗАНЫ: $ROUTE_REFUSED — сервер работает serial (fallback)"
-        warn "тексты eligible-запросов всё равно исполняются корректно (singleton)"
+        warn "vmm lanes REFUSED: $ROUTE_REFUSED — server runs serial (fallback)"
+        warn "eligible request texts still execute correctly (singleton)"
       else
-        echo "lanes: данных нет (ни staged, ни refused в логах) — проверь 'lctl logs'"
+        echo "lanes: no data (neither staged nor refused in the logs) — check 'lctl logs'"
       fi
       ;;
-    27b-parallel) echo "роут: multi_slot ($ROUTE_HEALTH)" ;;
-    *)          echo "роут: singleton+DFlash ($ROUTE_SPEC)" ;;
+    27b-parallel) echo "route: multi_slot ($ROUTE_HEALTH)" ;;
+    *)          echo "route: singleton+DFlash ($ROUTE_SPEC)" ;;
   esac
 }

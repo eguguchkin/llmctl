@@ -178,19 +178,19 @@ scen_h5_health() {
   LCTL_TEST_ENGINE=halogen hf 'printf "" | engine_health_ok' >/dev/null 2>&1 && return 1
   # route-info: the JSON /health + /v1/models + /slots → a line with the version/slots/ctx/vision
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'halogen_route_info' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'роут: halogen 0.21.0, slots 2, ctx 262144, vision on, вход: text,image' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.21.0, slots 2, ctx 262144, vision on, вход: text,image' || return 1
   # a nested version (the live /health 0.21.0: version.engine) — not a dict-repr in the line
   printf '{"status":"ok","version":{"api":"0.21.0","engine":"0.21.0"},"vision":{"enabled":true}}' > "$TMP/hal-health-nested.json"
   LCTL_FAUX_HAL_HEALTH_BODY="$TMP/hal-health-nested.json" \
     out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'halogen_route_info' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'роут: halogen 0.21.0,' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.21.0,' || return 1
   printf '%s' "$out" | grep -qF "'api'" && return 1   # dict-repr не просочился
   # engine_check_route: printing without die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_check_route flash' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'роут: halogen 0.21.0' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.21.0' || return 1
   # the server not answering → a warn, not die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_FAUX_CURL_FAILALL=1 LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_check_route flash' 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF 'роут недоступен' || return 1
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF 'route unreachable' || return 1
   # the status line + JSON
   new_stack h5; fresh_log
   mkdir -p "$LCTL_TEST_STACK/.data/halogen/profiles/flash"
@@ -276,7 +276,7 @@ scen_h8_doctor() {
   printf '%s' "$out" | grep -qF 'НЕТ (тяни: lctl pull halogen flash)' || return 1
   printf '%s' "$out" | grep -qF 'типы не проверяются: формат .hgn закрытый' || return 1
   printf '%s' "$out" | grep -qF 'prompt-cache: entries 2 | RAM 114 MB | диск 1.0 / 64.0 GiB | hits 30 / misses 10' || return 1
-  printf '%s' "$out" | grep -qF 'kv/очередь: reserved 131072 / 524288 позиций' || return 1
+  printf '%s' "$out" | grep -qF 'kv/queue: reserved 131072 / 524288 позиций' || return 1
   printf '%s' "$out" | grep -qF 'gpu-lock' || return 1
   # an empty set — «весов нет» without die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_MODELS="$TMP/h8empty" LCTL_TEST_PATH="$FAUX_HAL:$PATH" \
@@ -301,6 +301,7 @@ wrun_hal() {  # stdout+stderr наружу; env-префикс задан caller
 }
 
 scen_w1h_plain() {
+  : # DBG
   new_stack w1h; fresh_log
   local out rc m1 m2
   out=$(wrun_hal LCTL_FAUX_HAL_HEALTH_BODY="$HALHEALTH" \
@@ -314,31 +315,31 @@ scen_w1h_plain() {
   [ "$(grep -c '/cache' "$FAUXLOG")" = 1 ] || return 1   # резерв max_entries — 1 запрос на сессию (idle-лог без GET /cache)
   grep -q 'podman logs --tail 200 -t' "$FAUXLOG" || return 1   # сид С -t (W3.2.1-D1)
   grep -q 'podman logs -t halogen' "$FAUXLOG" || return 1   # _boot_merge: полный скан без лимита, редукция после (зеркало gufo w38)
-  local e1=$(grep ' \[движок\] ' <<<"$out" | sed -n 1p)
-  printf '%s' "$e1" | grep -q 'аптайм ' || return 1            # от первой -t-метки (пин по presence)
-  printf '%s' "$e1" | grep -qF 'спек mtp+ngram K=7 | ctx 4 × 262 144 ток | kv bf16 (16 бит)' || return 1
-  printf '%s' "$e1" | grep -qF 'кэш-ram 14 из 28 записей · 809 из ~1624 MB | кэш-диск 3.7 / 64.0 GiB' || return 1   # потолок из boot-строки (28×58 MiB)
-  m1=$(grep ' \[метрики\] ' <<<"$out" | sed -n 1p)
-  # tick1: (посл) already alive (a line in the log seed — the «new line»
-  #     gate, not a hold); (средн) — a session, no base → «—»
-  printf '%s' "$m1" | grep -qF 'ген — (средн) · 67.0 (посл) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'prefill — (средн) · 177.8 (посл) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'кэш 30.0k из 67.1k ток из кэша (44.7 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'спек принято 80.0 % · τ 2.3 ток/цикл' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'ttft 1.00 с (средн) · — (окно)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'сген 1.6k ток · принято 67.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # оба кумулятивы (gufo-семантика)
-  printf '%s' "$m1" | grep -qF 'оч 0 из 4 запросов' || return 1
-  m2=$(grep ' \[метрики\] ' <<<"$out" | sed -n 2p)
-  # tick2: (средн) from the Δ counters (the calibration: = Δtokens/Δseconds)
-  printf '%s' "$m2" | grep -qF 'ген 80.0 (средн) · 67.0 (посл) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ400/Δ5.0с
-  printf '%s' "$m2" | grep -qF 'prefill 2000.0 (средн) · 177.8 (посл) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ16000/Δ8с
-  printf '%s' "$m2" | grep -qF 'кэш 46.0k из 99.1k ток из кэша (46.4 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m2" | grep -qF 'принято 83.3 % · τ 2.3 ток/цикл' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # 2040/2450 кумулятив
-  printf '%s' "$m2" | grep -qF 'ttft 1.64 с (средн) · 8.00 с (окно)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ8с/Δ1запр
-  printf '%s' "$m2" | grep -qF 'сген 2.0k ток · принято 99.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m2" | grep -qF 'оч 1 из 4 запросов' || return 1
-  grep -qF 'decode +400 · prefill +16000 (ток/тик) · drafts +400 (черн. ток/тик)' \
-    <<<"$(grep ' \[скорость\] ' <<<"$out" | sed -n 2p)" || return 1   # Δaccepted/prompt/draft
+  local e1=$(grep ' \[engine\] ' <<<"$out" | sed -n 1p)
+  printf '%s' "$e1" | grep -q 'uptime ' || return 1            # от первой -t-метки (пин по presence)
+  printf '%s' "$e1" | grep -qF 'spec mtp+ngram K=7 | ctx 4 × 262 144 tok | kv bf16 (16 bit)' || return 1
+  printf '%s' "$e1" | grep -qF 'cache-ram 14 of 28 entries · 809 of ~1624 MB | cache-disk 3.7 / 64.0 GiB' || return 1   # потолок из boot-строки (28×58 MiB)
+  m1=$(grep ' \[metrics\] ' <<<"$out" | sed -n 1p)
+  # tick1: (last) already alive (a line in the log seed — the «new line»
+  #     gate, not a hold); (avg) — a session, no base → «—»
+  printf '%s' "$m1" | grep -qF 'gen — (avg) · 67.0 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m1" | grep -qF 'prefill — (avg) · 177.8 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m1" | grep -qF 'cache 30.0k of 67.1k tok from cache (44.7 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m1" | grep -qF 'spec accepted 80.0 % · τ 2.3 tok/cycle' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m1" | grep -qF 'ttft 1.00 s (avg) · — (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m1" | grep -qF 'generated 1.6k tok · accepted 67.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # оба кумулятивы (gufo-семантика)
+  printf '%s' "$m1" | grep -qF 'queue 0 of 4 requests' || return 1
+  m2=$(grep ' \[metrics\] ' <<<"$out" | sed -n 2p)
+  # tick2: (avg) from the Δ counters (the calibration: = Δtokens/Δseconds)
+  printf '%s' "$m2" | grep -qF 'gen 80.0 (avg) · 67.0 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ400/Δ5.0с
+  printf '%s' "$m2" | grep -qF 'prefill 2000.0 (avg) · 177.8 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ16000/Δ8с
+  printf '%s' "$m2" | grep -qF 'cache 46.0k of 99.1k tok from cache (46.4 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m2" | grep -qF 'accepted 83.3 % · τ 2.3 tok/cycle' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # 2040/2450 кумулятив
+  printf '%s' "$m2" | grep -qF 'ttft 1.64 s (avg) · 8.00 s (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ8с/Δ1запр
+  printf '%s' "$m2" | grep -qF 'generated 2.0k tok · accepted 99.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m2" | grep -qF 'queue 1 of 4 requests' || return 1
+  grep -qF 'decode +400 · prefill +16000 (tok/tick) · drafts +400 (черн. tok/tick)' \
+    <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 2p)" || return 1   # Δaccepted/prompt/draft
   ! grep -q '?' <<<"$out" || return 1                        # инвариант W3: «?» не существует
   return 0
 }
@@ -349,7 +350,7 @@ scen_w1h_dead() {
   out=$(wrun_hal LCTL_FAUX_CURL_FAILALL=1 \
     LCTL_WATCH_PORT=8080 LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=3); rc=$?
   [ "$rc" = 0 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }
-  [ "$(grep -c 'недоступен' <<<"$out")" = 3 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }   # ровно одна строка на тик
+  [ "$(grep -c 'unreachable' <<<"$out")" = 3 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }   # ровно одна строка на тик
   [ "$(grep -c '/health' "$FAUXLOG")" = 3 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }   # тик = 1 curl (health-first)
   [ "$(grep -c '/metrics' "$FAUXLOG")" = 0 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }  # фейл-фаст: мёртвый health → /metrics не зовётся
   [ "$(grep -c '/cache' "$FAUXLOG")" = 0 ] || { printf '%s' "$out" > /tmp/w1h-dead.out; return 1; }
@@ -378,7 +379,7 @@ scen_w1h_dispatcher() {
     LCTL_WATCH_TICKS=1 \
     bash "$ROOT/lctl" watch --interval 1 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-w1hdisp rc=$rc: $(tail -4 <<<"$out")" >&2; return 1; }
-  printf '%s' "$out" | grep -q ' \[движок\] ' || return 1
+  printf '%s' "$out" | grep -q ' \[engine\] ' || return 1
   return 0
 }
 
@@ -390,8 +391,8 @@ scen_g3h_cmp_ref() {
   [[ "$v" == 'WARN: метка 3.2s — референс не снят (EXP-007)' ]] || return 1
   v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "3.20" "3.00"') || return 1
   [[ "$v" == 'PASS: метка 3.2s (референс 3.0s)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "4.50" "3.00" "проверь кэш"') || return 1
-  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь кэш)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "4.50" "3.00" "проверь cache"') || return 1
+  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь cache)' ]] || return 1
   return 0
 }
 
@@ -439,11 +440,11 @@ halogen_scenarios() {
   if scen_h3_compose; then ok "H3: compose-золотой — name: halogen, env-литералы (CHECKPOINT/MODEL_ID/KV_SLOTS), порт 11435:11435, /models:ro, vision off→пусто/on→\"1\" (файл на диске), детерминизм, target-каталог (этап 8)"; else bad "H3 compose-рендер"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
   if scen_h4_env; then ok "H4: env-рендер — LCTL_* канон + HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi
   if scen_h5_health; then ok "H5: health-диалект — engine_health_ok (пустое тело = отказ), route-info из /health+/v1/models+/slots (версия/slots/ctx/vision/модальности), не-ответ → warn, hline+JSON"; else bad "H5 health"; [ -n "$_d" ] && scen_h5_health 2>&1 | tail -25 >&2; fi
-  if scen_h6_smoke; then ok "H6: смоук — модель из канона (HALOGEN_MODEL_ID эхо), vision off → 5 запросов, vision on → 6-й с image_url (parity w43), SMOKE: OK"; else bad "H6 смоук"; fi
+  if scen_h6_smoke; then ok "H6: смоук — модель из канона (HALOGEN_MODEL_ID эхо), vision off → 5 requests, vision on → 6-й с image_url (parity w43), SMOKE: OK"; else bad "H6 смоук"; fi
   if scen_h7_bench; then ok "B1/B2 (Ф3): bench — модель из канона-константы; extras — /metrics снапшот + ROUTE_* с производными (cache 75.0, draft 80.0, kv 25.0), curl в журнале"; else bad "B1/B2 bench"; [ -n "$_d" ] && scen_h7_bench 2>&1 | tail -20 >&2; fi
-  if scen_h8_doctor; then ok "D1 (Ф3): doctor — sha-инвентарь (PASS/НЕТ), честные типы .hgn, prompt-cache live (/metrics: entries/RAM/диск 1.0/64.0/hits), kv/очередь, gpu-lock, пустой сет без die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
-  if scen_w1h_plain; then ok "W1h (Ф3b, калибровка): панель plain ×3 тика — движок (mtp+ngram K=7, кэш-ram N из 28 записей·резерв из /cache 1 раз на сессию, гейджи из /metrics), метрики тик1 (посл) живые из req-строки (ген 67.0/префилл 177.8/τ 2.3/кэш 44.7 %/ttft кумулятив 1.00с), тик2 (средн) из Δ-счётчиков (80.0/2000.0/кэш 46.4 %/ttft окно 8.00с/сген 400), пульсы decode+400/prefill+16000/drafts+400 (черн. ток/тик), «?» нет"; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
-  if scen_w1h_dead; then ok "W1h dead — ровно 3 строки «недоступен», без traceback"; else bad "W1h dead"; fi
+  if scen_h8_doctor; then ok "D1 (Ф3): doctor — sha-инвентарь (PASS/НЕТ), честные типы .hgn, prompt-cache live (/metrics: entries/RAM/диск 1.0/64.0/hits), kv/queue, gpu-lock, пустой сет без die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
+  if scen_w1h_plain; then ok "W1h (Ф3b, калибровка): панель plain ×3 тика — движок (mtp+ngram K=7, cache-ram N из 28 entries·резерв из /cache 1 раз на сессию, гейджи из /metrics), метрики тик1 (last) живые из req-строки (gen 67.0/префилл 177.8/τ 2.3/cache 44.7 %/ttft кумулятив 1.00с), тик2 (avg) из Δ-счётчиков (80.0/2000.0/cache 46.4 %/ttft окно 8.00с/generated 400), пульсы decode+400/prefill+16000/drafts+400 (черн. tok/tick), «?» нет"; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
+  if scen_w1h_dead; then ok "W1h dead — ровно 3 строки «unreachable», без traceback"; else bad "W1h dead"; fi
   if scen_w1h_selfcheck; then ok "W1h selfcheck — каркас 104/104 + движковая 43/43"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h диспетчер — lctl watch exec'ает панель (ENGINE_WATCH_TUI, engine_watch_env → PYTHONPATH каркаса), стрим rc 0"; else bad "W1h диспетчер"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
   if scen_g3h_cmp_ref; then ok "G3h (Ф3c): cmp_ref halogen — неснятый референс → WARN, окно ±25% → PASS, регрессия → WARN+hint"; else bad "G3h cmp_ref"; fi

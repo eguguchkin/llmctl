@@ -6,7 +6,7 @@
   "gen_last": 17.02,
   "kv_pct": 0,
   "kv_peak": 25277,
-  "metrics_note": "cumulative counters since server start; производные «средн» — Σтокены/Σвремя прогона (ratio-of-sums)",
+  "metrics_note": "cumulative counters since server start; derived 'avg' — Σтокены/Σвремя прогона (ratio-of-sums)",
   "prefill_avg": 501.25,
   "prefill_last": 63.62,
   "q_def": 0,

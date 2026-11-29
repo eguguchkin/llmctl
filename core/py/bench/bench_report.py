@@ -3,7 +3,7 @@
 #   bench_run.py + env-шапки. ДЕТЕРМИНИРОВАН: дата — B_TS из env (не часы
 #   python), любые входы → байт-в-байт тот же отчёт (снапшот-тест батареи по
 #   golden-фикстуре). Секции: соло-декод (канон-фикстура), проза, сессия 15
-#   ходов + follow-up-кэш, параллельная нагрузка, движковые метрики адаптера
+#   ходов + follow-up-cache, параллельная нагрузка, движковые метрики адаптера
 #   (extras.json), вывод. Отчёт — только числа из usage/wall/timings: никаких
 #   выдуманных полей и никакой интерпретации роута (ярлыки FIFO/slots знает
 #   адаптер/человек). Отсутствующий JSONL сценария → «не выполнен» (частичный
@@ -162,8 +162,8 @@ def reuse_of(timings):
 
 def scen_session(runs_dir, brief_parts):
     # Секция 3: сессия (строка на ход, prompt_ms/reuse — из timings verbatim)
-    # + follow-up-кэш (turn1/turn2/reuse).
-    head = "## 3. Агентская сессия (15 ходов) + follow-up-кэш\n"
+    # + follow-up-cache (turn1/turn2/reuse).
+    head = "## 3. Агентская сессия (15 ходов) + follow-up-cache\n"
     rows, _ = run_rows(load("session", runs_dir))
     if not file_exists("session", runs_dir):
         body = "не выполнен\n"
@@ -224,9 +224,9 @@ def scen_parallel(runs_dir, solo_med, brief_parts):
 
 
 def scen_extras(runs_dir):
-    # Секция «Движковые метрики (адаптер)»: extras.json одной JSON-строки
+    # Секция «Engine metrics (adapter)»: extras.json одной JSON-строки
     # → «ключ: значение» по порядку; нет хука/файла → честная пометка.
-    head = "## Движковые метрики (адаптер)\n"
+    head = "## Engine metrics (adapter)\n"
     if not os.path.exists(os.path.join(runs_dir, "extras.json")):
         return head + "\n- не предусмотрено адаптером\n"
     data = extras_data(runs_dir)

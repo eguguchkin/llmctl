@@ -19,7 +19,7 @@
 #   cur_profile/engine_model_set/inventory (the adapter). An unavailable
 #   /metrics → a degradation line, not a refusal (doctor is a report).
 #
-# @stdout string   # the «веса»/«типы»/«кэш»/gpu-lock sections
+# @stdout string   # the «веса»/«типы»/«cache»/gpu-lock sections
 # @returns integer # always 0
 engine_doctor() {
   local prof set_name dir m cache_dir cache_b
@@ -50,7 +50,7 @@ engine_doctor() {
       "$(awk -v n="halogen:cache_misses_total" '$1 == n {print $2; exit}' <<<"$m")" \
       "$(awk -v n="halogen:cache_prompt_tokens_saved_total" '$1 == n {print $2; exit}' <<<"$m")" \
       "$(awk -v n="halogen:cache_evicted_total" '$1 == n {print $2; exit}' <<<"$m")"
-    printf 'kv/очередь: reserved %s / %s позиций | ждут места %s | очередь: ждавших %s, longest %s s, ушли %s\n' \
+    printf 'kv/queue: reserved %s / %s позиций | ждут места %s | queue: ждавших %s, longest %s s, ушли %s\n' \
       "$(awk -v n="halogen:kv_pool_reserved_tokens" '$1 == n {print $2; exit}' <<<"$m")" \
       "$(awk -v n="halogen:kv_pool_positions" '$1 == n {print $2; exit}' <<<"$m")" \
       "$(awk -v n="halogen:kv_pool_waiting_for_room" '$1 == n {print $2; exit}' <<<"$m")" \
@@ -58,7 +58,7 @@ engine_doctor() {
       "$(awk -v n="halogen:queue_wait_longest_seconds" '$1 == n {print $2; exit}' <<<"$m")" \
       "$(awk -v n="halogen:queue_gave_up_total" '$1 == n {print $2; exit}' <<<"$m")"
   else
-    echo "/metrics недоступен (сервер не отвечает — смотри 'lctl logs')"
+    echo "/metrics unreachable (сервер не отвечает — смотри 'lctl logs')"
   fi
   local names
   names=$(podman ps --format '{{.Names}}' 2>/dev/null || true)

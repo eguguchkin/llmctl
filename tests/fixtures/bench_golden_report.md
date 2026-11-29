@@ -22,7 +22,7 @@
 
 медиана: wall 2.00с | decode 25.00 tok/s (по 1 прогонам)
 
-## 3. Агентская сессия (15 ходов) + follow-up-кэш
+## 3. Агентская сессия (15 ходов) + follow-up-cache
 
 | ход | wall,с | prompt | completion | tok/s | prompt_ms* | reuse* |
 |---|---|---|---|---|---|---|
@@ -54,7 +54,7 @@ follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn
 | 2 | 4.00 | 240 | 60.00 | 150% | 3.90, 4.00 |
 | 4 | 5.00 | 400 | 80.00 | 200% | 4.80, 4.90, 5.00, 5.00 |
 
-## Движковые метрики (адаптер)
+## Engine metrics (adapter)
 
 - metrics_note: cumulative since server start
 - gen_avg: 20.0

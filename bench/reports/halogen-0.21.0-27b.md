@@ -21,7 +21,7 @@
 
 медиана: wall 12.94с | decode 30.92 tok/s (по 1 прогонам)
 
-## 3. Агентская сессия (15 ходов) + follow-up-кэш
+## 3. Агентская сессия (15 ходов) + follow-up-cache
 
 | ход | wall,с | prompt | completion | tok/s | prompt_ms* | reuse* |
 |---|---|---|---|---|---|---|
@@ -53,7 +53,7 @@ follow-up 25k (turn 1 = a guaranteed cache miss, the per-run nonce prefix): turn
 | 2 | 10.36 | 456 | 44.04 | 62% | 10.35, 3.74 |
 | 4 | 13.85 | 912 | 65.86 | 93% | 13.85, 7.08, 13.68, 6.53 |
 
-## Движковые метрики (адаптер)
+## Engine metrics (adapter)
 
 - metrics_note: halogen /metrics — кумулятивные счётчики с старта сервера
 - route_spec: halogen 0.21.0
