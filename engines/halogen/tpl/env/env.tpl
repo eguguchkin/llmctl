@@ -1,8 +1,9 @@
-# lctl (генерируется при каждом start; ручные правки не переживают start —
-# тонкие настройки: реестр профилей profiles.sh адаптера)
-# канон ядра (пишет core write_env) — HALOGEN_*-ключи инертные display-значения
-# (compose halogen читает rendered-литералы из compose.yml; .env-интерполяций
-# нет; конфиг движка — env контейнера, рендерится stack_files.sh)
+# lctl (generated at every start; manual edits do not survive a start —
+# the fine tuning: the adapter's profiles.sh registry)
+# the core canon (written by core write_env) — the HALOGEN_* keys are inert
+# display values (the halogen compose reads the rendered literals from
+# compose.yml; no .env interpolation; the engine config — the container env,
+# rendered by stack_files.sh)
 LCTL_ENGINE=__ENGINE__
 LCTL_PROFILE=__PROFILE__
 LCTL_MODEL=__MODEL__

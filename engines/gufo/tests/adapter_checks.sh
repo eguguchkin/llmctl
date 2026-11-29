@@ -51,7 +51,7 @@ scen_g0_registry() {
   [ "$out" = "27b" ] || return 1
   # 27b — all 9 fields (w43-vision: field 2 carries the mmproj, field 9 — @MMPROJ@)
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field 27b 1)|$(profile_field 27b 2)|$(profile_field 27b 3)|$(profile_field 27b 4)|$(profile_field 27b 5)|$(profile_field 27b 6)|$(profile_field 27b 7)|$(profile_field 27b 8)|$(profile_field 27b 9)"') || return 1
-  [ "$out" = "qwen3.8-27b-IQ4_XS-pure.gguf|qwen3.8-27b-IQ4_XS-pure.gguf mmproj-BF16.gguf|Qwen3.8-27B-DFlash2-Q4_K_M.gguf|56|solo DFlash2 (максимум соло-скорости)|1|262144|12884901888/68719476736|--speculative dflash2 --dflash-model @DRAFT@ --mmproj @MMPROJ@ --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts" ] || return 1
+  [ "$out" = "qwen3.8-27b-IQ4_XS-pure.gguf|qwen3.8-27b-IQ4_XS-pure.gguf mmproj-BF16.gguf|Qwen3.8-27B-DFlash2-Q4_K_M.gguf|56|solo DFlash2 (the maximum solo speed)|1|262144|12884901888/68719476736|--speculative dflash2 --dflash-model @DRAFT@ --mmproj @MMPROJ@ --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts" ] || return 1
   # 27b-parallel — the key fields
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field 27b-parallel 6)|$(profile_field 27b-parallel 7)|$(profile_field 27b-parallel 8)"') || return 1
   [ "$out" = "2|210000|12884901888/68719476736" ] || return 1

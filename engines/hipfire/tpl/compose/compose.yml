@@ -22,9 +22,9 @@ x-hipfire-engine: &hipfire-engine
     - ROCR_VISIBLE_DEVICES
   volumes:
     - ${HIPFIRE_MODELS_PATH:-hipfire-models}:/home/hipfire/.hipfire/models
-    # state dirs of the active profile (этап 7: явные bind; HIPFIRE_STATE_DIR
+     # state dirs of the active profile (stage 7: explicit binds; HIPFIRE_STATE_DIR
     # written to .env at install/use; the default guards against hand-editing .env)
-    - ${HIPFIRE_STATE_DIR}/config:/home/hipfire/.hipfire      # путь из env.tpl (__STATE_DIR__); no fallback on purpose — a broken render must fail loudly
+    - ${HIPFIRE_STATE_DIR}/config:/home/hipfire/.hipfire      # the path from env.tpl (__STATE_DIR__); no fallback on purpose — a broken render must fail loudly
     - ${HIPFIRE_STATE_DIR}/kernel:/var/cache/hipfire
 
 services:
@@ -42,8 +42,9 @@ services:
       hipfire-init:
         condition: service_completed_successfully
     ports:
-      # bind: the canonical env model LCTL_BIND (.env стека, the core default 0.0.0.0;
-      # OPS1 GO 2026-11-24 — LAN без ключа); interp делает podman-compose
+      # bind: the canonical env model LCTL_BIND (the stack .env, the core default
+      # 0.0.0.0; the OPS1 GO 2026-11-24 — LAN without a key); the interp is
+      # podman-compose's
       - ${LCTL_BIND:-0.0.0.0}:${HIPFIRE_PORT:-11435}:11435
     healthcheck:
       test:
