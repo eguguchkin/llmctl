@@ -69,7 +69,7 @@ free_disk_gib() {
 }
 
 # Purpose: the download work unit — fetch one file with a pre-flight
-#   «нужно X GiB (остаток), свободно Y Gi» BEFORE the traffic, with curl
+ #   "need X GiB (left), free Y Gi" BEFORE the traffic, with curl
 #   resuming (-C - .part resume) and a sha256 verification after.
 #   MIRROR-FIRST (4.1-F1): a non-empty LCTL_MIRROR_BASE (the fallback
 #   GFCTL_MIRROR_BASE fallback — kept for back-compat) → the first attempt fetches
@@ -87,7 +87,7 @@ download_file() {
   local part="$dest.part" attempt remaining psz need_gib have_gib ok got
   local mirror="${LCTL_MIRROR_BASE:-${GFCTL_MIRROR_BASE:-}}" try_url mrc http_code pre_size
   if [ -f "$dest" ] && [ "$(stat -L -c %s "$dest")" = "$size" ]; then
-    echo "SKIP: $(basename "$dest") (размер совпал — честный sha-статус даёт: lctl doctor)"
+    echo "SKIP: $(basename "$dest") (the size matched — the honest sha status comes from: lctl doctor)"
     return 0
   fi
   remaining="$size"
@@ -101,44 +101,44 @@ download_file() {
     # tail; a corrupt «full» .part will catch a SHA-MISMATCH and be
     # removed.
     if [ "$psz" = "$size" ]; then
-      log "локальный $(basename "$part") уже полного размера ($size B) — сеть не нужна"
+      log "the local $(basename "$part") is already the full size ($size B) — no network needed"
       ok=1
     fi
     if [ "$psz" -gt "$size" ]; then
-      warn "$(basename "$part") БОЛЬШЕ пин-размера ($psz B > $size B) — докачка не завершится корректно (сервер может проигнорировать диапазон): SHA-арбитраж отбросит .part и модель перекачается; практический исход один — удали .part руками (rm \"$part\") и повтори"
+      warn "$(basename "$part") is BIGGER than the pin size ($psz B > $size B) — the resume will not complete correctly (the server may ignore the range): the SHA arbitration will drop the .part and the model re-downloads; the practical outcome is the same — remove the .part by hand (rm \"$part\") and retry"
     fi
   fi
   need_gib=$(awk -v b="$remaining" 'BEGIN{printf "%.1f", b/1073741824}')
   have_gib=$(free_disk_gib "$(dirname "$dest")")
-  echo "нужно ${need_gib} GiB (остаток), свободно ${have_gib} GiB"
+  echo "need ${need_gib} GiB (left), free ${have_gib} GiB"
   if awk -v a="$need_gib" -v b="$have_gib" 'BEGIN{exit !(a>b)}'; then
-    warn "мало места: нужно ${need_gib} GiB, свободно ${have_gib} GiB — отказ ДО трафика"
+    warn "low disk: need ${need_gib} GiB, free ${have_gib} GiB — refusing BEFORE the traffic"
     return 1
   fi
   if [ -z "$ok" ]; then
     for attempt in 1 2 3; do
       if [ -n "$mirror" ] && [ "$attempt" = 1 ]; then
         try_url="$mirror/$(basename "$dest")"
-        log "качаю (попытка 1/3, зеркало): $(basename "$dest") ← $try_url"
+        log "downloading (attempt 1/3, mirror): $(basename "$dest") ← $try_url"
         pre_size=$(stat -c %s "$part" 2>/dev/null || echo 0)
         mrc=0; http_code=$(curl -sSL -C - --connect-timeout 10 -o "$part" -w '%{http_code}' "$try_url") || mrc=$?
         if [ "$mrc" = 0 ]; then
           case "$http_code" in
-            2*|000) log "зеркало ответило годным файлом (http ${http_code:-?})"; ok=1; break ;;
-            *)      mrc=1 ;;   # rc 0, но http ≥400 (или пустой) — фоллбэк
+            2*|000) log "the mirror answered with a good file (http ${http_code:-?})"; ok=1; break ;;
+            *)      mrc=1 ;;   # rc 0 but http ≥400 (or empty) — the fallback
           esac
         fi
         # a corrupt/partial mirror tail must not break the pin URL's resume
         if [ "$pre_size" -gt 0 ]; then truncate -s "$pre_size" "$part" 2>/dev/null || true; else rm -f "$part"; fi
-        warn "зеркало не ответило годным файлом (rc=$mrc, http=${http_code:-?}) — фоллбэк на пин-URL"
+        warn "the mirror did not answer with a good file (rc=$mrc, http=${http_code:-?}) — falling back to the pin URL"
       fi
-      log "качаю (попытка $attempt/3): $(basename "$dest") ← $url"
+      log "downloading (attempt $attempt/3): $(basename "$dest") ← $url"
       if curl -sSL -C - --retry 4 --retry-delay 5 --connect-timeout 20 -o "$part" "$url"; then ok=1; break; fi
       [ "$attempt" -lt 3 ] && sleep 15
     done
   fi
   if [ -z "$ok" ]; then
-    warn "скачивание не удалось за 3 попытки — $part сохранён для докачки"
+    warn "the download failed after 3 attempts — $part kept for the resume"
     return 1
   fi
   mv -f "$part" "$dest"
@@ -148,7 +148,7 @@ download_file() {
     return 0
   fi
   rm -f "$dest" "$part"
-  warn "SHA-MISMATCH: $(basename "$dest") удалён (источник изменился или файл битый) — перекачай: lctl pull $ENGINE <профиль>"
+  warn "SHA-MISMATCH: $(basename "$dest") removed (the source changed or the file is broken) — re-download: lctl pull $ENGINE <profile>"
   return 1
 }
 
@@ -177,13 +177,13 @@ engine_pull_model() {
       if [ "$pf" = "$f" ]; then found=1; break 2; fi
     done < <(weights_for "$set_name") || true
   done
-  [ -n "$found" ] || die "engine_pull_model: файл '$f' не найден в таблицах пинов gufo"
-  log "тяну модель $f (сет $set_name)"
+  [ -n "$found" ] || die "engine_pull_model: file '$f' not found in the gufo pin tables"
+  log "pulling model $f (set $set_name)"
   download_file "$url" "$MODELS_DIR/$f" "$size" "$sha"
 }
 
-# Purpose: an honest set inventory — line by line «файл | size-пин B |
-#   статус» (present, size OK, sha OK / sha ✗ / SIZE ≠ / MISSING) + the
+ # Purpose: an honest set inventory — line by line "file | size-pin B |
+#   status" (present, size OK, sha OK / sha ✗ / SIZE ≠ / MISSING) + the
 #   unfinished .part lines. The sha is recomputed ALWAYS on a matched size
 #   (stateless honesty, ~10 s for 27b, ~40 s for flash on NVMe). A 1:1
 #   inventory port.
@@ -201,27 +201,27 @@ inventory() {
       if [ "$actual" = "$size" ]; then
         got=$(sha256sum "$dir/$f" 2>/dev/null | awk '{print $1}' || true)
         if [ "$got" = "$sha" ]; then
-          status="есть, размер OK, sha OK"
+          status="present, size OK, sha OK"
         else
-          status="есть, размер OK, sha ✗ (перекачай: lctl pull $ENGINE <профиль>)"
+          status="present, size OK, sha ✗ (re-download: lctl pull $ENGINE <profile>)"
         fi
       else
-        status="есть, РАЗМЕР ≠ (факт ${actual} B)"
+        status="present, SIZE ≠ (actual ${actual} B)"
       fi
     else
-      status="НЕТ"
+      status="MISSING"
     fi
     printf '%s | %s B | %s\n' "$f" "$size" "$status"
   done < <(weights_for "$set")
   for part in "$dir"/*.part; do
     [ -e "$part" ] || continue
     psz=$(stat -c %s "$part" 2>/dev/null || echo 0)
-    awk -v p="$(basename "$part")" -v b="$psz" 'BEGIN{printf "%s | — | незавершённый .part: %.1f GiB\n", p, b/1073741824}'
+    awk -v p="$(basename "$part")" -v b="$psz" 'BEGIN{printf "%s | — | an unfinished .part: %.1f GiB\n", p, b/1073741824}'
   done
   return 0
 }
 
-# Purpose: the set's pin sizes sum in bytes (for doctor's «нужно X GiB»).
+ # Purpose: the set's pin sizes sum in bytes (for doctor's "need X GiB").
 #   A 1:1 set_total_bytes port.
 #
 # @param 1: weight_set      # the set dir
@@ -259,12 +259,12 @@ check_types() {
     fi
   done < <(weights_for "$set")
   if [ "$any" = 0 ]; then
-    die "нечего проверять — веса сета $set не скачаны ($dir)"
+    die "nothing to check — the weights of set $set are not downloaded ($dir)"
   fi
   if [ "$red" = 1 ] || [ "$err" = 1 ]; then
-    echo "КРАСНЫЙ — не загрузится (FFN низкобитные IQ/BF16/MXFP4/неизвестные; SPEC §5)"
+    echo "RED — will not load (low-bit FFN IQ/BF16/MXFP4/unknown; SPEC §5)"
     return 1
   fi
-  echo "зелёный — сет $set можно грузить"
+  echo "green — set $set is loadable"
   return 0
 }

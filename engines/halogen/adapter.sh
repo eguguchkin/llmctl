@@ -16,7 +16,7 @@ ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
 ENGINE_VERSION=0.21.0                          # the ghcr tag (bumped 0.20.7→0.21.0 on 2026-11-27; the 0.20.7 facts: the concurrency mode default, drafter-r2-ht4 — to be re-verified live); the bench report name
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:${ENGINE_VERSION}}"
-ENGINE_PORT_DEFAULT=11435                      # the Round 6 «единый порт» — as gufo/hipfire: a LAN client keeps one base_url across switch
+ENGINE_PORT_DEFAULT=11435                       # the Round 6 "single port" — as gufo/hipfire: a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=halogen_halogen_1             # <project>_<service>_<n> podman-compose (the halogen project, the halogen service)
 ENGINE_POD=pod_halogen                         # the pristine check (with --in-pod false no pod is created — the gufo parity)
 ENGINE_PROJECT=halogen                         # the `name: halogen` pin in the golden (exclusive with the other engines)
@@ -26,9 +26,9 @@ ENGINE_COMPOSE_FILES=( -f compose.yml )        # one file — rendered by engine
 # (EXP-002) — the same global as gufo's (fix:in-pod).
 ENGINE_COMPOSE_EXTRA_ARGS=( --in-pod false )
 ENGINE_ENV_TEMPLATE="$ADAPTER_DIR/tpl/env/env.tpl"   # the root .env template (the §4 canon)
-ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch.py"   # (Ф3b) the watch python panel on the watch_frame frame
+ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch.py"   # (F3b) the watch python panel on the watch_frame frame
 ENGINE_MEMLOCK=1318060032                      # the same GPU-memlock limit as gufo/hipfire (ROCm/KFD, the core's limits.d)
-# To verify by the first window (the Ф2 plan 2026-11-25): Window Ф2
+# To verify by the first window (the F2 plan 2026-11-25): Window F2
 # (2026-11-26): «out of memory» is a FALSE POSITIVE: a normal start line of
 # oom_score_adj contains «if the host runs out of memory». The engine
 # shrinks the pool itself (KV_POOL_FIT), the fatal dialect is refuse/fatal.
@@ -37,7 +37,7 @@ ENGINE_HEALTH_PATH=/health                     # halogen has /health (the core d
 # The smoke reasoning-contract dialect (the core takes
 # ${ENGINE_SMOKE_REASONING:-off}): halogen's reasoning_effort values =
 # high|low|max|medium|minimal|none|xhigh — «off» is invalid (a 400 on every
-# smoke request; caught by window Ф2), «none» = no thinking.
+# smoke request; caught by window F2), "none" = no thinking.
 ENGINE_SMOKE_REASONING=none
 
 # The API model canon (the canon-ID contract of 2026-11-25: switching
@@ -49,7 +49,7 @@ HALOGEN_MODEL_CANON="qwen3.8-flash-next"
 # Purpose: the profile's model set dir name — isolation from the gufo-flash
 #   gguf set (the same .hgn names do not collide, but we do not mix sets:
 #   the server mounts only its own dir). An underscore, not a hyphen: the
-#   set name is an indirect name of the bash pin table (set_<сет>,
+ #   set name is an indirect name of the bash pin table (set_<setname>,
 #   weights_for).
 #
 # @param 1: string        # the profile id (unknown → the halogen_flash set)
@@ -84,7 +84,7 @@ source "$ADAPTER_DIR/health.sh"        # engine_health_ok/engine_smoke/engine_ch
 source "$ADAPTER_DIR/doctor.sh"        # engine_doctor (the inventory/.hgn types honestly/the prompt cache/the gpu-lock)
 source "$ADAPTER_DIR/bench.sh"         # engine_bench_model (the canon) + engine_bench_extras (a /metrics snapshot)
 
-source "$ADAPTER_DIR/agentcheck.sh"     # cmp_ref + engine_agent_check (Ф3c)
+source "$ADAPTER_DIR/agentcheck.sh"     # cmp_ref + engine_agent_check (F3c)
 
 # Purpose: the env add-on for cmd_watch (the core execs ENGINE_WATCH_TUI):
 #   the halogen panel imports the core/py/watch frame — its path

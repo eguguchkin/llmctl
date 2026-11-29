@@ -128,7 +128,7 @@ engine_apply_profile() {
       # not reset explicitly, flash silently loses lanes → serial. The root
       # of the 2026-11-09 «lanes mystery»: not a moving tag but a leftover
       # nonexact=true from 27b-single.
-      if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi  # 12 GiB: a full 262K snapshot is 8.78 GiB + a margin (Э-3 §4.2)
+      if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi  # 12 GiB: a full 262K snapshot is 8.78 GiB + a margin (E-3 §4.2)
       ;;
     *)  # 27b (default)
       if ! cfgset speculation.dflash on; then failed="$failed speculation.dflash"; fi
@@ -142,7 +142,7 @@ engine_apply_profile() {
       ;;
   esac
   if [ -n "$failed" ]; then
-    warn "cfgset: отказ ключей:$failed — the engine may have applied the config partially (continuing)"
+    warn "cfgset: key refusals:$failed — the engine may have applied the config partially (continuing)"
     return 1
   fi
 }

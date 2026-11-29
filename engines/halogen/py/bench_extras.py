@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Purpose: a snapshot of the halogen /metrics → ONE JSON line for the
-#   engine_bench_extras hook (Ф3, the stage-7 §Additions contract): the
+#   engine_bench_extras hook (F3, the stage-7 §Additions contract): the
 #   cumulative halogen:* counters + the derivatives (cache hit_pct, spec
 #   accept_pct, kv reserved_pct) + ROUTE_* (env set by the hook from
 #   halogen_route_info). The key order is fixed → the bench report section
@@ -70,7 +70,7 @@ def _cache_hit_pct(m):
 
 m = parse_metrics(sys.stdin.read())
 out = {
-    "metrics_note": "halogen /metrics — кумулятивные счётчики с старта сервера",
+    "metrics_note": "halogen /metrics — cumulative counters since the server start",
     "route_spec": os.environ.get("ROUTE_SPEC") or None,
     "slots": int(os.environ["ROUTE_SESSIONS"]) if os.environ.get("ROUTE_SESSIONS", "").isdigit() else None,
     "context": int(os.environ["ROUTE_CTX"]) if os.environ.get("ROUTE_CTX", "").isdigit() else None,

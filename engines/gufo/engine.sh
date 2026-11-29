@@ -54,7 +54,7 @@ gufo_write_canon() {
 #   + a WARN, the ladder STOPS (the 2.1-F4 insurance; the engine does NOT
 #   truncate — F21). A success/fact → gufo_write_canon + rc 0. A failure of
 #   the WHOLE ladder → the attempts table (the journal) to stderr + die
-#   «это тоже результат» (OQ-2: loud, NOT the rc 1 «partial key refusal»
+#   "this too is a result" (OQ-2: loud, NOT the rc 1 "partial key refusal"
 #   branch).
 #
 # Side effects: mkdir -p $LOG_DIR; the attempts journal
@@ -81,7 +81,7 @@ gufo_probe() {
   local journal="$LOG_DIR/probe-$prof-$sessions.log"
   : > "$journal"
   for step in $ladder; do
-    printf '%s\n' "ступень $step: попытка загрузки (sessions $sessions)" | tee -a "$journal"
+    printf '%s\n' "step $step: a load attempt (sessions $sessions)" | tee -a "$journal"
     gufo_render_compose "$prof" "$step"
     compose up -d --force-recreate 2>&1 | tail -2
     if gufo_wait_load 180; then
@@ -89,35 +89,35 @@ gufo_probe() {
       if [ -n "$ROUTE_CTX" ] && [ "$ROUTE_CTX" != "$step" ]; then
         # 2.1-F4 — the «canon = fact» insurance: the fact IS the server's
         # actual state; we do not continue with the bigger steps
-        printf '%s\n' "ступень $step: движок поднял фактический $ROUTE_CTX — принимаю факт" | tee -a "$journal"
-        warn "probe: заказан контекст $step, сервер поднялся на $ROUTE_CTX — расхождение заказа с фактом; движок урезаний НЕ делает (F21: только валидация с явным отказом) — типичная причина: на машине старый код диспетчера, обнови дерево (git pull клона); канон $ROUTE_CTX, большие ступени лестницы не продолжаю"
+        printf '%s\n' "step $step: the engine came up with the actual $ROUTE_CTX — accepting the fact" | tee -a "$journal"
+        warn "probe: requested context $step, the server came up at $ROUTE_CTX — the request diverges from the fact; the engine does NOT downsize (F21: only validation with an explicit refusal) — a typical cause: the machine runs an old dispatcher, update the tree (git pull of the clone); canon $ROUTE_CTX, not continuing with the bigger ladder steps"
         gufo_write_canon "$prof" "$ROUTE_CTX"
         return 0
       fi
       gufo_write_canon "$prof" "$step"
-      printf '%s\n' "ступень $step: OK — канон" | tee -a "$journal"
+      printf '%s\n' "step $step: OK — canon" | tee -a "$journal"
       return 0
     fi
     if podman logs "$CONTAINER" 2>&1 | grep -q 'load_failed'; then
-      verdict="load_failed (admission/отказ загрузки)"
+      verdict="load_failed (admission/load refusal)"
     else
-      verdict="таймаут 180с"
+      verdict="timeout 180s"
     fi
-    printf '%s\n' "ступень $step: ОТКАЗ — $verdict" | tee -a "$journal"
+    printf '%s\n' "step $step: REFUSED — $verdict" | tee -a "$journal"
     # the admission numbers/failure cause live in the engine log — a tail
     # into the journal, otherwise the next attempt overwrites the container
     # log and the numbers are lost
-    podman logs --tail 12 "$CONTAINER" 2>&1 | sed 's/^/  лог: /' >> "$journal" || true
+    podman logs --tail 12 "$CONTAINER" 2>&1 | sed 's/^/  log: /' >> "$journal" || true
   done
-  echo "попытки probe (журнал: $journal):" >&2
+  echo "probe attempts (journal: $journal):" >&2
   sed 's/^/  /' "$journal" >&2
-  die "probe: все ступени лестницы отказали (профиль $prof × sessions $sessions) — это тоже результат (PLAN); задай контекст вручную: env LCTL_CONTEXT не предусмотрен — добавь ступень в probe_ladder_$prof (engines/gufo/profiles.sh) или ослабь admission движка"
+  die "probe: all the ladder steps refused (profile $prof × sessions $sessions) — this too is a result (PLAN); set the context manually: env LCTL_CONTEXT is not provided — add a step to probe_ladder_$prof (engines/gufo/profiles.sh) or relax the engine admission"
 }
 
 # Purpose: the engine_apply_profile hook (contract §2.3; the gufo version is
 #   a context resolver, gufo has no cfgset): a ladder exists AND no canon-env
 #   pair AND the server is not healthy (no load_completed in the log) → a
-#   ladder probe; a canon exists → «probe пропущен»; single/healthy → the
+#   ladder probe; a canon exists → "probe skipped"; single/healthy → the
 #   table's field 7. Then a canon.env upsert and a compose re-render for the
 #   final context (the core does the final --force-recreate right after).
 #
@@ -128,7 +128,7 @@ gufo_probe() {
 # Limitations/assumptions: prof — a canonical id (the resolve_profile
 #   normalization at the caller). A full probe failure → die (exit 1) — a
 #   loud result, not a silent rc 1 (OQ-2). A healthy server is not disturbed
-#   by the probe (the install parity: «healthy — recreate не нужен»);
+#   by the probe (the install parity: "healthy — no recreate needed");
 #   sessions — the LCTL_SESSIONS env (OQ-1) or the table's field 6.
 #
 # @param 1: string   # the canonical profile id
@@ -142,11 +142,11 @@ engine_apply_profile() {
   parse_route < <(podman logs "$CONTAINER" 2>&1)
   [ -n "$ROUTE_SPEC" ] && healthy=1
   if [ "$healthy" = 0 ] && [ -n "$ladder" ] && [ "$ladder" != "-" ] && [ -z "$ctx" ]; then
-    log "gufo: канона пары нет ($prof × $sessions) — probe-подбор по лестнице: $ladder"
+    log "gufo: no pair canon ($prof × $sessions) — probing the ladder: $ladder"
     gufo_probe "$prof" "$sessions" "$ladder" || return 1
     ctx=$(gufo_canon_context "$prof")
   elif [ -n "$ctx" ]; then
-    log "gufo: канон пары ($prof × $sessions): context $ctx — probe пропущен"
+    log "gufo: the pair canon ($prof × $sessions): context $ctx — probe skipped"
   else
     ctx=$(profile_field "$prof" 7)
   fi

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# ── halogen: agent-check (Ф3c; a mirror of engines/gufo/agentcheck.sh @ 92b9dcc:
+# ── halogen: agent-check (F3c; a mirror of engines/gufo/agentcheck.sh @ 92b9dcc:
 #    the dialect points — parse_route from /health (not from the log:
 #    halogen has no load_completed), the reuse verdict by cache_n (the
 #    component_cache.reuse field is absent from halogen's response body),

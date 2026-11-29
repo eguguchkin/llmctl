@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# ── halogen: the bench hooks (Ф3; the §stage-7-Additions adapter-contract) ──
+# ── halogen: the bench hooks (F3; the §stage-7-Additions adapter-contract) ──
 # 1) engine_bench_model — the model id for the bench API requests: the
 #    adapter's canon (HALOGEN_MODEL_ID is rendered into compose and echoed
 #    by the engine; halogen has no load_completed in the log — the name's

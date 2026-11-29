@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Purpose: the HTTP/math of the halogen `lctl agent-check` (Ф3c; SPEC §7)
+# Purpose: the HTTP/math of the halogen `lctl agent-check` (F3c; SPEC §7)
 #   — deterministic POST /v1/chat/completions with the FX/CX window
 #   envelope (temperature 0 = greedy, reasoning_effort "none", max_tokens
 #   per scenario; NOT /no_think and NOT chat_template_kwargs). The timings
@@ -59,7 +59,7 @@ UNIT = ("Опиши подробно структуру связного спи�
 # The session's working note (the HX-A window's agent_bench protocol:
 # 16 facts ×11 ≈ 35k chars ≈ 6.6k tokens) — facts about the halogen/llmctl
 # domain, no hosts/IPs; the sources — the halogen-flash-server 0.20.7 docs
-# (FLAGS/api/codex) and the Ф2/Ф3 window facts of llm-lab.
+# (FLAGS/api/codex) and the F2/F3 window facts of llm-lab.
 FACTS = [
     "halogen-flash-server — движок вывода для чекпойнта flash-next; на машине живёт в rootless podman, порт 11435.",
     "каждый ответ несёт timings в форме llama-server: prompt_n, predicted_n, prompt_ms, predicted_ms, cache_n, draft_n, draft_n_accepted.",

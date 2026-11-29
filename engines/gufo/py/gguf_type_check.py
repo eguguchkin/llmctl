@@ -25,8 +25,8 @@ Sanity: n_kv, n_tensors ≤ 1 000 000; a total metadata size > 64 MiB — a
 format error (streaming read, a byte budget).
 
 Output: RED:/WARN: detail lines + a verdict line per file
-("<file>: КРАСНЫЙ (v3, tensors=N, kv=M)" / "<file>: зелёный (...)"); a
-non-GGUF, truncated/corrupt metadata — a «ОШИБКА ФОРМАТА: <причина>» line.
+("<file>: RED (v3, tensors=N, kv=M)" / "<file>: green (...)"); a
+non-GGUF, truncated/corrupt metadata — a "FORMAT ERROR: <reason>" line.
 
 Exit codes: 0 — all files green; 1 — there is a red one; 2 — a format/IO
 error (of at least one file; an error dominates over red: an unparsed file
@@ -81,11 +81,11 @@ class Reader:
 
     def read(self, n):
         if n > self.budget:
-            raise FormatError(f"метаданные > {MAX_META_BYTES // (1024 * 1024)} MiB")
+            raise FormatError(f"metadata > {MAX_META_BYTES // (1024 * 1024)} MiB")
         self.budget -= n
         b = self.f.read(n)
         if len(b) != n:
-            raise FormatError("обрезанные метаданные")
+            raise FormatError("truncated metadata")
         return b
 
     def u32(self):
@@ -97,7 +97,7 @@ class Reader:
     def string(self):
         n = self.u64()
         if n > self.budget:
-            raise FormatError(f"метаданные > {MAX_META_BYTES // (1024 * 1024)} MiB")
+            raise FormatError(f"metadata > {MAX_META_BYTES // (1024 * 1024)} MiB")
         self.budget -= n
         return self.f.read(n).decode("utf-8", "replace")
 
@@ -110,18 +110,18 @@ def skip_value(r, vtype):
         etype = r.u32()
         count = r.u64()
         if etype == VTYPE_ARRAY:
-            raise FormatError("вложенный массив в KV — не поддерживается")
+            raise FormatError("a nested array in KV — not supported")
         if etype == VTYPE_STRING:
             for _ in range(count):
                 r.string()
         elif etype in VALUE_SIZES:
             r.read(VALUE_SIZES[etype] * count)
         else:
-            raise FormatError(f"неизвестный тип элемента массива KV: {etype}")
+            raise FormatError(f"unknown KV array element type: {etype}")
     elif vtype in VALUE_SIZES:
         r.read(VALUE_SIZES[vtype])
     else:
-        raise FormatError(f"неизвестный тип значения KV: {vtype}")
+        raise FormatError(f"unknown KV value type: {vtype}")
 
 
 def check_file(path):
@@ -129,15 +129,15 @@ def check_file(path):
     reds, warns = [], []
     with open(path, "rb") as f:
         if f.read(4) != MAGIC:
-            raise FormatError("не GGUF (магия)")
+            raise FormatError("not GGUF (the magic)")
         r = Reader(f)
         version = r.u32()
         n_tensors = r.u64()
         n_kv = r.u64()
         if n_kv > MAX_KV:
-            raise FormatError(f"n_kv={n_kv} > {MAX_KV} (санити)")
+            raise FormatError(f"n_kv={n_kv} > {MAX_KV} (sanity)")
         if n_tensors > MAX_TENSORS:
-            raise FormatError(f"n_tensors={n_tensors} > {MAX_TENSORS} (санити)")
+            raise FormatError(f"n_tensors={n_tensors} > {MAX_TENSORS} (sanity)")
         for _ in range(n_kv):
             r.string()
             skip_value(r, r.u32())
@@ -145,7 +145,7 @@ def check_file(path):
             name = r.string()
             nd = r.u32()
             if nd > 8:
-                raise FormatError(f"nd={nd} > 8 у тензора {name!r}")
+                raise FormatError(f"nd={nd} > 8 in tensor {name!r}")
             r.read(8 * nd)  # dims
             ttype = r.u32()
             r.read(8)  # offset
@@ -168,18 +168,18 @@ def main(argv):
         try:
             version, n_tensors, n_kv, reds, warns = check_file(path)
         except FormatError as e:
-            print(f"{path}: ОШИБКА ФОРМАТА: {e}")
+            print(f"{path}: FORMAT ERROR: {e}")
             had_err = True
             continue
         except OSError as e:
-            print(f"{path}: ОШИБКА ЧТЕНИЯ: {e}")
+            print(f"{path}: READ ERROR: {e}")
             had_err = True
             continue
         for name, tname in reds:
             print(f"RED: {path}: ffn {name} = {tname}")
         for name, tname in warns:
-            print(f"WARN: {path}: {name} = {tname} (вне ffn_* — информационно)")
-        verdict = "КРАСНЫЙ" if reds else "зелёный"
+            print(f"WARN: {path}: {name} = {tname} (outside ffn_* — informational)")
+        verdict = "RED" if reds else "green"
         print(f"{path}: {verdict} (v{version}, tensors={n_tensors}, kv={n_kv})")
         if reds:
             had_red = True

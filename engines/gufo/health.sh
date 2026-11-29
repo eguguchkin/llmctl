@@ -49,24 +49,24 @@ parse_route() {
 # @returns integer          # 0 — a load_completed found; 1 — load_failed/timeout
 gufo_wait_load() {
   local t="${1:-180}" i=0 lf="${LCTL_LOADFAIL_AFTER:-20}" poll="${LCTL_HEALTH_POLL:-5}"
-  log "жду загрузки модели (до ${t}с)"
+  log "waiting for the model load (up to ${t}s)"
   while [ "$i" -lt "$t" ]; do
     # a process substitution, not a pipe: parse_route writes ROUTE_* into
     # the CURRENT shell
     parse_route < <(podman logs "$CONTAINER" 2>&1)
     if [ -n "$ROUTE_SPEC" ]; then
-      echo "загрузка завершена после ${i}с"
+      echo "the load finished after ${i}s"
       return 0
     fi
     if [ "$i" -ge "$lf" ] && podman logs "$CONTAINER" 2>&1 | grep -q 'load_failed'; then
-      warn "load_failed в логе контейнера (после ${i}с) — ранний выход, хвост логов:"
+      warn "load_failed in the container log (after ${i}s) — exiting early, the log tail:"
       podman logs --tail 30 "$CONTAINER" 2>&1 | tail -30 || true
       return 1
     fi
-    echo "жду загрузки… ${i}с"
+    echo "waiting for the load… ${i}s"
     sleep "$poll"; i=$((i + poll))
   done
-  warn "модель не загрузилась за ${t}с — хвост логов:"
+  warn "the model did not load within ${t}s — the log tail:"
   podman logs --tail 30 "$CONTAINER" 2>&1 | tail -30 || true
   return 1
 }
@@ -100,7 +100,7 @@ json_str() {
 #   described the pre-w42 smoke — 3 requests, the adapter's
 #   smoke_resp.py; fix:w42-smoke-core made the hook thin). The dialect —
 #   only the model: ROUTE_MODEL from load_completed (empty → poll
-#   parse_route (fix:smoke-race) and die «health не выполнен» — the gufo
+#   parse_route (fix:smoke-race) and die "health not done" — the gufo
 #   smoke does NOT use LCTL_MODEL) + the vision gate (the set's mmproj on
 #   disk, fix:w43-smoke-vision).
 #
@@ -108,15 +108,15 @@ json_str() {
 #   5 requests, the retries and the smoke_resp.py validator are the
 #   core's); the 2 s poll step before them (podman logs + parse_route
 #   within the LCTL_SMOKE_ROUTE_WAIT_S window); stdout — the route line
-#   (the «ответ: …» lines and «SMOKE: OK» are printed by core_smoke); on
+#   (the "answer: …" lines and "SMOKE: OK" are printed by core_smoke); on
 #   a failure — die (exit 1).
 #
 # @returns integer   # always 0 on return — a failure terminates the process
 engine_smoke() {
   # fix:smoke-race — on a healthy server ROUTE_MODEL can be empty: the
   # load_completed line is flushed exactly at the ready boundary (the live
-  # window defect 2026-11-23: HEALTHY after 95 s, then a FATAL «в логе нет
-  # model=» on a healthy server — the smoke read the log in one read
+  # window defect 2026-11-23: HEALTHY after 95 s, then a FATAL "no
+  # model=" on a healthy server — the smoke read the log in one read
   # before the flush). Poll: a repeated parse_route every 2 s within the
   # LCTL_SMOKE_ROUTE_WAIT_S window (default 30), then the former die (+ how
   # long we waited).
@@ -126,7 +126,7 @@ engine_smoke() {
     if [ -n "${ROUTE_MODEL:-}" ]; then break; fi   # fix:smoke-race
     sleep 2; waited=$((waited + 2))   # fix:smoke-race
   done   # fix:smoke-race
-  [ -n "${ROUTE_MODEL:-}" ] || die "смоук: health не выполнен (в логе нет model= из load_completed) — сначала 'lctl start' (ждал ${LCTL_SMOKE_ROUTE_WAIT_S:-30}с)"
+  [ -n "${ROUTE_MODEL:-}" ] || die "smoke: health not done (no model= from load_completed in the log) — run 'lctl start' first (waited ${LCTL_SMOKE_ROUTE_WAIT_S:-30}s)"
   # fix:w42-smoke-core — the requests/validation/retries moved into the
   #   frame's core_smoke (5 requests, the frame prints «SMOKE: OK»); the
   #   dialect — only the model: ROUTE_MODEL from load_completed (the gufo
@@ -157,10 +157,10 @@ engine_check_route() {
   local prof="$1"
   parse_route < <(podman logs "$CONTAINER" 2>&1)
   if [ -n "$ROUTE_SPEC" ]; then
-    printf 'route: %s, sessions %s, ctx %s (модель: %s)\n' \
+    printf 'route: %s, sessions %s, ctx %s (model: %s)\n' \
       "$ROUTE_SPEC" "$ROUTE_SESSIONS" "$ROUTE_CTX" "${ROUTE_MODEL:-?}"
   else
-    warn "route не найден в логе (load_completed нет) — сервер ещё загружается? смотри 'lctl logs'"
+    warn "no route found in the log (no load_completed) — is the server still loading? see 'lctl logs'"
   fi
   return 0
 }
@@ -168,7 +168,7 @@ engine_check_route() {
 # Purpose: the health line for `lctl status` — the gufo version: it ignores
 #   the stdin /ready body; the sources — parse_route (podman logs) + a
 #   repeated /ready probe + a du of the profile's cache dir. The scheme as
-#   in cmd_status: «health: ok | профиль: X | route: … | cache: dir
+ #   in cmd_status: "health: ok | profile: X | route: … | cache: dir
 #   (N.N GiB)».
 #
 # Side effects: podman logs, a curl /ready (5 s), du; printing one line.
@@ -183,14 +183,14 @@ engine_status_health() {
   if [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
     st="ok"
   else
-    st="загружается"
+    st="loading"
   fi
   cache_dir="$STATE_BASE/$prof"
   if [ -d "$cache_dir" ]; then
     cache_b=$(du -sb "$cache_dir" 2>/dev/null | awk '{print $1}') || true
     [ -n "$cache_b" ] && cache_gib=$(awk -v b="$cache_b" 'BEGIN{printf "%.1f", b/1073741824}')
   fi
-  printf 'health: %s | профиль: %s | route: %s | cache: %s (%s GiB)\n' \
+  printf 'health: %s | profile: %s | route: %s | cache: %s (%s GiB)\n' \
     "$st" "$prof" \
     "$([ -n "$ROUTE_SPEC" ] && printf '%s, sessions %s, ctx %s' "$ROUTE_SPEC" "${ROUTE_SESSIONS:-?}" "${ROUTE_CTX:-?}" || echo '—')" \
     "$cache_dir" "${cache_gib:-0.0}"
@@ -213,7 +213,7 @@ engine_status_json() {
   if [ -n "$ROUTE_SPEC" ] && curl -fsS -m 5 "http://127.0.0.1:$PORT/ready" >/dev/null 2>&1; then
     st="ok"
   else
-    st="загружается"
+    st="loading"
   fi
   cache_dir="$STATE_BASE/$prof"
   if [ -d "$cache_dir" ]; then

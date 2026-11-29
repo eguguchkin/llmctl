@@ -89,6 +89,6 @@ engine_write_compose() {
 # @returns integer  # always 0
 engine_apply_profile() {
   local prof="$1"
-  log "halogen: конфиг env-константы профиля $prof (ctx $(profile_field "$prof" 7), KV_SLOTS $(profile_field "$prof" 6)) — рендер compose"
+  log "halogen: the config env constants of profile $prof (ctx $(profile_field "$prof" 7), KV_SLOTS $(profile_field "$prof" 6)) — rendering compose"
   halogen_render_compose "$prof"
 }

@@ -4,8 +4,8 @@
 # top of the core parts (system/profiles/install/environment — the core):
 # the set's sha inventory, the GGUF types (the numeric RED contract), the
 # cache summary (the configured from the log + du + a best-effort
-# /metrics), the gpu-lock (a non-empty podman ps → a WARN «переключение
-# через lctl start/stop» — the §A-1 exclusive automat replaced the manual
+ # /metrics), the gpu-lock (a non-empty podman ps → a WARN "switch engines
+# via lctl start/stop" — the §A-1 exclusive automat replaced the manual
 # D3-switch).
 
 # Purpose: the engine diagnostic sections — read-only and printing.
@@ -22,22 +22,22 @@
 #   files exist; a red verdict — its rc 1 is silenced (doctor is a report,
 #   not a gate).
 #
-# @stdout string   # the «веса»/«типы»/«cache»/gpu-lock sections
+ # @stdout string   # the "weights"/"types"/"cache"/gpu-lock sections
 # @returns integer # always 0 — read failures silenced
 engine_doctor() {
   local prof set_name dir
   prof=$(cur_profile)
   set_name=$(engine_model_set "$prof")
   dir="$MODELS_BASE/$set_name"
-  echo "── веса (сет $set_name): инвентарь ──"
+  echo "── weights (set $set_name): inventory ──"
   inventory "$set_name" || true
-  echo "── GGUF-типы ──"
+  echo "── GGUF types ──"
   if [ -d "$dir" ] && [ -n "$(ls "$dir" 2>/dev/null)" ]; then
     check_types "$set_name" || true
   else
-    echo "(весов нет — проверка типов пропущена)"
+    echo "(no weights — the type check skipped)"
   fi
-  echo "── cache (профиль $prof) ──"
+  echo "── cache (profile $prof) ──"
   parse_configured < <(podman logs "$CONTAINER" 2>/dev/null)
   if [ -n "$CC_CAPACITY" ]; then
     printf 'configured: sessions %s | ram-cache %s | capacity %s GiB | automatic %s GiB | disk %s GiB\n' \
@@ -46,12 +46,12 @@ engine_doctor() {
       "$(awk -v b="${CC_AUTOMATIC:-0}" 'BEGIN{printf "%.1f", b/1073741824}')" \
       "$(awk -v b="${CC_DISK:-0}" 'BEGIN{printf "%.1f", b/1073741824}')"
   else
-    echo "configured: строки event=configured в логе нет (cache не настроен или лог пуст)"
+    echo "configured: no event=configured line in the log (the cache not configured or an empty log)"
   fi
   local skipped evicted cached="?" mt
   skipped=$(podman logs "$CONTAINER" 2>/dev/null | grep -c 'event=skipped') || true
   evicted=$(podman logs "$CONTAINER" 2>/dev/null | grep -c 'event=evict') || true
-  echo "счётчики: skipped ${skipped:-0} | evicted ${evicted:-0} (вхождения в логе)"
+  echo "counters: skipped ${skipped:-0} | evicted ${evicted:-0} (the log occurrences)"
   mt=$(curl -fsS -m 5 "http://127.0.0.1:$PORT/metrics" 2>/dev/null \
     | awk '$1 == "llamacpp:prompt_tokens_cached_total" {print $2; exit}') || true
   [ -n "$mt" ] && cached="$mt"
@@ -59,9 +59,9 @@ engine_doctor() {
   local names
   names=$(podman ps --format '{{.Names}}' 2>/dev/null || true)
   if [ -n "$names" ]; then
-    warn "GPU может быть занят контейнерами: $(echo "$names" | tr '\n' ' ')— переключение движков через lctl start/stop (эксклюзив §A-1)"
+    warn "the GPU may be busy with containers: $(echo "$names" | tr '\n' ' ')— switch engines via lctl start/stop (the §A-1 exclusivity)"
   else
-    echo "gpu-lock: контейнеров podman нет"
+    echo "gpu-lock: no podman containers"
   fi
   return 0
 }

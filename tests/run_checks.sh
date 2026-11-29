@@ -3,7 +3,7 @@
 # stage 8 — the render convergence: S2/S7 updated, S2a/S2b/S2c + the
 # render-converge/no-recreate mutations): the frame from
 # battery skeleton adapted to the core/ + engines/
-# layout and the core↔adapter contract (§2 task 1.1): the Ф1–Ф5 scenarios
+# layout and the core↔adapter contract (§2 task 1.1): the F1–F5 scenarios
 # (self-healing), P-A…P-H (preflight: the apt five + the GPU prep), N1–N7
 # (the .data/<engine>/ layout + the root .env), N10 (a faux end-to-end
 # `lctl on --engine hipfire` through the real dispatcher), N11 (a switch:
@@ -33,7 +33,7 @@
 #
 # Side effects: only an mktemp temp dir (removed on EXIT) with tree copies
 #   for the mutants/switches. No real podman/systemctl/sudo/machines —
-#   everything via a faux PATH; HOME/USER — inside $TMP. Ф3 runs with the
+#   everything via a faux PATH; HOME/USER — inside $TMP. F3 runs with the
 #   REAL flock/ps/fuser (the core provides the lock semantics): the holder
 #   — a python3 process with the argv0 «podman-compose» (the cmdline
 #   matches the reclaim predicate; the container's busybox flock cannot
@@ -76,7 +76,7 @@ ORPHAN_ID="dccea132feedbeef00112233445566778899aabbccddeeff00112233445566"
 # scripted by the LCTL_FAUX_* env flags; they play no roles (no real
 # podman/systemd/loginctl/sudo — the AGENTS hygiene). The scripts:
 #   podman  — per call also «env CONTAINERS_CONF=<v|UNSET>» into the
-#             journal (the Ф5 assert); compose up: LCTL_FAUX_UP=ok |
+#             journal (the F5 assert); compose up: LCTL_FAUX_UP=ok |
 #             orphan-once (the first up prints an orphan error with
 #             LCTL_FAUX_ORPHAN_ID, rc 1; then rc 0) | orphan-always; the up
 #             counters in the $LCTL_FAUX_CNT.up / .upok files; inspect: the
@@ -156,7 +156,7 @@ shim curl_bench "$FAUX_BENCH/curl"
 shim bench_body_model.py "$FAUX_BENCH/bench_body_model.py"   # рядом с curl: шим зовёт "$(dirname "$0")/bench_body_model.py"
 chmod +x "$FAUX_BENCH/curl"
 # NOFU: a strict PATH without fuser/lsof and without the system one (the
-#   «no fuser» scenario — a silent degradation); the Ф3 holder and the up
+#   «no fuser» scenario — a silent degradation); the F3 holder and the up
 #   path must work with this set
 NOFU="$TMP/faux-nofu"; mkdir -p "$NOFU"
 for b in bash python3 flock ps tail grep awk sed head cat cut date sleep touch mkdir rm ls env dirname; do
@@ -242,7 +242,7 @@ ups_count()     { local n; n=$(grep -c 'up -d' "$FAUXLOG" 2>/dev/null); echo "${
 deletes_count() { local n; n=$(grep -c 'containers-storage delete-container' "$FAUXLOG" 2>/dev/null); echo "${n:-0}"; }
 is_dead() { local s; s="$(ps -o stat= -p "$1" 2>/dev/null)"; [ -z "$s" ] || [ "${s#*Z}" != "$s" ]; }
 
-# the Ф3 holder: a real flock holder — a python3 with the argv0
+# the F3 holder: a real flock holder — a python3 with the argv0
 # «podman-compose» (the cmdline matches the product's predicate; the
 # etimes real; this container's busybox flock cannot do «flock FD
 # command», so python takes the lock itself).
@@ -266,7 +266,7 @@ limits_bytes() {  # limits_bytes <user> <memlock> — ожидаемые бай�
 
 # ── the positive scenarios (return 0 = all the asserts hold) ────────────────
 
-# Ф1: a compose stop failed → the main container's podman stop is called
+# F1: a compose stop failed → the main container's podman stop is called
 #     anyway, the off reached «ВЫКЛ…» with rc 0
 scen_f1_fail() {
   new_stack f1fail; fresh_log
@@ -277,7 +277,7 @@ scen_f1_fail() {
     && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OFF'
 }
 
-# Ф1 happy: a compose stop ok → a podman stop called too (harmless by the contract)
+# F1 happy: a compose stop ok → a podman stop called too (harmless by the contract)
 scen_f1_happy() {
   new_stack f1happy; fresh_log
   local out rc
@@ -287,7 +287,7 @@ scen_f1_happy() {
     && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'OFF'
 }
 
-# Ф2 locked: up#1 — an orphan error, the heal removes the ID, up#2 ok → rc 0, exactly 2 ups
+# F2 locked: up#1 — an orphan error, the heal removes the ID, up#2 ok → rc 0, exactly 2 ups
 scen_f2_locked() {
   new_stack f2locked; fresh_log
   local out rc
@@ -297,7 +297,7 @@ scen_f2_locked() {
     && printf '%s' "$out" | grep -q 'retrying up'
 }
 
-# Ф2 devsafe: the same scenario via the boot/watchdog path
+# F2 devsafe: the same scenario via the boot/watchdog path
 scen_f2_devsafe() {
   new_stack f2devsafe; fresh_log
   local out rc
@@ -306,7 +306,7 @@ scen_f2_devsafe() {
     && [ "$(ups_count)" = 2 ] && [ "$rc" = 0 ]
 }
 
-# Ф2 happy: a clean up — exactly 1 compose up call, rc 0 (a contract without anomalies)
+# F2 happy: a clean up — exactly 1 compose up call, rc 0 (a contract without anomalies)
 scen_up_happy() {
   new_stack uhappy; fresh_log
   local out rc
@@ -314,7 +314,7 @@ scen_up_happy() {
   [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ] && [ "$(deletes_count)" = 0 ]
 }
 
-# Ф2 the cap: both orphan errors at HEAL_MAX=1 → the second heal does NOT happen
+# F2 the cap: both orphan errors at HEAL_MAX=1 → the second heal does NOT happen
 scen_f2_cap() {
   new_stack f2cap; fresh_log
   local out rc
@@ -322,7 +322,7 @@ scen_f2_cap() {
   [ "$(deletes_count)" = 1 ] && [ "$(ups_count)" = 2 ] && [ "$rc" != 0 ]
 }
 
-# Ф2 no binary: a WARN with the manual command, delete-container NOT
+# F2 no binary: a WARN with the manual command, delete-container NOT
 # called, the behavior as before (one up, rc 1)
 scen_f2_nobin() {
   new_stack f2nobin; fresh_log
@@ -332,7 +332,7 @@ scen_f2_nobin() {
     && [ "$(deletes_count)" = 0 ] && [ "$(ups_count)" = 1 ] && [ "$rc" != 0 ]
 }
 
-# Ф2 guard: libpod sees the ID → not an orphan, delete NOT called
+# F2 guard: libpod sees the ID → not an orphan, delete NOT called
 scen_f2_guard() {
   new_stack f2guard; fresh_log
   local out rc
@@ -341,7 +341,7 @@ scen_f2_guard() {
     && [ "$(deletes_count)" = 0 ] && [ "$(ups_count)" = 1 ]
 }
 
-# Ф3 stale: a stuck holder (the argv0 podman-compose, older than the
+# F3 stale: a stuck holder (the argv0 podman-compose, older than the
 # threshold) killed, the up passed, no «skip»
 scen_f3_stale() {
   new_stack f3stale; fresh_log
@@ -356,7 +356,7 @@ scen_f3_stale() {
     && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
 
-# Ф3 fresh: a healthy parallel holder (younger than the threshold) NOT touched — a «skip»
+# F3 fresh: a healthy parallel holder (younger than the threshold) NOT touched — a «skip»
 scen_f3_fresh() {
   new_stack f3fresh; fresh_log
   local lock="$LCTL_TEST_STACK/.data/.lctl.lock" hp out rc
@@ -369,7 +369,7 @@ scen_f3_fresh() {
     && [ "$(ups_count)" = 0 ] && [ "$rc" = 0 ]
 }
 
-# Ф3 no fuser in PATH: a silent degradation to the former behavior (a skip, no kill)
+# F3 no fuser in PATH: a silent degradation to the former behavior (a skip, no kill)
 scen_f3_nofuser() {
   new_stack f3nofu; fresh_log
   local lock="$LCTL_TEST_STACK/.data/.lctl.lock" hp out rc
@@ -382,7 +382,7 @@ scen_f3_nofuser() {
     && [ "$(ups_count)" = 0 ] && [ "$rc" = 0 ]
 }
 
-# Ф4 a pod with an empty INFRA ID: a pod rm -f BEFORE the first compose up, the up passed
+# F4 a pod with an empty INFRA ID: a pod rm -f BEFORE the first compose up, the up passed
 scen_f4_empty() {
   new_stack f4empty; fresh_log
   local out rc rm_line up_line
@@ -394,7 +394,7 @@ scen_f4_empty() {
     && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
 
-# Ф4 a healthy pod (a non-empty INFRA ID): no rm, the up passed
+# F4 a healthy pod (a non-empty INFRA ID): no rm, the up passed
 scen_f4_full() {
   new_stack f4full; fresh_log
   local rc
@@ -402,7 +402,7 @@ scen_f4_full() {
   ! grep -q 'podman pod rm -f pod_hipfire' "$FAUXLOG" && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
 
-# Ф4 no pod (an inspect rc 1): a no-op, the up passed
+# F4 no pod (an inspect rc 1): a no-op, the up passed
 scen_f4_absent() {
   new_stack f4absent; fresh_log
   local rc
@@ -410,7 +410,7 @@ scen_f4_absent() {
   ! grep -q 'podman pod rm -f pod_hipfire' "$FAUXLOG" && [ "$(ups_count)" = 1 ] && [ "$rc" = 0 ]
 }
 
-# Ф5 the delivery (the layout: a clone = the stack): the conf — a tracked
+# F5 the delivery (the layout: a clone = the stack): the conf — a tracked
 #     file of the clone's core/tpl (no copy), the units rendered with an
 #     Environment pointing at the core/tpl path (cmd_autostart)
 scen_f5_deliver() {
@@ -425,7 +425,7 @@ scen_f5_deliver() {
     && grep -q "Environment=LCTL_ENGINE=hipfire" "$TMP/home/.config/systemd/user/hipfire-compose.service"
 }
 
-# Ф5 the compose() env contract: the clone's file in place (a clone = the
+# F5 the compose() env contract: the clone's file in place (a clone = the
 #     stack — we mirror core/tpl into the fake stack) → the env set; a
 #     broken tree (no tpl file) → the env clean
 scen_f5_env() {
@@ -1403,31 +1403,31 @@ fi
 echo "== 1. инвентарь маркеров # fix:<имя> (защита от дрейфа)"
 if check_markers; then ok "23 имени маркеров на месте, счёт по локациям верен (containers-conf: 1 — export в core/stack.sh; health-path: 2 — wait_health+cmd_status; memlock-gate: 7; render-converge: stack_files+commands по 1; no-recreate: commands ×2; bench-шестёрка: по 1 в core/bench.sh)"; else bad "инвентарь маркеров: $(check_markers 2>&1)"; fi
 
-echo "== 2. Ф1 off: явный podman stop основного контейнера"
-if scen_f1_fail; then ok "Ф1: compose stop rc 1 → podman stop hipfire_hipfire_1 вызван, off дошёл до «ВЫКЛ» rc 0"; else bad "Ф1 позитив (compose stop fail)"; fi
-if scen_f1_happy; then ok "Ф1: happy compose stop rc 0 → podman stop тоже вызван (безвреден)"; else bad "Ф1 позитив (happy)"; fi
+echo "== 2. F1 off: явный podman stop основного контейнера"
+if scen_f1_fail; then ok "F1: compose stop rc 1 → podman stop hipfire_hipfire_1 вызван, off дошёл до «ВЫКЛ» rc 0"; else bad "F1 позитив (compose stop fail)"; fi
+if scen_f1_happy; then ok "F1: happy compose stop rc 0 → podman stop тоже вызван (безвреден)"; else bad "F1 позитив (happy)"; fi
 
-echo "== 3. Ф2 storage-сирота: самолечение + retry up"
-if scen_f2_locked; then ok "Ф2: hf_up_locked — сирота удалена (delete-container ID), ровно 2 up, rc 0"; else bad "Ф2 позитив (hf_up_locked)"; fi
-if scen_f2_devsafe; then ok "Ф2: hf_up_devsafe — сирота удалена, ровно 2 up, rc 0"; else bad "Ф2 позитив (hf_up_devsafe)"; fi
-if scen_up_happy; then ok "Ф2: happy up без аномалий — ровно 1 up, rc 0, хил не звался"; else bad "Ф2 позитив (happy up)"; fi
-if scen_f2_cap; then ok "Ф2: кап HEAL_MAX=1 — второй хил НЕ случился (1 delete, 2 up, rc≠0)"; else bad "Ф2 кап"; fi
-if scen_f2_nobin; then ok "Ф2: containers-storage нет — WARN с ручной командой, delete НЕ вызван"; else bad "Ф2 Variant B (нет бинаря)"; fi
-if scen_f2_guard; then ok "Ф2: ID видит libpod — «не сирота», delete НЕ вызван"; else bad "Ф2 guard (libpod видит ID)"; fi
+echo "== 3. F2 storage-сирота: самолечение + retry up"
+if scen_f2_locked; then ok "F2: hf_up_locked — сирота удалена (delete-container ID), ровно 2 up, rc 0"; else bad "F2 позитив (hf_up_locked)"; fi
+if scen_f2_devsafe; then ok "F2: hf_up_devsafe — сирота удалена, ровно 2 up, rc 0"; else bad "F2 позитив (hf_up_devsafe)"; fi
+if scen_up_happy; then ok "F2: happy up без аномалий — ровно 1 up, rc 0, хил не звался"; else bad "F2 позитив (happy up)"; fi
+if scen_f2_cap; then ok "F2: кап HEAL_MAX=1 — второй хил НЕ случился (1 delete, 2 up, rc≠0)"; else bad "F2 кап"; fi
+if scen_f2_nobin; then ok "F2: containers-storage нет — WARN с ручной командой, delete НЕ вызван"; else bad "F2 Variant B (нет бинаря)"; fi
+if scen_f2_guard; then ok "F2: ID видит libpod — «не сирота», delete НЕ вызван"; else bad "F2 guard (libpod видит ID)"; fi
 
-echo "== 4. Ф3 lock: реклейм зависших держателей (настоящие flock/fuser/ps)"
-if scen_f3_stale; then ok "Ф3: stale-holder убит (kill -9), up прошёл, «пропуска» нет"; else bad "Ф3 позитив (stale)"; fi
-if scen_f3_fresh; then ok "Ф3: fresh-holder не тронут — «up уже выполняется — пропуск», up не звался"; else bad "Ф3 позитив (fresh)"; fi
-if scen_f3_nofuser; then ok "Ф3: нет fuser в PATH — тихая деградация к прежнему skip"; else bad "Ф3 позитив (нет fuser)"; fi
+echo "== 4. F3 lock: реклейм зависших держателей (настоящие flock/fuser/ps)"
+if scen_f3_stale; then ok "F3: stale-holder убит (kill -9), up прошёл, «пропуска» нет"; else bad "F3 позитив (stale)"; fi
+if scen_f3_fresh; then ok "F3: fresh-holder не тронут — «up уже выполняется — пропуск», up не звался"; else bad "F3 позитив (fresh)"; fi
+if scen_f3_nofuser; then ok "F3: нет fuser в PATH — тихая деградация к прежнему skip"; else bad "F3 позитив (нет fuser)"; fi
 
-echo "== 5. Ф4 pod: пустой INFRA ID → пересоздание до up"
-if scen_f4_empty; then ok "Ф4: pod rm -f pod_hipfire ДО compose up, up прошёл rc 0"; else bad "Ф4 позитив (пустой INFRA)"; fi
-if scen_f4_full; then ok "Ф4: INFRA ID непуст — rm нет, up прошёл"; else bad "Ф4 позитив (здоровый pod)"; fi
-if scen_f4_absent; then ok "Ф4: pod нет (inspect rc 1) — no-op, up прошёл"; else bad "Ф4 позитив (pod отсутствует)"; fi
+echo "== 5. F4 pod: пустой INFRA ID → пересоздание до up"
+if scen_f4_empty; then ok "F4: pod rm -f pod_hipfire ДО compose up, up прошёл rc 0"; else bad "F4 позитив (пустой INFRA)"; fi
+if scen_f4_full; then ok "F4: INFRA ID непуст — rm нет, up прошёл"; else bad "F4 позитив (здоровый pod)"; fi
+if scen_f4_absent; then ok "F4: pod нет (inspect rc 1) — no-op, up прошёл"; else bad "F4 позитив (pod отсутствует)"; fi
 
-echo "== 6. Ф5 CONTAINERS_CONF: доставка + env-контракт compose()"
-if scen_f5_deliver; then ok "Ф5: cmd_autostart отрендерил юниты с Environment на core/tpl-conf и LCTL_ENGINE"; else bad "Ф5 позитив (cmd_autostart)"; fi
-if scen_f5_env; then ok "Ф5: compose() — env выставлен при файле, UNSET при отсутствии"; else bad "Ф5 позитив (env-контракт)"; fi
+echo "== 6. F5 CONTAINERS_CONF: доставка + env-контракт compose()"
+if scen_f5_deliver; then ok "F5: cmd_autostart отрендерил юниты с Environment на core/tpl-conf и LCTL_ENGINE"; else bad "F5 позитив (cmd_autostart)"; fi
+if scen_f5_env; then ok "F5: compose() — env выставлен при файле, UNSET при отсутствии"; else bad "F5 позитив (env-контракт)"; fi
 
 echo "== 7. preflight: apt-пятёрка + GPU-подготовка (гейт/группы/limits.d)"
 if scen_p_a; then ok "P-A: pkgs-missing — apt-пятёрка одним списком (5 имён), update перед install, rc 0"; else bad "P-A позитив (apt-пятёрка)"; fi
@@ -1982,7 +1982,7 @@ scen_sr1_late_flush() {
     LCTL_FAUX_LOGS_SEQ="$TMP/glog-sr-empty:$TMP/glog-sr-ok" \
     bash -c "$(declare -f hf); hf 'engine_smoke'" 2>&1); rc=$?
   [ "$rc" != 0 ] || return 1
-  printf '%s' "$out" | grep -q 'health не выполнен' || return 1
+  printf '%s' "$out" | grep -q 'health not done' || return 1
   return 0
 }
 

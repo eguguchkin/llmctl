@@ -179,7 +179,7 @@ def ttft_scheme(tt):
         return {'ttft_s': None, 'ttft_win': None}
     win = tt[-10:]
     return {'ttft_s': sum(tt) / len(tt) / 1000.0,          # ms → s (the
-            'ttft_win': sum(win) / len(win) / 1000.0}      # frame's «%.2f с»)
+            'ttft_win': sum(win) / len(win) / 1000.0}      # the frame's "%.2f s")
 
 
 def parse_route_lines(lines):

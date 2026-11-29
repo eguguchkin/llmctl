@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # ── gufo: the engine's compose file (a rendered golden) + the profile's serve line ──
 # gufo has no `config set` — the ENTIRE engine config lives in the compose
-# service's serve line (§0в task 3.1), so the render is a mandatory part of
+# service's serve line (§0v task 3.1), so the render is a mandatory part of
 # bootstrap/use (K-2: use re-renders). The serve line is assembled ONLY from
 # the profiles.sh table (fields 1/6/7/8/9 + the @DRAFT@/@MTP@ tokens →
 # /models/<file>, the set's models:ro mount) — a 1:1 serve_args port.
@@ -34,28 +34,28 @@
 # @returns integer          # 0 — printed; die (exit 1) on broken tokens
 serve_args() {
   local prof="$1" sessions="$2" context="$3" set_name extra model draft mtp mmproj
-  set_name=$(engine_model_set "$prof") || die "serve_args: неизвестный профиль '$prof' — доступно: $PROFILE_LIST"
-  model=$(set_file_role "$set_name" main) || die "у сета $set_name нет файла роли main (--model не собрать)"
+  set_name=$(engine_model_set "$prof") || die "serve_args: unknown profile '$prof' — available: $PROFILE_LIST"
+  model=$(set_file_role "$set_name" main) || die "set $set_name has no main-role file (cannot build --model)"
   draft=$(set_file_role "$set_name" draft) || true
   mtp=$(set_file_role "$set_name" mtp) || true
   mmproj=$(set_file_role "$set_name" mmproj) || true
   extra=$(profile_field "$prof" 9)
   if [[ "$extra" == *@DRAFT@* ]]; then
-    [ -n "$draft" ] || die "профиль $prof использует @DRAFT@, у сета $set_name нет draft-файла"
+    [ -n "$draft" ] || die "profile $prof uses @DRAFT@, set $set_name has no draft file"
     extra="${extra//@DRAFT@//models/$draft}"
   fi
   if [[ "$extra" == *@MTP@* ]]; then
-    [ -n "$mtp" ] || die "профиль $prof использует @MTP@, у сета $set_name нет mtp-файла"
+    [ -n "$mtp" ] || die "profile $prof uses @MTP@, set $set_name has no mtp file"
     extra="${extra//@MTP@//models/$mtp}"
   fi
   if [[ "$extra" == *@MMPROJ@* ]]; then
-    [ -n "$mmproj" ] || die "профиль $prof использует @MMPROJ@, у сета $set_name нет mmproj-файла"
+    [ -n "$mmproj" ] || die "profile $prof uses @MMPROJ@, set $set_name has no mmproj file"
     extra="${extra//@MMPROJ@//models/$mmproj}"
   fi
   if printf '%s' "$extra" | grep -qE '@[A-Z0-9_]+@'; then
-    die "serve_args: неизвестный токен в serve_extra профиля $prof: $extra"
+    die "serve_args: unknown token in the serve_extra of profile $prof: $extra"
   fi
-  # --port — the Round 6 «единый порт» (2026-11-24): gufo listened on its
+   # --port — the Round 6 "single port" (2026-11-24): gufo listened on its
   #     inner default 8080, a publish port:port:port with 11435 gave
   #     connection reset (the live window); -p/--port — a runtime flag
   #     (gufo serve llm --help)

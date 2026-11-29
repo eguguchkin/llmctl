@@ -42,7 +42,7 @@ engine_status_json() { python3 "$ADAPTER_DIR/py/status_json.py"; }
 # Side effects: up to 12 real generation requests to the model on
 #   127.0.0.1:$PORT (5 core_smoke requests × the single retry, with its
 #   LCTL_SMOKE_RETRY_S sleep and its smoke_resp.py validator); stdout —
-#   the «ответ: …» lines and «SMOKE: OK»; warns to stderr on retries; on a
+ #   the "answer: …" lines and "SMOKE: OK"; warns to stderr on retries; on a
 #   failure — a FATAL die() line to stderr. Touches no files or config.
 #
 # Limitations/assumptions: no parameters; requires the PORT and log/warn/
@@ -69,7 +69,7 @@ engine_smoke() {
   core_smoke "$(cur_model)" "$vision"
 }
 
-# Purpose: one snapshot of the actual route (the engine's «фактический
+ # Purpose: one snapshot of the actual route (the engine's "actual
 #   route»): reads the container log fully, streaming, and extracts the
 #   engine predicates (lanes staged / lanes refused / spec) + the health
 #   slots mode.

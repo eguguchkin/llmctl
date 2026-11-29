@@ -27,7 +27,7 @@
 # @returns integer  # does not return on an empty route — die
 engine_bench_model() {
   parse_route < <(podman logs "$CONTAINER" 2>&1)
-  [ -n "$ROUTE_MODEL" ] || die "bench: route не найден (в логе нет model= из load_completed) — модель ещё грузится? проверь 'lctl status'"
+  [ -n "$ROUTE_MODEL" ] || die "bench: no route found (no model= from load_completed in the log) — is the model still loading? check 'lctl status'"
   printf '%s' "$ROUTE_MODEL"
 }
 

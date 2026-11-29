@@ -16,7 +16,7 @@ ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 #   only by an explicit bump)
 ENGINE_VERSION=0.37                            # = the ghcr tag (bumped 0.36→0.37.0 on 2026-11-27; the old-pin facts: verified live 2026-11-24; the live re-verification runs in the update window); the bench report name, stage 7
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:${ENGINE_VERSION}}"
-ENGINE_PORT_DEFAULT=11435                     # the PORT default before reading the canon (D2); Round 6 «единый порт» — 11435 for BOTH engines (2026-11-24, was 8080): a LAN client keeps one base_url across switch
+ENGINE_PORT_DEFAULT=11435                      # the PORT default before reading the canon (D2); Round 6 "single port" — 11435 for BOTH engines (2026-11-24, was 8080): a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=gufo_gufo_1                  # the server container <project>_<service>_<n>
 ENGINE_POD=pod_gufo                           # the project pod (the pristine check)
 ENGINE_PROJECT=gufo                           # the compose-project name (the `name: gufo` pin in the golden)
@@ -54,7 +54,7 @@ engine_model_set() { case "$1" in flash) echo flash ;; *) echo 27b ;; esac; }
 #   cmd_watch knows CORE_TPL).
 engine_watch_env() { PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$CORE_PY/watch"; export PYTHONPATH
   # the profile's cache dir (the /cache mount) — a host-side du for
-  # «Cache диск: U / X» (методики-gufo; the env is read once at panel start —
+  # "Cache disk: U / X" (the gufo method; the env is read once at panel start —
   # GOTCHAS)
   export LCTL_WATCH_GUFO_CACHE_DIR="$STATE_BASE/$(cur_profile)"
 }

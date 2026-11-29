@@ -103,11 +103,11 @@ scen_h2_pins_download() {
     hf 'engine_pull_model tokenizer/chat_template.jinja' 2>&1); rc=$?
   [ "$rc" = 0 ] && grep -qF 'PASS: chat_template.jinja (sha OK)' <<<"$out" \
     && cmp -s "$LCTL_TEST_STACK/.data/halogen/models/halogen_flash/tokenizer/chat_template.jinja" "$ROOT/engines/halogen/tests/fixtures/tokenizer_chat_template.jinja" || return 1
-  # the 51.2G pin (ngram) — the pre-flight «мало места» BEFORE the traffic
+  # the 51.2G pin (ngram) — the pre-flight "low disk" BEFORE the traffic
   # (the pin resolved; curl was not called: the TMP disk is always < 51G)
   fresh_log
   out=$(LCTL_TEST_ENGINE=halogen MODELS_DIR="$d/models" hf 'engine_pull_model qwen38-flash-next-ngram.hgn' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'мало места' <<<"$out" || return 1
+  [ "$rc" = 1 ] && grep -q 'low disk' <<<"$out" || return 1
   ! grep -q '^curl' "$FAUXLOG" || return 1
   # an unknown name → die
   LCTL_TEST_ENGINE=halogen MODELS_DIR="$d/models" hf 'engine_pull_model net-takogo.hgn' >/dev/null 2>&1 && return 1
@@ -178,7 +178,7 @@ scen_h5_health() {
   LCTL_TEST_ENGINE=halogen hf 'printf "" | engine_health_ok' >/dev/null 2>&1 && return 1
   # route-info: the JSON /health + /v1/models + /slots → a line with the version/slots/ctx/vision
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'halogen_route_info' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'route: halogen 0.21.0, slots 2, ctx 262144, vision on, вход: text,image' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.21.0, slots 2, ctx 262144, vision on, input: text,image' || return 1
   # a nested version (the live /health 0.21.0: version.engine) — not a dict-repr in the line
   printf '{"status":"ok","version":{"api":"0.21.0","engine":"0.21.0"},"vision":{"enabled":true}}' > "$TMP/hal-health-nested.json"
   LCTL_FAUX_HAL_HEALTH_BODY="$TMP/hal-health-nested.json" \
@@ -195,7 +195,7 @@ scen_h5_health() {
   new_stack h5; fresh_log
   mkdir -p "$LCTL_TEST_STACK/.data/halogen/profiles/flash"
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_status_health' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'health: ok | профиль: flash |' || return 1
+  printf '%s' "$out" | grep -qF 'health: ok | profile: flash |' || return 1
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" \
     PROFILE="flash" AUTO="enabled" WDOG="disabled" hf 'engine_status_json' 2>&1) || return 1
   printf '%s' "$out" | python3 -c '
@@ -237,7 +237,7 @@ scen_h6_smoke() {
     && [ "$(grep -c 'chat/completions' "$FAUXLOG")" = 6 ]
 }
 
-# ── B1/B2 (Ф3): the bench hooks — the model from the canon; the extras — a /metrics snapshot ─
+# ── B1/B2 (F3): the bench hooks — the model from the canon; the extras — a /metrics snapshot ─
 scen_h7_bench() {
   local out
   # bench_model: the canon constant (halogen has no load_completed in its log)
@@ -258,12 +258,12 @@ assert d["cache_hit_pct"] == 75.0, d
 assert d["draft_accept_pct"] == 80.0, d
 assert d["kv_reserved_pct"] == 25.0, d
 assert d["cache_disk_budget_bytes"] == 68719476736, d
-assert "кумулятивные" in d["metrics_note"], d' || return 1
+assert "cumulative" in d["metrics_note"], d' || return 1
   grep -q '/metrics' "$FAUXLOG" || return 1
   return 0
 }
 
-# ── D1 (Ф3): doctor — the inventory, the honest .hgn types, the prompt cache, the gpu-lock ──
+# ── D1 (F3): doctor — the inventory, the honest .hgn types, the prompt cache, the gpu-lock ──
 scen_h8_doctor() {
   local out d
   new_stack h8d; fresh_log
@@ -271,21 +271,21 @@ scen_h8_doctor() {
   mkdir -p "$d/tokenizer"
   cp "$ROOT/engines/halogen/tests/fixtures/tokenizer_chat_template.jinja" "$d/tokenizer/chat_template.jinja"
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_doctor' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'веса (сет halogen_flash): инвентарь' || return 1
-  printf '%s' "$out" | grep -qF 'есть, размер OK, sha OK' || return 1          # честный sha (фикстура = пин-размер)
-  printf '%s' "$out" | grep -qF 'НЕТ (тяни: lctl pull halogen flash)' || return 1
-  printf '%s' "$out" | grep -qF 'типы не проверяются: формат .hgn закрытый' || return 1
-  printf '%s' "$out" | grep -qF 'prompt-cache: entries 2 | RAM 114 MB | диск 1.0 / 64.0 GiB | hits 30 / misses 10' || return 1
-  printf '%s' "$out" | grep -qF 'kv/queue: reserved 131072 / 524288 позиций' || return 1
+  printf '%s' "$out" | grep -qF 'weights (set halogen_flash): inventory' || return 1
+  printf '%s' "$out" | grep -qF 'present, size OK, sha OK' || return 1          # честный sha (фикстура = пин-размер)
+  printf '%s' "$out" | grep -qF 'MISSING (pull: lctl pull halogen flash)' || return 1
+  printf '%s' "$out" | grep -qF 'types are not checked: the .hgn format is closed' || return 1
+  printf '%s' "$out" | grep -qF 'prompt-cache: entries 2 | RAM 114 MB | disk 1.0 / 64.0 GiB | hits 30 / misses 10' || return 1
+  printf '%s' "$out" | grep -qF 'kv/queue: reserved 131072 / 524288 positions' || return 1
   printf '%s' "$out" | grep -qF 'gpu-lock' || return 1
   # an empty set — «весов нет» without die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_MODELS="$TMP/h8empty" LCTL_TEST_PATH="$FAUX_HAL:$PATH" \
     hf 'set_models_dir flash; engine_doctor' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF '(весов нет — проверка типов пропущена)' || return 1
+  printf '%s' "$out" | grep -qF '(no weights — the type check skipped)' || return 1
   return 0
 }
 
-# ── W1h (Ф3b): the watch panel — a plain stream on the fixtures, dead, the selfcheck, ─
+# ── W1h (F3b): the watch panel — a plain stream on the fixtures, dead, the selfcheck, ─
 #     a run through the real dispatcher
 LOGHAL="$TMP/glog-hal-tz"
 cp "$ROOT/engines/halogen/tests/fixtures/glog-hal-tz.txt" "$LOGHAL"   # printf'ом нельзя — в логе есть «%»
@@ -383,7 +383,7 @@ scen_w1h_dispatcher() {
   return 0
 }
 
-# ── G3h (Ф3c): agent-check — cmp_ref, happy (the references not taken → WARNs), ──
+# ── G3h (F3c): agent-check — cmp_ref, happy (the references not taken → WARNs), ──
 #     fail (cache_n=0 → FAIL rc 1)
 scen_g3h_cmp_ref() {
   local v
@@ -441,13 +441,13 @@ halogen_scenarios() {
   if scen_h4_env; then ok "H4: env-рендер — LCTL_* канон + HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi
   if scen_h5_health; then ok "H5: health-диалект — engine_health_ok (пустое тело = отказ), route-info из /health+/v1/models+/slots (версия/slots/ctx/vision/модальности), не-ответ → warn, hline+JSON"; else bad "H5 health"; [ -n "$_d" ] && scen_h5_health 2>&1 | tail -25 >&2; fi
   if scen_h6_smoke; then ok "H6: смоук — модель из канона (HALOGEN_MODEL_ID эхо), vision off → 5 requests, vision on → 6-й с image_url (parity w43), SMOKE: OK"; else bad "H6 смоук"; fi
-  if scen_h7_bench; then ok "B1/B2 (Ф3): bench — модель из канона-константы; extras — /metrics снапшот + ROUTE_* с производными (cache 75.0, draft 80.0, kv 25.0), curl в журнале"; else bad "B1/B2 bench"; [ -n "$_d" ] && scen_h7_bench 2>&1 | tail -20 >&2; fi
-  if scen_h8_doctor; then ok "D1 (Ф3): doctor — sha-инвентарь (PASS/НЕТ), честные типы .hgn, prompt-cache live (/metrics: entries/RAM/диск 1.0/64.0/hits), kv/queue, gpu-lock, пустой сет без die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
-  if scen_w1h_plain; then ok "W1h (Ф3b, калибровка): панель plain ×3 тика — движок (mtp+ngram K=7, cache-ram N из 28 entries·резерв из /cache 1 раз на сессию, гейджи из /metrics), метрики тик1 (last) живые из req-строки (gen 67.0/префилл 177.8/τ 2.3/cache 44.7 %/ttft кумулятив 1.00с), тик2 (avg) из Δ-счётчиков (80.0/2000.0/cache 46.4 %/ttft окно 8.00с/generated 400), пульсы decode+400/prefill+16000/drafts+400 (черн. tok/tick), «?» нет"; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
+  if scen_h7_bench; then ok "B1/B2 (F3): bench — модель из канона-константы; extras — /metrics снапшот + ROUTE_* с производными (cache 75.0, draft 80.0, kv 25.0), curl в журнале"; else bad "B1/B2 bench"; [ -n "$_d" ] && scen_h7_bench 2>&1 | tail -20 >&2; fi
+  if scen_h8_doctor; then ok "D1 (F3): doctor — sha-инвентарь (PASS/НЕТ), честные типы .hgn, prompt-cache live (/metrics: entries/RAM/диск 1.0/64.0/hits), kv/queue, gpu-lock, пустой сет без die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
+  if scen_w1h_plain; then ok "W1h (F3b, калибровка): панель plain ×3 тика — движок (mtp+ngram K=7, cache-ram N из 28 entries·резерв из /cache 1 раз на сессию, гейджи из /metrics), метрики тик1 (last) живые из req-строки (gen 67.0/префилл 177.8/τ 2.3/cache 44.7 %/ttft кумулятив 1.00с), тик2 (avg) из Δ-счётчиков (80.0/2000.0/cache 46.4 %/ttft окно 8.00с/generated 400), пульсы decode+400/prefill+16000/drafts+400 (черн. tok/tick), «?» нет"; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
   if scen_w1h_dead; then ok "W1h dead — ровно 3 строки «unreachable», без traceback"; else bad "W1h dead"; fi
   if scen_w1h_selfcheck; then ok "W1h selfcheck — каркас 104/104 + движковая 43/43"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h диспетчер — lctl watch exec'ает панель (ENGINE_WATCH_TUI, engine_watch_env → PYTHONPATH каркаса), стрим rc 0"; else bad "W1h диспетчер"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
-  if scen_g3h_cmp_ref; then ok "G3h (Ф3c): cmp_ref halogen — неснятый референс → WARN, окно ±25% → PASS, регрессия → WARN+hint"; else bad "G3h cmp_ref"; fi
+  if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — неснятый референс → WARN, окно ±25% → PASS, регрессия → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h agent-check happy — 25 chat-POST (stage1 24 + stage2 1), refs flash → PASS=4 WARN=0 FAIL=0 rc 0, state-файл удалён, cache_n-вердикт restore"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi
   if scen_g3h_agent_fail; then ok "G3h agent-check fail — cache_n=0 → FAIL-строка, rc 1"; else bad "G3h agent-fail"; [ -n "$_d" ] && scen_g3h_agent_fail 2>&1 | tail -12 >&2; fi
 }

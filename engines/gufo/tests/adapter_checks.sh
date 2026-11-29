@@ -22,7 +22,7 @@ chmod +x "$FAUX_GUFO/curl"
 GLOGOK="$TMP/glog-ok"
 printf 'event=listening address=http://0.0.0.0:8080\nspeculative=dflash2 draft ready\n' > "$GLOGOK"
 printf 'event=load_completed speculative=dflash2 sessions=1 context_tokens=262144 model=qwen3.8-27b-IQ4_XS-pure\n' >> "$GLOGOK"
-GLOG1638="$TMP/glog-1638"    # успешная ступень 163840 (сверка заказа с фактом)
+GLOG1638="$TMP/glog-1638"    # the successful 163840 step (the request vs fact reconciliation)
 printf 'event=load_completed speculative=dflash2 sessions=2 context_tokens=163840 model=qwen3.8-27b-IQ4_XS-pure\n' > "$GLOG1638"
 GLOG196="$TMP/glog-196"
 printf 'event=load_completed speculative=dflash2 sessions=2 context_tokens=196608 model=qwen3.8-27b-IQ4_XS-pure\n' > "$GLOG196"
@@ -74,7 +74,7 @@ scen_g0_registry() {
 }
 
 # G0-pins/delivery: download_file file:// — a sha PASS / a SKIP by size /
-#     a SHA-MISMATCH with removal / the pre-flight «мало места»;
+ #     a SHA-MISMATCH with removal / the pre-flight "low disk";
 #     engine_pull_model resolves the pin by name (an unknown → die)
 scen_g0_pins_download() {
   local d="$TMP/gdl" out rc sha1 sha2
@@ -96,14 +96,14 @@ scen_g0_pins_download() {
   # a space shortage: the pin exceeds the free space — a refusal BEFORE the traffic (curl not called)
   fresh_log
   out=$(LCTL_TEST_ENGINE=gufo hf "download_file 'file://$d/pin.gguf' '$d/D3.gguf' 999999999999 $sha1" 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'мало места' <<<"$out" && ! grep -q '^curl' "$FAUXLOG" || return 1
+  [ "$rc" = 1 ] && grep -q 'low disk' <<<"$out" && ! grep -q '^curl' "$FAUXLOG" || return 1
   # engine_pull_model: a pin by name — a pin-sized file already in place →
   # a SKIP; an unknown name → die
   fresh_log
   out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model Qwen3.8-27B-DFlash2-Q4_K_M.gguf' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'мало места' <<<"$out" || return 1   # 1.1 GB > места в tmpfs-фикстуре — pre-flight сработал (пин резолвился)
+  [ "$rc" = 1 ] && grep -q 'low disk' <<<"$out" || return 1   # 1.1 GB > места в tmpfs-фикстуре — pre-flight сработал (пин резолвился)
   out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model net-takogo.gguf' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'не найден в таблицах пинов' <<<"$out" || return 1
+  [ "$rc" = 1 ] && grep -q 'not found in the gufo pin tables' <<<"$out" || return 1
   return 0
 }
 
@@ -114,13 +114,13 @@ scen_g0_check_types() {
   rm -rf "$d"; mkdir -p "$d/27b"
   cp "$ROOT/engines/gufo/tests/fixtures/gguf_ffn_iq4_xs.gguf" "$d/27b/qwen3.8-27b-IQ4_XS-pure.gguf"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_MODELS="$d" hf 'check_types 27b' 2>&1); rc=$?
-  [ "$rc" = 0 ] && grep -q 'зелёный — сет 27b можно грузить' <<<"$out" || return 1
+  [ "$rc" = 0 ] && grep -q 'green — set 27b is loadable' <<<"$out" || return 1
   cp "$ROOT/engines/gufo/tests/fixtures/gguf_ffn_iq2_s.gguf" "$d/27b/qwen3.8-27b-IQ4_XS-pure.gguf"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_MODELS="$d" hf 'check_types 27b' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'КРАСНЫЙ' <<<"$out" || return 1
+  [ "$rc" = 1 ] && grep -q 'RED' <<<"$out" || return 1
   rm -rf "$d/27b"; mkdir -p "$d/27b"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_MODELS="$d" hf 'check_types 27b' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'нечего проверять' <<<"$out" || return 1
+  [ "$rc" = 1 ] && grep -q 'nothing to check' <<<"$out" || return 1
   return 0
 }
 
@@ -145,7 +145,7 @@ scen_g1_serve_args() {
   { grep -v '^P_SERVE_ARGS=' "$ROOT/engines/gufo/profiles/27b.env"; printf 'P_SERVE_ARGS="--speculative x --foo @BOGUS@"\n'; } > "$ROOT/engines/gufo/profiles/bad.env"
   out=$(LCTL_TEST_ENGINE=gufo hf 'serve_args bad 1 1024' 2>&1); r=$?
   rm -f "$ROOT/engines/gufo/profiles/bad.env"
-  [ "$r" = 1 ] && grep -q 'неизвестный токен' <<<"$out" || return 1
+  [ "$r" = 1 ] && grep -q 'unknown token' <<<"$out" || return 1
   return 0
 }
 
@@ -216,13 +216,13 @@ scen_g1_probe_ok() {
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOGFAIL:$GLOG1638" \
     hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-probe-ok rc=$rc: $(tail -3 <<<"$out")" >&2; return 1; }
-  grep -q 'канона пары нет (27b-parallel × 2) — probe-подбор по лестнице: 210000 196608 163840 131072' <<<"$out" || return 1
+  grep -q 'no pair canon (27b-parallel × 2) — probing the ladder: 210000 196608 163840 131072' <<<"$out" || return 1
   [ "$(ups_count)" = 2 ] || return 1
   grep -q '^GUFO_CONTEXT_27b_parallel=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
-  grep -q 'ступень 210000: попытка загрузки (sessions 2)' "$j" && \
-    grep -q 'ступень 210000: ОТКАЗ — load_failed (admission/отказ загрузки)' "$j" && \
-    grep -q 'ступень 196608: движок поднял фактический 163840 — принимаю факт' "$j" || return 1
-  ! grep -q 'ступень 131072' "$j" || return 1
+  grep -q 'step 210000: a load attempt (sessions 2)' "$j" && \
+    grep -q 'step 210000: REFUSED — load_failed (admission/load refusal)' "$j" && \
+    grep -q 'step 196608: the engine came up with the actual 163840 — accepting the fact' "$j" || return 1
+  ! grep -q 'step 131072' "$j" || return 1
   return 0
 }
 
@@ -235,12 +235,12 @@ scen_g1_probe_fact() {
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOG1638" \
     hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
-  grep -q 'ступень 210000: движок поднял фактический 163840 — принимаю факт' <<<"$out" || return 1
-  grep -q 'WARN: probe: заказан контекст 210000, сервер поднялся на 163840' <<<"$out" || return 1
+  grep -q 'step 210000: the engine came up with the actual 163840 — accepting the fact' <<<"$out" || return 1
+  grep -q 'WARN: probe: requested context 210000, the server came up at 163840' <<<"$out" || return 1
   grep -qF 'F21' <<<"$out" || return 1                            # WARN не обвиняет движок
   grep -q '^GUFO_CONTEXT_27b_parallel=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   [ "$(ups_count)" = 1 ] || return 1                              # лестница СТОП
-  ! grep -q 'ступень 196608: попытка' "$j" || return 1            # меньших ступеней не было
+  ! grep -q 'step 196608: a load attempt' "$j" || return 1            # no smaller steps were made
   return 0
 }
 
@@ -253,10 +253,10 @@ scen_g1_probe_die() {
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOGFAIL" \
     hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
   [ "$rc" != 0 ] || return 1
-  grep -q 'это тоже результат' <<<"$out" || return 1
-  grep -q 'FATAL: probe: все ступени лестницы отказали' <<<"$out" || return 1
+  grep -q 'this too is a result' <<<"$out" || return 1
+  grep -q 'FATAL: probe: all the ladder steps refused' <<<"$out" || return 1
   [ ! -f "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" ] || return 1
-  [ "$(grep -c 'ОТКАЗ' "$j")" = 4 ] || return 1
+  [ "$(grep -c 'REFUSED' "$j")" = 4 ] || return 1
   return 0
 }
 
@@ -293,7 +293,7 @@ scen_g2_health() {
   # parse_route: a name with spaces in full (EXP-005 live — the GLOGSP fixture)
   LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" hf 'engine_check_route 27b' >/dev/null 2>&1 || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_check_route 27b' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'route: mtp, sessions 2, ctx 262144 (модель: Qwen3.8 Flash Next)' || return 1
+  printf '%s' "$out" | grep -qF 'route: mtp, sessions 2, ctx 262144 (model: Qwen3.8 Flash Next)' || return 1
   # engine_health_ok: any /ready body — healthy (curl -f filtered the 5xx)
   LCTL_TEST_ENGINE=gufo hf 'printf "OK" | engine_health_ok' >/dev/null 2>&1 || return 1
   LCTL_TEST_ENGINE=gufo hf 'printf "" | engine_health_ok' >/dev/null 2>&1 || return 1
@@ -313,16 +313,16 @@ scen_g2_health() {
     LCTL_SMOKE_RETRY_S=0 LCTL_FAUX_CURL_EMPTYN=1,2 LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_smoke' 2>&1); rc=$?
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'smoke failed' || return 1
-  # the smoke without health (an empty ROUTE_MODEL) → die «health не выполнен»
+   # the smoke without health (an empty ROUTE_MODEL) → die "health not done"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_smoke' 2>&1); rc=$?
-  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'health не выполнен' || return 1
+  [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'health not done' || return 1
   # the status lines: the hline («health/профиль/route/cache») and the JSON (valid, route/autostart)
   cat "$GLOGOK" "$GLOGCONF" > "$TMP/glog-full"
   mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles/27b"
   truncate -s 104857600 "$LCTL_TEST_STACK/.data/gufo/profiles/27b/cache.bin"   # 0.1 GiB кэша для JSON-ассерта
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_status_health' 2>&1) || return 1
-  printf '%s' "$out" | grep -q 'health: ok | профиль: 27b | route: dflash2, sessions 1, ctx 262144' || return 1
+  printf '%s' "$out" | grep -q 'health: ok | profile: 27b | route: dflash2, sessions 1, ctx 262144' || return 1
   printf '%s' "$out" | grep -q 'cache: .*/27b (' || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     PROFILE="27b" AUTO="enabled" WDOG="disabled" hf 'engine_status_json' 2>&1) || return 1
@@ -366,15 +366,15 @@ scen_g2_doctor() {
     LCTL_FAUX_METRICS="$ROOT/engines/gufo/tests/fixtures/metrics_snap1.txt" \
     LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_doctor' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
-  printf '%s' "$out" | grep -q 'есть, РАЗМЕР ≠' || return 1             # инвентарь: фиксдура ≠ пин-размеру (честная ветка)
-  printf '%s' "$out" | grep -q 'зелёный — сет 27b можно грузить' || return 1
+  printf '%s' "$out" | grep -q 'present, SIZE ≠' || return 1             # инвентарь: фиксдура ≠ пин-размеру (честная ветка)
+  printf '%s' "$out" | grep -q 'green — set 27b is loadable' || return 1
   printf '%s' "$out" | grep -q 'configured: sessions 1 | ram-cache on | capacity 12.0 GiB | automatic 4.0 GiB | disk 64.0 GiB' || return 1
   printf '%s' "$out" | grep -q 'prompt_tokens_cached_total: 990000' || return 1   # /metrics best-effort
-  printf '%s' "$out" | grep -q 'gpu-lock: контейнеров podman нет' || return 1
+  printf '%s' "$out" | grep -q 'gpu-lock: no podman containers' || return 1
   # an empty set → «весов нет», rc 0 (check_types' die not reached)
   rm -rf "$d/27b"; mkdir -p "$d/27b"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_MODELS="$d" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_doctor' 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '(весов нет — проверка типов пропущена)' || return 1
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '(no weights — the type check skipped)' || return 1
   return 0
 }
 
@@ -495,7 +495,7 @@ scen_g3_switch() {
   grep -q '^GUFO_CONTEXT_flash=131072$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   [ -f "$TMP/home/.config/systemd/user/gufo-compose.service" ] || return 1
   [ ! -e "$TMP/home/.config/systemd/user/hipfire-compose.service" ] || return 1
-  grep -q 'канон пары (flash × 2): context 131072 — probe пропущен' <<<"$out" || return 1
+  grep -q 'the pair canon (flash × 2): context 131072 — probe skipped' <<<"$out" || return 1
   return 0
 }
 
@@ -647,7 +647,7 @@ assert "cumulative" in d["metrics_note"], d' || return 1
 ADAPTER_FUNCS+=" gufo_scenarios"
 gufo_scenarios() {
   if scen_g0_registry; then ok "G1: реестр gufo — 9 полей × 3 профиля литералам task 3.1, алиасы R1+legacy, лестницы, ref EXP-007, суммы пинов (flash=111334654778)"; else bad "G1 реестр/пины"; fi
-  if scen_g0_pins_download; then ok "G2: пины/доставка — file:// PASS sha, SKIP без сети, SHA-MISMATCH с удалением, «мало места» до трафика, pull по имени (неизвестный → die)"; else bad "G2 пины/доставка"; fi
+  if scen_g0_pins_download; then ok "G2: пины/доставка — file:// PASS sha, SKIP без сети, SHA-MISMATCH с удалением, "low disk" before the traffic, a pull by name (unknown → die)"; else bad "G2 пины/доставка"; fi
   if scen_g0_check_types; then ok "G3: check_types на фиксдурах gguf — зелёный/КРАСНЫЙ/«нечего проверять»"; else bad "G3 check_types"; fi
   if scen_g1_serve_args; then ok "G4: serve_args — канон 27b байт-в-байт (с --mmproj, fix:w43), parallel/flash токены ролей + cache-тиры, чистота, чужой токен → die"; else bad "G4 serve_args"; fi
   if scen_g1_canon; then ok "G5: canon.env — upsert без дублей, чужие ключи целы, чтение, неизвестный → ''"; else bad "G5 canon.env"; fi
