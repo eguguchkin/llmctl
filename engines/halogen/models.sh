@@ -13,6 +13,10 @@
 #   required beside the checkpoint) + drafter-r2-ht4.hgn 1.39G (the 0.20.7
 #   draft head) + vision.hgn 0.84G (an mmproj analog, HALOGEN_VISION_TOWER=1)
 #   + tokenizer/ 6 files ~25.9M.
+#   shortcut: the upstream ht43 checkpoint (53.7 GiB, coarser expert
+#   quantization) is deliberately NOT pinned — v2 is the upstream default
+#   and our memory is not constrained (2026-11-29, D-06 closed); revisit
+#   only if an 8 GiB memory squeeze ever matters.
 # The halogen-27b set (halogen-qwen3.8-27b-ht4, the 0.21.0+ checkpoint —
 # the server picks the engine from the checkpoint, the repo README):
 #   27b-ht4.hgn 13.8G (the 4-bit trunk — the draft head is INSIDE the
