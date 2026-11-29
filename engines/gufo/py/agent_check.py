@@ -10,7 +10,7 @@
 #   degrades, not silently. The orchestration/references/rc — bash
 #   (lib/agentcheck.sh, commands.sh); here only the transport, the prompt
 #   generation (this file's literals; F12: the bench fixture has nothing
-#   to do with agent-check) and printing the `CHECK <имя> key=val…` lines
+ #   to do with agent-check) and printing the `CHECK <name> key=val…` lines
 #   that bash parses.
 #
 # Modes (argv[1]):
@@ -58,53 +58,53 @@ import time
 
 TIMEOUT_S = 1200          # the FX/CX windows: the request budget with a long prefill
 TAG = "lctl-agentcheck"  # a fixed conversation marker (determinism)
-UNIT = ("Опиши подробно структуру связного списка, стека и очереди на Python, "
-        "с примерами операций и оценкой сложности каждой операции. ")
+UNIT = ("Describe in detail the structure of a linked list, a stack and a queue in Python, "
+        "with examples of operations and the complexity of each operation. ")
 
 # The session's working note (the HX-A window's agent_bench protocol:
 # 16 facts ×11 ≈ 35k chars ≈ 6.6k tokens) — facts about the gufo
 # domain, no hosts/IPs.
 FACTS = [
-    "gufo — движок вывода в образе gufo-runtime; сервер живёт в rootless podman с устройствами /dev/kfd и /dev/dri.",
-    "драфт-спекуляция gufo: dflash2 для 27B и MTP для flash-next; draft_limit виден в load_completed.",
-    "cache gufo двухтирный: ram-cache с capacity_bytes и disk-тир с disk_capacity_bytes; ram_cache=on/off в строке configured.",
-    "component-cache переживает рестарт сервера через disk-тир: следующий ход того же разговора восстанавливается за доли секунды.",
-    "reuse в timings.component_cache принимает значения none, live и disk: none — префилл целиком, live — из RAM, disk — из disk-тира.",
-    "контекст в мульти-профиле подбирается probe-лестницей по убыванию; первый загрузившийся ступень становится каноном пары.",
-    "две сессии по 262144 на 27B движок отказывает в admission: «leave 0 MiB for the RAM cache above the host reserve».",
-    "смена system-промпта ломает cache: полный ре-префилл, cache_n обнуляется.",
-    "gufo не имеет /health-эндпоинта: route читается из лога load_completed — speculative, sessions, context_tokens, model.",
-    "имена моделей gufo бывают с пробелами, например «Qwen3.8 Flash Next», — парсить подстроку до sessions=.",
-    "метрика /metrics llamacpp:prompt_tokens_cached_total — счётчик переиспользованных prompt-токенов кэша.",
-    "temperature 0 даёт greedy-декод, reasoning_effort none отключает рассуждения — конверт агентских requests.",
-    "фикстура bench merge_sort имеет md5 253c7ac5 — правка байтов теряет сравнимость прогонов.",
-    "watchdog поднимает сервер раз в минуту при отсутствии маркера остановки; явная остановка только командой off.",
-    "watch читает /metrics, /proc/meminfo и hwmon-температуры; логи движка — через podman logs -f.",
-    "smoke после recreate делает один ретрай: первый запрос на прогреве ядер бывает пустым.",
+    "gufo is an inference engine in the gufo-runtime image; the server lives in rootless podman with the /dev/kfd and /dev/dri devices.",
+    "the gufo draft speculation: dflash2 for 27B and MTP for flash-next; draft_limit is visible in load_completed.",
+    "the gufo cache is two-tier: a ram-cache with capacity_bytes and a disk tier with disk_capacity_bytes; ram_cache=on/off in the configured line.",
+    "the component-cache survives a server restart through the disk tier: the next turn of the same conversation is restored in a fraction of a second.",
+    "the reuse in timings.component_cache takes none, live and disk: none — a full prefill, live — from RAM, disk — from the disk tier.",
+    "the context in a multi-profile is picked by a descending probe ladder; the first step that loads becomes the pair canon.",
+    "two 262144 sessions on 27B are refused by admission: \"leave 0 MiB for the RAM cache above the host reserve\".",
+    "changing the system prompt breaks the cache: a full re-prefill, cache_n resets to zero.",
+    "gufo has no /health endpoint: the route is read from the load_completed log — speculative, sessions, context_tokens, model.",
+    "gufo model names may contain spaces, for example \"Qwen3.8 Flash Next\" — parse the substring up to sessions=.",
+    "the /metrics counter llamacpp:prompt_tokens_cached_total — the count of cache-reused prompt tokens.",
+    "temperature 0 gives greedy decoding, reasoning_effort none disables reasoning — the agent requests envelope.",
+    "the merge_sort bench fixture has the md5 253c7ac5 — a byte edit loses the run comparability.",
+    "the watchdog raises the server once a minute when the stop marker is absent; an explicit stop only by the off command.",
+    "watch reads /metrics, /proc/meminfo and the hwmon temperatures; the engine logs — via podman logs -f.",
+    "the smoke after a recreate makes one retry: the first request on a cold core warm-up can come back empty.",
 ]
 QUESTIONS = [
-    "Как устроен cache gufo и из каких тиров он состоит?",
-    "Что означает reuse в timings.component_cache и какие значения он принимает?",
-    "Почему движок отказывает две сессии 262144 на 27B?",
-    "Что происходит с кэшем при смене system-промпта?",
-    "Где gufo публикует route загрузки и какие поля там есть?",
-    "Как парсить имя модели из load_completed?",
-    "Какой счётчик /metrics показывает переиспользование кэша?",
-    "Какой конверт запроса даёт greedy-декод без рассуждений?",
-    "Зачем фиксировать md5 bench-фикстуры?",
-    "Как watchdog решает, поднимать ли сервер?",
-    "Какие источники данных у watch?",
-    "Зачем smoke делает ретрай после recreate?",
-    "Как подбирается контекст в мульти-профиле?",
-    "Что даёт disk-тир для рестарт-restore?",
-    "Какие устройства нужны rootless podman для ROCm?",
+    "How is the gufo cache built and what tiers does it consist of?",
+    "What does the reuse in timings.component_cache mean and what values does it take?",
+    "Why does the engine refuse two 262144 sessions on 27B?",
+    "What happens to the cache when the system prompt changes?",
+    "Where does gufo publish the load route and what fields does it have?",
+    "How to parse the model name from load_completed?",
+    "Which /metrics counter shows the cache reuse?",
+    "Which request envelope gives greedy decoding without reasoning?",
+    "Why pin the md5 of the bench fixture?",
+    "How does the watchdog decide whether to raise the server?",
+    "What data sources does watch have?",
+    "Why does the smoke retry after a recreate?",
+    "How is the context picked in a multi-profile?",
+    "What does the disk tier give the restart-restore?",
+    "What devices does rootless podman need for ROCm?",
 ]
-SYS_SHORT = "Ты — инженер-эксперт. Отвечай кратко."
-RESTORE_Q1 = "Дай план из пяти пунктов."
-RESTORE_Q2 = "Сократи план до одного пункта."
-CV_Q1 = "Дай два пункта."
-CV_Q2 = "Оставь один пункт."
-CV_Q3 = "Назови сложность очереди."
+SYS_SHORT = "You are an engineer-expert. Answer briefly."
+RESTORE_Q1 = "Give a five-point plan."
+RESTORE_Q2 = "Shrink the plan to one point."
+CV_Q1 = "Give two points."
+CV_Q2 = "Keep one point."
+CV_Q3 = "Name the complexity of a queue."
 
 
 class StructFail(Exception):
@@ -140,25 +140,25 @@ def post(url, model, messages, max_tokens, allow_retry):
             try:
                 d = json.loads(p.stdout.decode("utf-8", "replace"))
             except ValueError:
-                raise StructFail("ответ не JSON (битое тело) — смотри lctl logs")
+                raise StructFail("the answer is not JSON (a broken body) — see lctl logs")
             t = d.get("timings")
             if not isinstance(t, dict):
-                raise StructFail("timings отсутствует в ответе — проверь ревизию gufo "
-                                 "(окна: timings в теле ответа)")
+                raise StructFail("timings missing from the answer — check the gufo revision "
+                                 "(the windows: timings in the response body)")
             try:
                 ans = d["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError):
-                raise StructFail("в ответе нет choices[0].message.content")
+                raise StructFail("no choices[0].message.content in the answer")
             if not (ans or "").strip():
-                raise StructFail("пустой content в ответе (прогрев? ретрай не помог)")
+                raise StructFail("empty content in the answer (a warm-up? the retry did not help)")
             return wall, ans, t
         if attempt == 1 and allow_retry:
-            print("первый запрос не ответил (curl rc=%s) — повторяю через %.0fs (F15)"
+            print("the first request did not answer (curl rc=%s) — retrying in %.0fs (F15)"
                   % (p.returncode, pause), flush=True)
             if pause > 0:
                 time.sleep(pause)
             continue
-        raise StructFail("запрос не ответил (curl rc=%s) — сервер жив? смотри lctl logs"
+        raise StructFail("the request did not answer (curl rc=%s) — is the server alive? see lctl logs"
                          % p.returncode)
     raise StructFail("unreachable")  # the loop always exits via return/raise
 
@@ -180,7 +180,7 @@ def save_state(path, messages):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump({"messages": messages}, fh, ensure_ascii=False)
     except OSError as e:
-        raise StructFail("состояние не записано в %s: %s" % (path, e))
+        raise StructFail("the state was not written to %s: %s" % (path, e))
 
 
 def load_state(path):
@@ -189,7 +189,7 @@ def load_state(path):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)["messages"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise StructFail("состояние не читается of %s: %s (первый чанк не запускался?)"
+        raise StructFail("the state is not readable from %s: %s (the first chunk never ran?)"
                          % (path, e))
 
 
@@ -199,17 +199,17 @@ def stage_session(url, model):
     # turns' walls (the ref_27b_session reference in agentcheck.sh —
     # 30.44, EXP-007; the former 23.8 mixed the flash-next windows,
     # replaced 2026-11-18).
-    doc = "\n".join("Факт %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
+    doc = "\n".join("Fact %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
     msgs = [{"role": "system", "content":
-             "Ты — инженер-эксперт по движкам вывода. Отвечай по записке, кратко, без рассуждений."},
+             "You are an engineer-expert on inference engines. Answer from the memo, briefly, without reasoning."},
             {"role": "user", "content":
-             "Вот рабочая записка:\n%s\n\nОтвечай на вопросы только по ней." % doc}]
+             "Here is the working memo:\n%s\n\nAnswer the questions only from it." % doc}]
     total = 0.0
     for i, q in enumerate(QUESTIONS):
         full = msgs + [{"role": "user", "content": q}]
         w, ans, t = post(url, model, full, 128, allow_retry=(i == 0))
         total += w
-        print("ход %d: wall=%.2fs prompt_ms=%s" % (i + 1, w, t.get("prompt_ms") or "?"), flush=True)
+        print("turn %d: wall=%.2fs prompt_ms=%s" % (i + 1, w, t.get("prompt_ms") or "?"), flush=True)
         msgs = full + [{"role": "assistant", "content": ans}]
     print("CHECK session total=%.2f" % total, flush=True)
 
@@ -221,15 +221,15 @@ def stage_ladder(url, model):
     for k in (5, 25, 100):
         base = [{"role": "system", "content": SYS_SHORT},
                 {"role": "user", "content":
-                 "%s\n[маркер %s-%dk]\nПеречисли ключевые структуры списком." % (doc_k(k), TAG, k)}]
+                 "%s\n[marker %s-%dk]\nList the key data structures." % (doc_k(k), TAG, k)}]
         w1, ans, _ = post(url, model, base, 128, allow_retry=False)
         w2, _, t2 = post(url, model,
                          base + [{"role": "assistant", "content": ans},
                                  {"role": "user", "content":
-                                  "Теперь главное ограничение одним предложением."}],
+                                  "Now the main limitation, in one sentence."}],
                          64, allow_retry=False)
         walls[k] = w2
-        print("лестница %dk: turn1=%.2fs follow-up=%.2fs (reuse=%s)"
+        print("ladder %dk: turn1=%.2fs follow-up=%.2fs (reuse=%s)"
               % (k, w1, w2, reuse_of(t2)), flush=True)
     print("CHECK followup k5=%.2f k25=%.2f k100=%.2f"
           % (walls[5], walls[25], walls[100]), flush=True)
@@ -239,9 +239,9 @@ def stage_docq(url, model):
     # [doc 25k][q1] → [doc 25k][q2]: the same document in TWO independent
     # requests — q2 is fast on the live cache (the cache effect).
     doc = doc_k(25)
-    m1 = [{"role": "user", "content": "%s\n[маркер %s-docq]\nВопрос 1: назови три структуры." % (doc, TAG)}]
+    m1 = [{"role": "user", "content": "%s\n[marker %s-docq]\nQuestion 1: name three data structures." % (doc, TAG)}]
     w1, _, _ = post(url, model, m1, 96, allow_retry=False)
-    m2 = [{"role": "user", "content": "%s\n[маркер %s-docq]\nВопрос 2: какая сложность у стека?" % (doc, TAG)}]
+    m2 = [{"role": "user", "content": "%s\n[marker %s-docq]\nQuestion 2: what is the complexity of a stack?" % (doc, TAG)}]
     w2, _, _ = post(url, model, m2, 64, allow_retry=False)
     print("docq: q1=%.2fs q2=%.2fs" % (w1, w2), flush=True)
     print("CHECK docq q2=%.2f" % w2, flush=True)
@@ -249,17 +249,17 @@ def stage_docq(url, model):
 
 def stage1(url, model, state_path):
     if not state_path:
-        raise StructFail("LCTL_AGENT_STATE не задан — bash обязан дать путь state-файла")
+        raise StructFail("LCTL_AGENT_STATE is not set — bash must provide the state file path")
     stage_session(url, model)
     stage_ladder(url, model)
     stage_docq(url, model)
-    # (г)-turn1: a 25k conversation for the restart-restore; the state →
+    # (d)-turn1: a 25k conversation for the restart-restore; the state →
     # the state file
     msgs = [{"role": "system", "content": SYS_SHORT},
-            {"role": "user", "content": "%s\n[маркер %s-restore]\n%s" % (doc_k(25), TAG, RESTORE_Q1)}]
+            {"role": "user", "content": "%s\n[marker %s-restore]\n%s" % (doc_k(25), TAG, RESTORE_Q1)}]
     w, ans, _ = post(url, model, msgs, 64, allow_retry=False)
     save_state(state_path, msgs + [{"role": "assistant", "content": ans}])
-    print("restore: разговор 25k сохранён (turn1=%.2fs) → %s" % (w, state_path), flush=True)
+    print("restore: the 25k conversation saved (turn1=%.2fs) → %s" % (w, state_path), flush=True)
 
 
 def stage2(url, model, state_path):
@@ -272,7 +272,7 @@ def stage2(url, model, state_path):
 
 def cacheverify1(url, model, state_path):
     if not state_path:
-        raise StructFail("LCTL_AGENT_STATE не задан — bash обязан дать путь state-файла")
+        raise StructFail("LCTL_AGENT_STATE is not set — bash must provide the state file path")
     base = [{"role": "system", "content": SYS_SHORT},
             {"role": "user", "content": "%s\n[маркер %s-cv]\n%s" % (doc_k(5), TAG, CV_Q1)}]
     w1, ans, _ = post(url, model, base, 64, allow_retry=True)  # the run's first request
@@ -300,11 +300,11 @@ def main(argv):
         print("usage: agent_check.py <stage1|stage2|cacheverify1|cacheverify2> [port] [model]",
               file=sys.stderr)
         return 2
-    port = argv[1] if len(argv) > 1 and argv[1] else os.environ.get("LCTL_AGENT_PORT", "11435")  # Round 6: единый порт
+    port = argv[1] if len(argv) > 1 and argv[1] else os.environ.get("LCTL_AGENT_PORT", "11435")  # Round 6: the single port
     model = argv[2] if len(argv) > 2 else ""
     state_path = os.environ.get("LCTL_AGENT_STATE") or ""
     if not model:
-        print("agent_check: модель не передана (argv[3]) — ROUTE_MODEL пуст?", file=sys.stderr)
+        print("agent_check: no model passed (argv[3]) — is ROUTE_MODEL empty?", file=sys.stderr)
         return 2
     url = "http://127.0.0.1:%s/v1/chat/completions" % port
     try:

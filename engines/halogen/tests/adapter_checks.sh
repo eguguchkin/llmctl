@@ -387,12 +387,12 @@ scen_w1h_dispatcher() {
 #     fail (cache_n=0 → FAIL rc 1)
 scen_g3h_cmp_ref() {
   local v
-  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "3.20" ""') || return 1
-  [[ "$v" == 'WARN: метка 3.2s — референс не снят (EXP-007)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "3.20" "3.00"') || return 1
-  [[ "$v" == 'PASS: метка 3.2s (референс 3.0s)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "метка" "4.50" "3.00" "проверь cache"') || return 1
-  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь cache)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "label" "3.20" ""') || return 1
+  [[ "$v" == 'WARN: label 3.2s — the reference not taken (EXP-007)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "label" "3.20" "3.00"') || return 1
+  [[ "$v" == 'PASS: label 3.2s (the reference 3.0s)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=halogen hf 'cmp_ref "label" "4.50" "3.00" "check cache"') || return 1
+  [[ "$v" == 'WARN: label 4.5s — a regression >25% vs 3.0s (check cache)' ]] || return 1
   return 0
 }
 
@@ -405,12 +405,12 @@ scen_g3h_agent() {
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 0 ] || { printf '%s\n' "$out" | tail -25 >&2; return 1; }
   printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=0' || return 1   # refs flash сняты (2026-11-26) — фасадные walls 0.0 в окне ±25%
-  printf '%s' "$out" | grep -q 'PASS: сессия 15 ходов' \
+  printf '%s' "$out" | grep -q 'PASS: the 15-turn session' \
     && printf '%s' "$out" | grep -q 'PASS: follow-up 25k' \
-    && printf '%s' "$out" | grep -q 'PASS: \[док 25k\] q2' \
-    && printf '%s' "$out" | grep -q 'PASS: рестарт-restore' || return 1
-  printf '%s' "$out" | grep -q 'restore: cache_n=42 — disk-restore работает' || return 1
-  printf '%s' "$out" | grep -q 'рестарт-restore ПЕРЕЗАПУСКАЕТ контейнер' || return 1
+    && printf '%s' "$out" | grep -q 'PASS: \[doc 25k\] q2' \
+    && printf '%s' "$out" | grep -q 'PASS: restart-restore' || return 1
+  printf '%s' "$out" | grep -q 'restore: cache_n=42 — the disk-restore works' || return 1
+  printf '%s' "$out" | grep -q 'restart-restore RESTARTS the container' || return 1
   printf '%s' "$out" | grep -q 'CHECK followup k5=' && printf '%s' "$out" | grep -q 'CHECK docq q2=' || return 1
   [ "$(grep -c 'chat/completions' "$FAUXLOG")" = 25 ] || return 1   # stage1 24 + stage2 1
   [ ! -f "$LCTL_TEST_STACK/.data/halogen/logs/agent-check-restore.json" ] || return 1
@@ -426,7 +426,7 @@ scen_g3h_agent_fail() {
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 1 ] || { printf '%s\n' "$out" | tail -8 >&2; return 1; }
   printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=1' || return 1
-  printf '%s' "$out" | grep -q 'FAIL: disk-restore не сработал (cache_n=0)' || return 1
+  printf '%s' "$out" | grep -q 'FAIL: the disk-restore did not work (cache_n=0)' || return 1
   return 0
 }
 
@@ -447,7 +447,7 @@ halogen_scenarios() {
   if scen_w1h_dead; then ok "W1h dead — ровно 3 строки «unreachable», без traceback"; else bad "W1h dead"; fi
   if scen_w1h_selfcheck; then ok "W1h selfcheck — каркас 104/104 + движковая 43/43"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h диспетчер — lctl watch exec'ает панель (ENGINE_WATCH_TUI, engine_watch_env → PYTHONPATH каркаса), стрим rc 0"; else bad "W1h диспетчер"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
-  if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — неснятый референс → WARN, окно ±25% → PASS, регрессия → WARN+hint"; else bad "G3h cmp_ref"; fi
+  if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — a reference not taken → WARN, окно ±25% → PASS, регрессия → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h agent-check happy — 25 chat-POST (stage1 24 + stage2 1), refs flash → PASS=4 WARN=0 FAIL=0 rc 0, state-файл удалён, cache_n-вердикт restore"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi
   if scen_g3h_agent_fail; then ok "G3h agent-check fail — cache_n=0 → FAIL-строка, rc 1"; else bad "G3h agent-fail"; [ -n "$_d" ] && scen_g3h_agent_fail 2>&1 | tail -12 >&2; fi
 }

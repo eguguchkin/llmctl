@@ -384,12 +384,12 @@ scen_g2_doctor() {
 #     ±25% window → a PASS; a regression → a WARN with a hint
 scen_g3_cmp_ref() {
   local v
-  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "3.20" ""') || return 1
-  [[ "$v" == 'WARN: метка 3.2s — референс не снят (EXP-007)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "3.20" "3.00"') || return 1
-  [[ "$v" == 'PASS: метка 3.2s (референс 3.0s)' ]] || return 1
-  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "метка" "4.50" "3.00" "проверь cache"') || return 1
-  [[ "$v" == 'WARN: метка 4.5s — регрессия >25% к 3.0s (проверь cache)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "label" "3.20" ""') || return 1
+  [[ "$v" == 'WARN: label 3.2s — the reference not taken (EXP-007)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "label" "3.20" "3.00"') || return 1
+  [[ "$v" == 'PASS: label 3.2s (the reference 3.0s)' ]] || return 1
+  v=$(LCTL_TEST_ENGINE=gufo hf 'cmp_ref "label" "4.50" "3.00" "check cache"') || return 1
+  [[ "$v" == 'WARN: label 4.5s — a regression >25% vs 3.0s (check cache)' ]] || return 1
   return 0
 }
 
@@ -406,12 +406,12 @@ scen_g3_agent_happy() {
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 0 ] || { printf '%s\n' "$out" | tail -25 >&2; return 1; }
   printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=0' || return 1
-  printf '%s' "$out" | grep -q 'PASS: сессия 15 ходов' && \
+  printf '%s' "$out" | grep -q 'PASS: the 15-turn session' && \
     printf '%s' "$out" | grep -q 'PASS: follow-up 25k' && \
-    printf '%s' "$out" | grep -q 'PASS: \[док 25k\] q2' && \
-    printf '%s' "$out" | grep -q 'PASS: рестарт-restore' || return 1
-  printf '%s' "$out" | grep -q 'restore: reuse=live — disk-restore работает' || return 1
-  printf '%s' "$out" | grep -q 'рестарт-restore ПЕРЕЗАПУСКАЕТ контейнер' || return 1
+    printf '%s' "$out" | grep -q 'PASS: \[doc 25k\] q2' && \
+    printf '%s' "$out" | grep -q 'PASS: restart-restore' || return 1
+  printf '%s' "$out" | grep -q 'restore: reuse=live — the disk-restore works' || return 1
+  printf '%s' "$out" | grep -q 'restart-restore RESTARTS the container' || return 1
   [ "$(grep -c 'chat/completions' "$FAUXLOG")" = 25 ] || return 1   # stage1 24 + stage2 1
   [ ! -f "$LCTL_TEST_STACK/.data/gufo/logs/agent-check-restore.json" ] || return 1
   return 0
@@ -429,8 +429,8 @@ scen_g3_agent_warn() {
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=0 WARN=4 FAIL=0' || return 1
-  printf '%s' "$out" | grep -q 'WARN: сессия 15 ходов .* — референс не снят (EXP-007)' || return 1
-  printf '%s' "$out" | grep -q 'restore: reuse=disk — disk-restore работает' || return 1
+  printf '%s' "$out" | grep -q 'WARN: the 15-turn session .* — the reference not taken (EXP-007)' || return 1
+  printf '%s' "$out" | grep -q 'restore: reuse=disk — the disk-restore works' || return 1
   return 0
 }
 
@@ -445,7 +445,7 @@ scen_g3_agent_fail() {
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 1 ] || return 1
   printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=1' || return 1
-  printf '%s' "$out" | grep -q 'FAIL: disk-restore не сработал (reuse=none)' || return 1
+  printf '%s' "$out" | grep -q 'FAIL: the disk-restore did not work (reuse=none)' || return 1
   return 0
 }
 

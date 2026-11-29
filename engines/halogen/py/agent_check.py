@@ -11,7 +11,7 @@
 #   references/rc — bash (agentcheck.sh, commands.sh); here only the
 #   transport, the prompt generation (this file's literals; the bench
 #   fixture has nothing to do with agent-check) and printing the
-#   `CHECK <имя> key=val…` lines that bash parses. The difference from the
+ #   `CHECK <name> key=val…` lines that bash parses. The difference from the
 #   gufo harness: there is no component_cache reuse field in the body —
 #   the cache hit is counted by cache_n (after a recreate the RAM is empty
 #   → cache_n>0 proves a disk restore; documented in agentcheck.sh); the
@@ -53,51 +53,51 @@ import time
 
 TIMEOUT_S = 1200          # the FX/CX windows: the request budget with a long prefill
 TAG = "lctl-agentcheck"   # a fixed conversation marker (determinism)
-UNIT = ("Опиши подробно структуру связного списка, стека и очереди на Python, "
-        "с примерами операций и оценкой сложности каждой операции. ")
+UNIT = ("Describe in detail the structure of a linked list, a stack and a queue in Python, "
+        "with examples of operations and the complexity of each operation. ")
 
 # The session's working note (the HX-A window's agent_bench protocol:
 # 16 facts ×11 ≈ 35k chars ≈ 6.6k tokens) — facts about the halogen/llmctl
 # domain, no hosts/IPs; the sources — the halogen-flash-server 0.20.7 docs
 # (FLAGS/api/codex) and the F2/F3 window facts of llm-lab.
 FACTS = [
-    "halogen-flash-server — движок вывода для чекпойнта flash-next; на машине живёт в rootless podman, порт 11435.",
-    "каждый ответ несёт timings в форме llama-server: prompt_n, predicted_n, prompt_ms, predicted_ms, cache_n, draft_n, draft_n_accepted.",
-    "cache_n в timings — сколько prompt-токенов отвечено from cache; полный префилл даёт cache_n=0.",
-    "prompt-cache двухтирный: записи в RAM плюс disk-тир HALOGEN_CACHE_DIR; разговор, которого нет в памяти, восстанавливается с диска на следующем ходе, байт-в-байт.",
-    "после рестарта RAM-cache пуст: любой cache_n больше нуля на первом ходе того же разговора — восстановление из disk-тира.",
-    "KV-пул: HALOGEN_KV_POOL_POSITIONS позиций на все разговоры сразу; дефолт 2×HALOGEN_CTX с шапкой 1048576; admission резервирует prompt плюс max_tokens.",
-    "KV_SLOTS — сколько разговоров живут в пуле (latency-policy); прод — 4 слота над одним пулом 524288 позиций.",
-    "HALOGEN_KV8=1 хранит KV в int8: та же память держит вдвое больше позиций; /health показывает формат как kv_cache=bf16|int8.",
-    "спекуляция halogen: MTP-drafter depth-2 (до 7, cost rule) плюс ngram prompt-lookup; draft_n считает предложения обоих механизмов.",
-    "temperature 0 даёт байт-в-байт тот же вывод, что серийный greedy-декод — один запрос или батч, с кэшем или без.",
-    "reasoning_effort none отключает рассуждения; значение off сервер отвергает с кодом 400.",
-    "у halogen есть /health, /v1/models, /slots и Prometheus /metrics с именами llama-server плюс собственные счётчики halogen:*.",
-    "канон модели задаёт env HALOGEN_MODEL_ID; строки load_completed в логе нет — имя модели берут из константы, route — из /health.",
-    "per-request строка лога serve_api: mtp N tok = T t/s | rounds, commit/round | prefill — источник живых скоростей watch.",
-    "HALOGEN_HOST_RESERVE_GIB (дефолт 20) — сколько RAM сервер оставляет свободным при размере KV-пула; ngram-таблица читается через файловый cache.",
-    "watchdog поднимает сервер раз в минуту при отсутствии маркера остановки; smoke после recreate делает один ретрай на прогреве ядер.",
+    "halogen-flash-server is an inference engine for the flash-next checkpoint; on the machine it lives in rootless podman, port 11435.",
+    "every answer carries timings in the llama-server form: prompt_n, predicted_n, prompt_ms, predicted_ms, cache_n, draft_n, draft_n_accepted.",
+    "cache_n in timings — how many prompt tokens were answered from cache; a full prefill gives cache_n=0.",
+    "the prompt-cache is two-tier: entries in RAM plus the HALOGEN_CACHE_DIR disk tier; a conversation missing from memory is restored from the disk on the next turn, byte-for-byte.",
+    "after a restart the RAM cache is empty: any cache_n greater than zero on the first turn of the same conversation — a restore from the disk tier.",
+    "the KV pool: HALOGEN_KV_POOL_POSITIONS positions for all conversations at once; the default 2×HALOGEN_CTX capped at 1048576; admission reserves the prompt plus max_tokens.",
+    "KV_SLOTS — how many conversations live in the pool (a latency policy); prod — 4 slots over one pool of 524288 positions.",
+    "HALOGEN_KV8=1 stores the KV in int8: the same memory holds twice the positions; /health shows the format as kv_cache=bf16|int8.",
+    "the halogen speculation: an MTP drafter depth-2 (up to 7, the cost rule) plus an ngram prompt lookup; draft_n counts the proposals of both mechanisms.",
+    "temperature 0 gives byte-for-byte the same output as serial greedy decoding — a single request or a batch, with a cache or without.",
+    "reasoning_effort none disables reasoning; the value off is rejected by the server with a 400.",
+    "halogen has /health, /v1/models, /slots and a Prometheus /metrics with the llama-server names plus its own halogen:* counters.",
+    "the model canon is set by the HALOGEN_MODEL_ID env; there is no load_completed line in the log — the model name comes from the constant, the route — from /health.",
+    "the per-request log line serve_api: mtp N tok = T t/s | rounds, commit/round | prefill — the source of the live watch rates.",
+    "HALOGEN_HOST_RESERVE_GIB (default 20) — how much RAM the server leaves free given the KV pool size; the ngram table is read through the file cache.",
+    "the watchdog raises the server once a minute when the stop marker is absent; the smoke after a recreate makes one retry on the core warm-up.",
 ]
 QUESTIONS = [
-    "Как устроен prompt-cache halogen и из каких тиров он состоит?",
-    "Какие поля у timings и что означает cache_n?",
-    "Как по ответу понять, что разговор восстановился с диска после рестарта?",
-    "Как устроен KV-пул и что резервирует admission?",
-    "Сколько слотов в проде и над каким пулом?",
-    "Что делает HALOGEN_KV8=1 и как это видно в /health?",
-    "Из чего состоит спекуляция halogen и что считает draft_n?",
-    "Какой конверт запроса даёт greedy-декод без рассуждений?",
-    "Какие эндпоинты наблюдаемости у halogen?",
-    "Где задан канон модели и почему имя не читают из лога?",
-    "Что источник живых скоростей watch?",
-    "На что влияет HALOGEN_HOST_RESERVE_GIB?",
-    "Как поднимается стек halogen на машине?",
-    "Зачем smoke делает ретрай после recreate?",
-    "Как устроены follow-up-запросы в кэше: что переиспользуется?",
+    "How is the halogen prompt-cache built and what tiers does it consist of?",
+    "What fields does timings have and what does cache_n mean?",
+    "How to tell from an answer that a conversation was restored from disk after a restart?",
+    "How is the KV pool built and what does admission reserve?",
+    "How many slots are there in prod and over which pool?",
+    "What does HALOGEN_KV8=1 do and how is it visible in /health?",
+    "What does the halogen speculation consist of and what does draft_n count?",
+    "Which request envelope gives greedy decoding without reasoning?",
+    "What observability endpoints does halogen have?",
+    "Where is the model canon set and why is the name not read from the log?",
+    "What is the source of the live watch rates?",
+    "What does HALOGEN_HOST_RESERVE_GIB affect?",
+    "How does the halogen stack come up on the machine?",
+    "Why does the smoke retry after a recreate?",
+    "How are the follow-up requests built in the cache: what is reused?",
 ]
-SYS_SHORT = "Ты — инженер-эксперт. Отвечай кратко."
-RESTORE_Q1 = "Дай план из пяти пунктов."
-RESTORE_Q2 = "Сократи план до одного пункта."
+SYS_SHORT = "You are an engineer-expert. Answer briefly."
+RESTORE_Q1 = "Give a five-point plan."
+RESTORE_Q2 = "Shrink the plan to one point."
 
 
 class StructFail(Exception):
@@ -133,25 +133,25 @@ def post(url, model, messages, max_tokens, allow_retry):
             try:
                 d = json.loads(p.stdout.decode("utf-8", "replace"))
             except ValueError:
-                raise StructFail("ответ не JSON (битое тело) — смотри lctl logs")
+                raise StructFail("the answer is not JSON (a broken body) — see lctl logs")
             t = d.get("timings")
             if not isinstance(t, dict):
-                raise StructFail("timings отсутствует в ответе — проверь ревизию halogen "
-                                 "(timings в каждом ответе, docs/api.md)")
+                raise StructFail("timings missing from the answer — check the halogen revision "
+                                 "(timings in every answer, docs/api.md)")
             try:
                 ans = d["choices"][0]["message"]["content"]
             except (KeyError, IndexError, TypeError):
-                raise StructFail("в ответе нет choices[0].message.content")
+                raise StructFail("no choices[0].message.content in the answer")
             if not (ans or "").strip():
-                raise StructFail("пустой content в ответе (прогрев? ретрай не помог)")
+                raise StructFail("empty content in the answer (a warm-up? the retry did not help)")
             return wall, ans, t
         if attempt == 1 and allow_retry:
-            print("первый запрос не ответил (curl rc=%s) — повторяю через %.0fs (F15)"
+            print("the first request did not answer (curl rc=%s) — retrying in %.0fs (F15)"
                   % (p.returncode, pause), flush=True)
             if pause > 0:
                 time.sleep(pause)
             continue
-        raise StructFail("запрос не ответил (curl rc=%s) — сервер жив? смотри lctl logs"
+        raise StructFail("the request did not answer (curl rc=%s) — is the server alive? see lctl logs"
                          % p.returncode)
     raise StructFail("unreachable")  # the loop always exits via return/raise
 
@@ -178,7 +178,7 @@ def save_state(path, messages):
         with open(path, "w", encoding="utf-8") as fh:
             json.dump({"messages": messages}, fh, ensure_ascii=False)
     except OSError as e:
-        raise StructFail("состояние не записано в %s: %s" % (path, e))
+        raise StructFail("the state was not written to %s: %s" % (path, e))
 
 
 def load_state(path):
@@ -187,7 +187,7 @@ def load_state(path):
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)["messages"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        raise StructFail("состояние не читается of %s: %s (первый чанк не запускался?)"
+        raise StructFail("the state is not readable from %s: %s (the first chunk never ran?)"
                          % (path, e))
 
 
@@ -196,17 +196,17 @@ def stage_session(url, model):
     # grows (the agent_bench protocol); the total wall = the sum of the
     # turns' walls (the ref_flash_session reference in agentcheck.sh; the
     # value's source — a live run, the EXP-007 pattern).
-    doc = "\n".join("Факт %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
+    doc = "\n".join("Fact %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
     msgs = [{"role": "system", "content":
-             "Ты — инженер-эксперт по движкам вывода. Отвечай по записке, кратко, без рассуждений."},
+             "You are an engineer-expert on inference engines. Answer from the memo, briefly, without reasoning."},
             {"role": "user", "content":
-             "Вот рабочая записка:\n%s\n\nОтвечай на вопросы только по ней." % doc}]
+             "Here is the working memo:\n%s\n\nAnswer the questions only from it." % doc}]
     total = 0.0
     for i, q in enumerate(QUESTIONS):
         full = msgs + [{"role": "user", "content": q}]
         w, ans, t = post(url, model, full, 128, allow_retry=(i == 0))
         total += w
-        print("ход %d: wall=%.2fs prompt_ms=%s" % (i + 1, w, t.get("prompt_ms") or "?"), flush=True)
+        print("turn %d: wall=%.2fs prompt_ms=%s" % (i + 1, w, t.get("prompt_ms") or "?"), flush=True)
         msgs = full + [{"role": "assistant", "content": ans}]
     print("CHECK session total=%.2f" % total, flush=True)
 
@@ -219,15 +219,15 @@ def stage_ladder(url, model):
     for k in (5, 25, 100):
         base = [{"role": "system", "content": SYS_SHORT},
                 {"role": "user", "content":
-                 "%s\n[маркер %s-%dk]\nПеречисли ключевые структуры списком." % (doc_k(k), TAG, k)}]
+                 "%s\n[marker %s-%dk]\nList the key data structures." % (doc_k(k), TAG, k)}]
         w1, ans, _ = post(url, model, base, 128, allow_retry=False)
         w2, _, t2 = post(url, model,
                          base + [{"role": "assistant", "content": ans},
                                  {"role": "user", "content":
-                                  "Теперь главное ограничение одним предложением."}],
+                                  "Now the main limitation, in one sentence."}],
                          64, allow_retry=False)
         walls[k] = w2
-        print("лестница %dk: turn1=%.2fs follow-up=%.2fs (cache_n=%s)"
+        print("ladder %dk: turn1=%.2fs follow-up=%.2fs (cache_n=%s)"
               % (k, w1, w2, cache_n_of(t2)), flush=True)
     print("CHECK followup k5=%.2f k25=%.2f k100=%.2f"
           % (walls[5], walls[25], walls[100]), flush=True)
@@ -238,9 +238,9 @@ def stage_docq(url, model):
     # requests — q2 is fast on the live cache (the cache effect; cache_n
     # is the signal).
     doc = doc_k(25)
-    m1 = [{"role": "user", "content": "%s\n[маркер %s-docq]\nВопрос 1: назови три структуры." % (doc, TAG)}]
+    m1 = [{"role": "user", "content": "%s\n[marker %s-docq]\nQuestion 1: name three data structures." % (doc, TAG)}]
     w1, _, _ = post(url, model, m1, 96, allow_retry=False)
-    m2 = [{"role": "user", "content": "%s\n[маркер %s-docq]\nВопрос 2: какая сложность у стека?" % (doc, TAG)}]
+    m2 = [{"role": "user", "content": "%s\n[marker %s-docq]\nQuestion 2: what is the complexity of a stack?" % (doc, TAG)}]
     w2, _, t2 = post(url, model, m2, 64, allow_retry=False)
     print("docq: q1=%.2fs q2=%.2fs (cache_n=%s)" % (w1, w2, cache_n_of(t2)), flush=True)
     print("CHECK docq q2=%.2f" % w2, flush=True)
@@ -248,17 +248,17 @@ def stage_docq(url, model):
 
 def stage1(url, model, state_path):
     if not state_path:
-        raise StructFail("LCTL_AGENT_STATE не задан — bash обязан дать путь state-файла")
+        raise StructFail("LCTL_AGENT_STATE is not set — bash must provide the state file path")
     stage_session(url, model)
     stage_ladder(url, model)
     stage_docq(url, model)
-    # (г)-turn1: a 25k conversation for the restart-restore; the state →
+    # (d)-turn1: a 25k conversation for the restart-restore; the state →
     # the state file
     msgs = [{"role": "system", "content": SYS_SHORT},
-            {"role": "user", "content": "%s\n[маркер %s-restore]\n%s" % (doc_k(25), TAG, RESTORE_Q1)}]
+            {"role": "user", "content": "%s\n[marker %s-restore]\n%s" % (doc_k(25), TAG, RESTORE_Q1)}]
     w, ans, _ = post(url, model, msgs, 64, allow_retry=False)
     save_state(state_path, msgs + [{"role": "assistant", "content": ans}])
-    print("restore: разговор 25k сохранён (turn1=%.2fs) → %s" % (w, state_path), flush=True)
+    print("restore: the 25k conversation saved (turn1=%.2fs) → %s" % (w, state_path), flush=True)
 
 
 def stage2(url, model, state_path):
@@ -276,11 +276,11 @@ def main(argv):
         print("usage: agent_check.py <stage1|stage2> [port] [model]",
               file=sys.stderr)
         return 2
-    port = argv[1] if len(argv) > 1 and argv[1] else os.environ.get("LCTL_AGENT_PORT", "11435")  # Round 6: единый порт
+    port = argv[1] if len(argv) > 1 and argv[1] else os.environ.get("LCTL_AGENT_PORT", "11435")  # Round 6: the single port
     model = argv[2] if len(argv) > 2 else ""
     state_path = os.environ.get("LCTL_AGENT_STATE") or ""
     if not model:
-        print("agent_check: модель не передана (argv[3]) — ROUTE_MODEL пуст?", file=sys.stderr)
+        print("agent_check: no model passed (argv[3]) — is ROUTE_MODEL empty?", file=sys.stderr)
         return 2
     url = "http://127.0.0.1:%s/v1/chat/completions" % port
     try:
