@@ -24,9 +24,12 @@
 #   KV_MODE_GUFO (the user's 2026-11-23 decision, layout §3);
 #   cache_ram/cache_disk — the budget from event=configured
 #   («12 GiB (budget)» — the used is not returned by the engine, the recon
-#   semantics); device_lost — a counter; gen/prefill averages — a
-#   ratio-of-sums over uptime; gen/prefill (last) — a gauge (the last
-#   NON-zero speed); cache — cached/(prompt+cached); accepted —
+#   semantics); device_lost — a counter; gen/prefill averages — the
+#   wall-cumulative Σtokens/Σwall of the session (fix:avg-wall-gufo,
+#   EXP-020: the engine-seconds window is per-slot under parallel); the
+#   queue — processing + deferred of the sessions capacity («N of M»,
+#   fix:queue-deferred-gufo, EXP-020); gen/prefill (last) — a gauge (the
+#   last NON-zero speed); cache — cached/(prompt+cached); accepted —
 #   accepted/draft_tokens; τ — accepted/cycles; queue — processing
 #   (deferred not printed separately, no capacity → «N requests»);
 #   inter-slot/ttft — gufo has none → «—»; generated —
@@ -159,8 +162,16 @@ def compose_scheme(stats, conf, uptime_sec, route, cache_disk_used=None):
         'cache_pct': stats.get('cache_pct'),
         'spec_pct': stats.get('spec_pct'),
         'tau': stats.get('tau'),
-        'queue_depth': stats.get('q_proc'),   # deferred not printed separately (§5)
-        'queue_capacity': None,               # no capacity in /metrics → «N requests»
+        # fix:queue-deferred-gufo (EXP-020, the EXP-019 halogen parity):
+        #     the depth = the requests in flight (processing) + the
+        #     scheduler-deferred backlog — under a slot-limited burst the
+        #     panel showed «2 requests» at the true backlog 3 (live 11-30:
+        #     proc 2, deferred 1); the capacity from the route sessions →
+        #     the «N of M» form
+        'queue_depth': ((stats.get('q_proc') + (stats.get('q_def') or 0))
+                        if stats.get('q_proc') is not None
+                        else stats.get('q_def')),
+        'queue_capacity': _int(route.get('sessions')),
         'ttft_s': None,
         'gen_total': stats.get('tok_pred'),
         # the incoming = the cache's denominator (prompt excludes cache
@@ -210,6 +221,44 @@ class GufoEng:
         self.h_gen = watch_frame.Hold()     # gen-avg
         self.h_pf_avg = watch_frame.Hold()  # prefill-avg
         self.h_tau = watch_frame.Hold()     # the τ window
+        # fix:avg-wall-gufo (EXP-020): the wall-cumulative session sums —
+        #     Σtokens/Σwall seconds; the wall-clock seam — the selfcheck stubs
+        self._now = time.time
+        self._fprev = None       # the float-delta base (the halogen form)
+        self._fprev_t = None
+        self._sp = self._sw = self._spf = 0.0
+
+    def _fdelta(self, m):
+        # @param 1: dict|None  # the tick's /metrics (None — a dead tick)
+        # @returns dict|None  # {'pred','prompt','wall'}; None — no base/a
+        #   reset; a negative Δ (a counter restart) → the base is re-pinned.
+        #   The gufo cut-down of the halogen _fdelta (fix:avg-wall): no
+        #   seconds/reqs keys — the gufo (last)/ttft live elsewhere (the
+        #   gauges + the log)
+        keys = (watch_engine.K_PRED, watch_engine.K_PROMPT)
+        # (m.get(k) or 0.0) — an old image without a counter degrades to 0
+        #     (the tick stays work-gated by the present one), not a reset
+        cur = {k: (m.get(k) or 0.0) for k in keys} if m else None
+        if cur is None:
+            self._fprev = None
+            self._fprev_t = None
+            return None
+        prev = self._fprev
+        if prev is None:
+            self._fprev = cur
+            self._fprev_t = self._now()
+            return None
+        d_pred = cur[watch_engine.K_PRED] - prev[watch_engine.K_PRED]
+        d_prompt = cur[watch_engine.K_PROMPT] - prev[watch_engine.K_PROMPT]
+        if d_pred < 0 or d_prompt < 0:
+            self._fprev = cur           # a restart — the base anew
+            self._fprev_t = self._now()
+            return None
+        self._fprev = cur
+        now = self._now()
+        out = {'pred': d_pred, 'prompt': d_prompt, 'wall': now - self._fprev_t}
+        self._fprev_t = now
+        return out
 
     def collect(self, snap):
         # The tick's engine part: /metrics — parse_metrics (the frame) +
@@ -246,6 +295,7 @@ class GufoEng:
         if snap['engine_ok']:
             d = self.deltas.update(snap['metrics'])
             gd = self.gd.update(snap['metrics'])  # W3.3: the seconds gates
+            fd = self._fdelta(snap['metrics'])    # fix:avg-wall-gufo
         else:
             d = self.deltas.update(None)
             self.gd.update(None)
@@ -255,6 +305,8 @@ class GufoEng:
             self.h_gen.reset()
             self.h_pf_avg.reset()
             self.h_tau.reset()
+            fd = self._fdelta(None)
+            self._sp = self._sw = self._spf = 0.0   # the session sums anew
             gd = None
         for key in ('decode', 'prefill', 'drafts'):
             self.hist[key].append(d.get(key) or 0)
@@ -269,13 +321,32 @@ class GufoEng:
         #     crash).
         scheme = snap.get('scheme')
         if scheme is not None:
-            g = self.gd_sec.update(snap['metrics']) if snap['engine_ok'] else {}
-            if 'gen_avg' in scheme:
-                scheme['gen_avg'] = self.h_gen.take(
-                    scheme.get('gen_avg'), bool(g.get('pred_s')))  # fix:w33-hold
-            if 'prefill_avg' in scheme:
-                scheme['prefill_avg'] = self.h_pf_avg.take(
-                    scheme.get('prefill_avg'), bool(g.get('prompt_s')))  # fix:w33-hold
+            # the session's (avg) — the machine AGGREGATE: Σtokens/Σwall
+            #     seconds (fix:avg-wall-gufo, EXP-020: the engine-seconds
+            #     window showed the per-slot 28.9 t/s at the true 40.3
+            #     aggregate with 2 parallel streams — pred_s accumulates
+            #     PER SLOT; the cumulative Σ/Σwall damps the counter
+            #     jumps; gated on work — the Hold freezes on idle ticks).
+            #     τ keeps the ratio-of-sums form: the rounds denominator is
+            #     slot-free (cycles, not seconds)
+            if fd and fd.get('wall') and fd['wall'] > 0 and (
+                    fd['pred'] > 0 or fd['prompt'] > 0):
+                self._sw += fd['wall']
+                if fd['pred'] > 0:
+                    self._sp += fd['pred']
+                    scheme['gen_avg'] = self.h_gen.take(
+                        self._sp / self._sw, True)
+                else:
+                    scheme['gen_avg'] = self.h_gen.take(None, False)
+                if fd['prompt'] > 0:
+                    self._spf += fd['prompt']
+                    scheme['prefill_avg'] = self.h_pf_avg.take(
+                        self._spf / self._sw, True)
+                else:
+                    scheme['prefill_avg'] = self.h_pf_avg.take(None, False)
+            else:
+                scheme['gen_avg'] = self.h_gen.take(None, False)
+                scheme['prefill_avg'] = self.h_pf_avg.take(None, False)
             if 'tau' in scheme:
                 scheme['tau'] = self.h_tau.take(
                     scheme.get('tau'), bool(d.get('drafts')))  # fix:w33-hold
@@ -503,10 +574,10 @@ def selfcheck_engine():
         s3 = {'engine_ok': True}
         eng_r.collect(s3); eng_r.apply_tick(s3)
         ck('the session filter: a dive of the processing gauge does NOT reset '
-           'the window — gen-avg 100/2.5=40.0 accepted and held (the '
-           '2026-11-24 regression)',
-           s2['scheme']['gen_avg'] == 40.0
-           and s3['scheme']['gen_avg'] == 40.0)
+           'the window — the wall-cumulative accepted on tick2 and held on '
+           'tick3 (the 2026-11-24 regression, the fix:avg-wall-gufo form)',
+           s2['scheme']['gen_avg'] is not None
+           and s3['scheme']['gen_avg'] == s2['scheme']['gen_avg'])
     finally:
         watch_frame.http_get = _orig_get
     sd = _SecDeltas({'prompt_s': watch_engine.K_PROMPT_S})
@@ -605,9 +676,18 @@ def selfcheck_engine():
            'cache_cached': 990000.0, 'cache_total': 1000000.0,
            'cache_pct': 99.0,
            'spec_pct': 60.0, 'tau': 12.0,
-           'queue_depth': 0.0, 'queue_capacity': None,
+           'queue_depth': 0.0, 'queue_capacity': 1,
            'ttft_s': None, 'gen_total': 50000.0,
            'in_total': 1000000.0})
+    ck('scheme: queue deferred in the depth + the capacity from the route '
+       '(fix:queue-deferred-gufo, EXP-020: proc 2 + deferred 1 = the '
+       'backlog 3 on slots=2 — the former form showed «2 requests»)',
+       compose_scheme(dict(st1, q_proc=2.0, q_def=1.0), conf, 2500,
+                      dict(route, sessions='2'))['queue_depth'] == 3.0
+       and compose_scheme(dict(st1, q_proc=2.0, q_def=1.0), conf, 2500,
+                          dict(route, sessions='2'))['queue_capacity'] == 2
+       and compose_scheme(dict(st1), conf, 2500,
+                          route)['queue_capacity'] == 1)
     ck('scheme: no conf → the budgets "" (rendered as "-")',
        compose_scheme(st1, {}, 2500, route)['cache_ram'] == ''
        and compose_scheme(st1, {}, 2500, route)['cache_disk'] == '')
@@ -693,6 +773,10 @@ def selfcheck_engine():
     def sch_g():
         return {'gen_avg': None, 'prefill_avg': None, 'tau': None}
 
+    # fix:avg-wall-gufo — the fake clock seam: the stub advances 5 s per
+    #     call (the halogen parity; the wall-cumulative Σ/Σwall)
+    st_t = {'t': 1000.0}
+    eng2._now = lambda: (st_t.__setitem__('t', st_t['t'] + 5.0), st_t['t'])[1]
     s1 = sch_g()
     eng2.apply_tick({'engine_ok': True, 'metrics': m1, 'scheme': s1})
     ck('hold v2 seed (amendment 10, (a)): tick1 — the session base, the gates '
@@ -702,35 +786,57 @@ def selfcheck_engine():
     s2.update({'gen_avg': st2['gen_avg'], 'prefill_avg': st2['prefill_avg'],
                'tau': st2['tau']})  # the raw compose_scheme (all "-")
     eng2.apply_tick({'engine_ok': True, 'metrics': m2, 'scheme': s2})
-    ck('hold v2 tick2 (live without a done): the Δpred_s=0 gate → raw "-" not '
-       'accepted (early tokens without a time — no estimate possible)',
-       all(s2[k] is None for k in s2))
+    ck('hold v2 tick2 (Δpred 300/Δprompt 512, wall Δ5s): the wall-cumulative '
+       'aggregate — gen 60.0 (Σ300/Σ5), prefill 102.4 (Σ512/Σ5); τ "-" (the '
+       'rounds stand)',
+       s2['gen_avg'] == 60.0
+       and abs(s2['prefill_avg'] - 102.4) < 1e-9 and s2['tau'] is None)
     s3 = sch_g()
     s3.update({'gen_avg': st3['gen_avg'], 'prefill_avg': st3['prefill_avg'],
                'tau': st3['tau']})
     eng2.apply_tick({'engine_ok': True, 'metrics': m3s, 'scheme': s3})
-    ck('hold v2 tick3 (done: the seconds/rounds moved): gen 20.0 '
-       '(anti-wall), prefill 512/5.2, τ 640/60 accepted',
-       s3['gen_avg'] == 20.0
-       and abs(s3['prefill_avg'] - 512 / 5.2) < 1e-9
+    ck('hold v2 tick3 (a done: the rounds moved, Δpred/Δprompt 0): the avgs '
+       'HELD (60.0/102.4 — no work → no melt), τ 640/60 accepted',
+       s3['gen_avg'] == 60.0
+       and abs(s3['prefill_avg'] - 102.4) < 1e-9
        and abs(s3['tau'] - 640 / 60) < 1e-9)
     s4 = sch_g()  # a quiet tick: raw «—» (the session did not move)
     eng2.apply_tick({'engine_ok': True, 'metrics': m3s, 'scheme': s4})
     ck('hold v2 a quiet tick (amendment 7): holds all rows exactly (does not melt)',
-       s4['gen_avg'] == 20.0
-       and abs(s4['prefill_avg'] - 512 / 5.2) < 1e-9
+       s4['gen_avg'] == 60.0
+       and abs(s4['prefill_avg'] - 102.4) < 1e-9
        and abs(s4['tau'] - 640 / 60) < 1e-9)
     s5 = sch_g()
     eng2.apply_tick({'engine_ok': True, 'metrics': None, 'scheme': s5})
     ck('hold v2 a /metrics fail tick: holds (the session base is kept)',
-       s5['gen_avg'] == 20.0 and abs(s5['tau'] - 640 / 60) < 1e-9)
+       s5['gen_avg'] == 60.0 and abs(s5['tau'] - 640 / 60) < 1e-9)
     eng2.apply_tick({'engine_ok': False})  # a recreate → a session+holds reset
     s6 = sch_g()
-    s6.update({'gen_avg': 20.0, 'prefill_avg': 4.0, 'tau': 12.0})
+    s6.update({'gen_avg': 60.0, 'prefill_avg': 102.4, 'tau': 12.0})
     eng2.apply_tick({'engine_ok': True, 'metrics': m1, 'scheme': s6})
     ck('hold v2 after a recreate (amendment 13): the caches dropped → "-"; '
        'the base re-fixes without false deltas',
        all(s6[k] is None for k in s6))
+    # the cumulative stability (the halogen eng3 parity): two work ticks of
+    #     Δ400/Δ5s — the Σ/Σ form stays at the aggregate (Σ800/Σ10s = 80.0)
+    eng3 = GufoEng()
+    st3_t = {'t': 2000.0}
+    eng3._now = lambda: (st3_t.__setitem__('t', st3_t['t'] + 5.0),
+                         st3_t['t'])[1]
+    mc = dict(m1)
+    c1 = sch_g()
+    eng3.apply_tick({'engine_ok': True, 'metrics': mc, 'scheme': c1})
+    mc[watch_engine.K_PRED] = 50400.0; mc[watch_engine.K_PROMPT] = 10064.0
+    c2 = sch_g()
+    eng3.apply_tick({'engine_ok': True, 'metrics': mc, 'scheme': c2})
+    ck('avg-wall cumulative: tick1 80.0 (Δ400/wall Δ5s)',
+       c2['gen_avg'] == 80.0)
+    mc[watch_engine.K_PRED] = 50800.0; mc[watch_engine.K_PROMPT] = 10128.0
+    c3 = sch_g()
+    eng3.apply_tick({'engine_ok': True, 'metrics': mc, 'scheme': c3})
+    ck('avg-wall cumulative: tick3 stays 80.0 (Σ800/Σ10s — the stable form, '
+       'the EXP-020 waveC defect fixed: 28.9 per-slot → 40.3 aggregate)',
+       c3['gen_avg'] == 80.0)
 
     # ── the plain pins (the snap1 scheme, UTF glyphs; the §1 format) ────────
     ep = watch_frame.CommonEnginePanel(); ep.bind(watch_frame.Glyphs(True))
@@ -742,12 +848,13 @@ def selfcheck_engine():
        ' | ctx 1 × 262 144 tok | kv f16 (16 bit) | cache-ram 12.0 GiB (budget)'
        ' | cache-disk 64.0 GiB (budget) | lost 0')
     ck('plain metrics (the frame, the gufo-scheme snap1; gen-avg from the '
-       'snapshot uptime, last — a gauge, queue without capacity "0 requests")',
+       'snapshot uptime, last — a gauge, the queue N-of-M form '
+       '(fix:queue-deferred-gufo))',
        mp.plain_lines(snap_p, '12:00:00')[0] ==
        '12:00:00 [metrics] gen 20.0 (avg) · 21.4 (last) tok/s'
        ' | prefill 4.0 (avg) · 98.7 (last) tok/s'
        ' | cache 990.0k of 1.0M tok from cache (99.0 %)'
-       ' | spec accepted 60.0 % · τ 12.0 tok/cycle | queue 0 requests'
+       ' | spec accepted 60.0 % · τ 12.0 tok/cycle | queue 0 of 1 requests'
        ' | ttft — | generated 50.0k tok · prompt 1.0M')
     ck('rows: the labels of both panels == the frame constants (the §1 layout '
        '1:1; Device lost — in the header with fix:w39, no row)',

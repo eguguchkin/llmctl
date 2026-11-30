@@ -546,7 +546,7 @@ scen_w1_plain() {
   printf '%s' "$m1" | grep -q '· 98.7 (last) tok/s' || return 1    # prefill_last gauge
   printf '%s' "$m1" | grep -q 'cache 990.0k of 1.0M tok from cache (99.0 %)' || return 1
   printf '%s' "$m1" | grep -q 'accepted 60.0 % · τ — tok/cycle' || return 1  # W3.3 v2: tick1 — the session base → τ "-" (seed (a))
-  printf '%s' "$m1" | grep -q 'queue 0 requests | ttft — | generated 50.0k tok' || return 1
+  printf '%s' "$m1" | grep -q 'queue 0 of 1 requests | ttft — | generated 50.0k tok' || return 1
   grep -q '| RAM ' <<<"$(grep ' \[hardware\] ' <<<"$out" | head -1)" || return 1
   ! grep -q 'lost' <<<"$(grep ' \[hardware\] ' <<<"$out" | head -1)" || return 1  # W3: lost — in the Engine panel, not hardware
   ! grep -qi 'lookup' <<<"$out" || return 1                # prompt-lookup — no row in the scheme
@@ -578,7 +578,7 @@ scen_w1_selfcheck() {
     timeout 120 python3 "$troot/engines/gufo/py/watch.py" 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
-    && printf '%s' "$out" | grep -q 'selfcheck engine: 60/60 ok' || return 1
+    && printf '%s' "$out" | grep -q 'selfcheck engine: 63/63 ok' || return 1
   return 0
 }
 
@@ -707,7 +707,7 @@ gufo_scenarios() {
   if scen_g3_agent_warn; then ok "G16: the agent-check 27b-parallel — the references not taken: PASS=0 WARN=4 FAIL=0 rc 0, reuse=disk"; else bad "G16 agent-check WARN"; fi
   if scen_g3_agent_fail; then ok "G17: the agent-check reuse=none — FAIL=1 rc 1 (the disk-restore did not work)"; else bad "G17 agent-check FAIL"; fi
   if scen_g3_switch; then ok "G18: the switch hipfire↔gufo — the hipfire off BEFORE the first up, the gufo flash bootstrap (the pins SKIP, the canon pre-seeded → the probe skipped), the gufo-compose units, the gufo canon"; else bad "G18 switch"; fi
-  if scen_w1_plain; then ok "W1: the gufo panel plain W3.2 — 3 ticks over the metrics fixtures: [engine] (the uptime from the -t stamp presence, dflash2 K=7, f16 (16 bit), the 12/64 GiB budgets, lost 0; no Status row — D4), [metrics] the shared block (the last 21.4/98.7 gauge, cache 990.0k of 1.0M (99.0 %), accepted 60.0 % · τ — (tick1 — the session base, v2), queue 0 requests, ttft -, generated 50.0k), the row-2 specificity removed, the live pulse +300/+512, the done pulse drafts +60 cycles/tick (ΔK_ROUNDS), the logs with -t (the stamp cut off), no \"?\""; else bad "W1 plain stream"; fi
+  if scen_w1_plain; then ok "W1: the gufo panel plain W3.2 — 3 ticks over the metrics fixtures: [engine] (the uptime from the -t stamp presence, dflash2 K=7, f16 (16 bit), the 12/64 GiB budgets, lost 0; no Status row — D4), [metrics] the shared block (the last 21.4/98.7 gauge, cache 990.0k of 1.0M (99.0 %), accepted 60.0 % · τ — (tick1 — the session base, v2), queue 0 of 1 requests (fix:queue-deferred-gufo), ttft -, generated 50.0k), the row-2 specificity removed, the live pulse +300/+512, the done pulse drafts +60 cycles/tick (ΔK_ROUNDS), the logs with -t (the stamp cut off), no \"?\""; else bad "W1 plain stream"; fi
   if scen_w1_dead; then ok "W1: a dead server — exactly 3 \"unreachable\" lines (one per tick), /metrics = the ticks, no traceback"; else bad "W1 dead-server"; fi
   if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 104/104 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch via the real dispatcher — exec python ENGINE_WATCH_TUI (engine_watch_env → the frame PYTHONPATH, LCTL_WATCH_ENGINE from the core), the stream rc 0"; else bad "W1 watch dispatcher"; fi
