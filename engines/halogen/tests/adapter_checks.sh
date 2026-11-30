@@ -331,7 +331,7 @@ scen_w1h_plain() {
   printf '%s' "$m1" | grep -qF 'cache 30.0k of 67.1k tok from cache (44.7 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m1" | grep -qF 'spec accepted 80.0 % · τ 2.3 tok/cycle' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m1" | grep -qF 'ttft 1.00 s (avg) · — (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
-  printf '%s' "$m1" | grep -qF 'generated 1.6k tok · accepted 67.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # both cumulative (the gufo semantics)
+  printf '%s' "$m1" | grep -qF 'generated 1.6k tok · prompt 67.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # both cumulative (the gufo semantics)
   printf '%s' "$m1" | grep -qF 'queue 0 of 4 requests' || return 1
   m2=$(grep ' \[metrics\] ' <<<"$out" | sed -n 2p)
   # tick2: (avg) — the machine aggregate: Δtokens per wall second (the
@@ -341,7 +341,7 @@ scen_w1h_plain() {
   printf '%s' "$m2" | grep -qF 'cache 46.0k of 99.1k tok from cache (46.4 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m2" | grep -qF 'accepted 83.3 % · τ 2.3 tok/cycle' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # the 2040/2450 cumulative
   printf '%s' "$m2" | grep -qF 'ttft 1.64 s (avg) · 8.00 s (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ8s/Δ1req
-  printf '%s' "$m2" | grep -qF 'generated 2.0k tok · accepted 99.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
+  printf '%s' "$m2" | grep -qF 'generated 2.0k tok · prompt 99.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m2" | grep -qF 'queue 1 of 4 requests' || return 1
   grep -qF 'decode +400 · prefill +16000 (tok/tick) · drafts +400 (draft tok/tick)' \
     <<<"$(grep ' \[speed\] ' <<<"$out" | sed -n 2p)" || return 1   # Δaccepted/prompt/draft

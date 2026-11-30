@@ -364,7 +364,7 @@ def compose_scheme(health, stats_json, metrics, summary,
         'prefill_last': None,  # the tick's Δprefill-histogram — put by apply_tick (the hold)
         'cache_cached': cached,
         'cache_total': prompt,  # prompt INCLUDES cached — the absolutes derive from it
-        'in_total': prompt,  # fix:w41 accepted = the incoming total (prompt already includes cached — the hipfire semantics, unlike gufo's prompt+cached)
+        'in_total': prompt,  # fix:w41 «prompt» (was «accepted», renamed 2026-11-30) = the incoming total (prompt already includes cached — the hipfire semantics, unlike gufo's prompt+cached)
         'cache_pct': (cached / prompt * 100.0)
         if prompt and cached is not None else None,
         'spec_pct': spec_pct,
@@ -1056,7 +1056,7 @@ def selfcheck_engine():
        ' | cache 9.0k of 12.0k tok from cache (75.0 %)'
        ' | spec accepted 70.1 % · τ 4.9 tok/cycle | queue 0 of 4 requests'
        ' | ttft 0.24 s (avg) · 0.20 s (win)'
-       ' | generated 5.0k tok · accepted 12.0k')
+       ' | generated 5.0k tok · prompt 12.0k')
     ck('plain: a dead /metrics — the metrics "-", the config alive (the tick '
        'is not dead; gen-last = done alive, the dual "win" part "-")',
        mp.plain_lines(dict(snap, metrics=None,

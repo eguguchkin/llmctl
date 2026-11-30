@@ -748,7 +748,7 @@ def selfcheck_engine():
        ' | prefill 4.0 (avg) · 98.7 (last) tok/s'
        ' | cache 990.0k of 1.0M tok from cache (99.0 %)'
        ' | spec accepted 60.0 % · τ 12.0 tok/cycle | queue 0 requests'
-       ' | ttft — | generated 50.0k tok · accepted 1.0M')
+       ' | ttft — | generated 50.0k tok · prompt 1.0M')
     ck('rows: the labels of both panels == the frame constants (the §1 layout '
        '1:1; Device lost — in the header with fix:w39, no row)',
        [x[0] for x in ep.rows(snap_p)] == list(watch_frame.ENGINE_ROWS)

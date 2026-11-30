@@ -789,8 +789,8 @@ class MetricsPanel:
         gt = s.get('gen_total')
         it = s.get('in_total')
         gen_row = ('%s tok' % fmt_tok(gt)) if gt is not None else '—'
-        if it is not None:      # «accepted» — an adapter with a source (without — the base row)
-            gen_row += ' · accepted %s' % fmt_tok(it)
+        if it is not None:      # «prompt» (was «accepted», renamed 2026-11-30) — an adapter with a source (without — the base row)
+            gen_row += ' · prompt %s' % fmt_tok(it)
         return {
             'Generation': '%s (avg) · %s (last) tok/s'
                          % (fmt1(s.get('gen_avg')), fmt1(s.get('gen_last'))),
@@ -1540,10 +1540,11 @@ def selfcheck():
        and rows_m[4][1] == '0 of 4 requests'
        and rows_m[5][1] == '0.24 s (avg) · — (win)'
        and rows_m[6][1] == '5.0k tok')
-    ck('metrics: Generated — the "accepted N" tail with in_total (fix:w39; '
+    ck('metrics: Generated — the "prompt N" tail with in_total (was '
+       '«accepted», renamed 2026-11-30; fix:w39; '
        'an adapter with a source; the base row without one)',
        mp.values(dict(scheme_m, in_total=349862.0))['Generated']
-       == '5.0k tok · accepted 349.9k'
+       == '5.0k tok · prompt 349.9k'
        and mp.values(scheme_m)['Generated'] == '5.0k tok')
     ck('metrics: Speculation — A_BOLD (accepted % + τ tok/cycle)',
        rows_m[3][2] == curses.A_BOLD)

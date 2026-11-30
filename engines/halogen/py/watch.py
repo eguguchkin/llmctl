@@ -410,7 +410,7 @@ def build_scheme(health, metrics, max_entries, ram_cap_mb, uptime, spec,
         'cache_pct': (round(saved / (saved + processed) * 100, 1))
                      if saved is not None and processed is not None
                      and (saved + processed) else None,
-        # «accepted» — consistent with gufo: the cache denominator (the
+        # «prompt» (was «accepted», renamed 2026-11-30) — the total incoming tokens, the panels' shared convention (the
         #     incoming tokens since server start = saved+processed), NOT
         #     drafts (those are in the «Speculation» row as %)
         'in_total': (saved + processed)
