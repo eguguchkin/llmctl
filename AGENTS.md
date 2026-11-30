@@ -14,6 +14,12 @@ the core↔adapter contract — [SPEC.md](SPEC.md).
 Reply language: Russian (the owner's language). Simple tasks — short and
 to the point; detail — for complex topics and acceptance.
 
+No owner-infrastructure in the repo: no deployment states ("in production
+on…"), no machine/site names, no maintenance preferences — the docs and
+comments describe the product and its target hardware class only (2026-11-30,
+the owner's rule; provenance anchors like EXP-/F- ids and measurement dates
+are fine).
+
 ## Delivery invariants (mandatory, battery-checked)
 
 - **I1 — a bare Ubuntu in one command**: `git clone && ./lctl start
