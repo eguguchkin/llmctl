@@ -2,6 +2,8 @@ name: halogen
 services:
   halogen:
     image: __IMAGE__
+    logging:
+      driver: journald   # pinned (EXP-018/F48): deterministic journal logs + indexed --since on any host (not the podman build's default)
     # halogen-flash-server: a closed engine, the entrypoint without an
     # argument = `all` (the engine 8730 loopback + api 0.0.0.0:__PORT__ in one
     # container). The config — ONLY the HALOGEN_* env (no CLI); we override

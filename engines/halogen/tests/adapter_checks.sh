@@ -125,6 +125,7 @@ scen_h3_compose() {
   out=$(LCTL_TEST_ENGINE=halogen hf 'set_models_dir flash; halogen_render_compose flash; cat "$STACK_DIR/compose.yml"' 2>&1) || return 1
   printf '%s' "$out" | grep -qF 'name: halogen' || return 1
   printf '%s' "$out" | grep -qF 'ghcr.io/peonist-ai/halogen-flash-server:0.21.0' || return 1
+  printf '%s' "$out" | grep -qF 'driver: journald' || return 1   # fix:log-pin (EXP-018/F48)
   printf '%s' "$out" | grep -qF 'HALOGEN_API_PORT: "11435"' || return 1   # fix:halogen-api-port — the inner front = the outer one (otherwise the health leads nowhere)
   printf '%s' "$out" | grep -qF 'HALOGEN_CHECKPOINT: "/models/qwen38-flash-next-v2.hgn"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_MODEL_ID: "qwen3.8-flash-next"' || return 1
@@ -439,7 +440,7 @@ halogen_scenarios() {
   local _d=${LCTL_HDBG:-}
   if scen_h1_registry; then ok "H1: the halogen registry — the flash+27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/27b model_id_canon), the image pin = 0.21.0"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
   if scen_h2_pins_download; then ok "H2: the delivery — file:// PASS sha, a SKIP by size, the tokenizer/ dirname by the pre-flight, a SHA-MISMATCH with removal, a pull by name (unknown → die)"; else bad "H2 delivery"; [ -n "$_d" ] && scen_h2_pins_download 2>&1 | tail -15 >&2; fi
-  if scen_h3_compose; then ok "H3: the compose golden — name: halogen, the env literals (CHECKPOINT/MODEL_ID/KV_SLOTS), the port 11435:11435, /models:ro, vision off→empty/on→\"1\" (a file on disk), the determinism, a target directory (stage 8)"; else bad "H3 compose render"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
+  if scen_h3_compose; then ok "H3: the compose golden — name: halogen, the journald log pin (fix:log-pin), the env literals (CHECKPOINT/MODEL_ID/KV_SLOTS), the port 11435:11435, /models:ro, vision off→empty/on→\"1\" (a file on disk), the determinism, a target directory (stage 8)"; else bad "H3 compose render"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
   if scen_h4_env; then ok "H4: the env render — the LCTL_* canon + the HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi
   if scen_h5_health; then ok "H5: the health dialect — engine_health_ok (an empty body = a refusal), the route info from /health+/v1/models+/slots (the version/slots/ctx/vision/modalities), no answer → a warn, hline+JSON"; else bad "H5 health"; [ -n "$_d" ] && scen_h5_health 2>&1 | tail -25 >&2; fi
   if scen_h6_smoke; then ok "H6: the smoke — the model from the canon (the HALOGEN_MODEL_ID echo), vision off → 5 requests, vision on → the 6th with an image_url (the w43 parity), SMOKE: OK"; else bad "H6 smoke"; fi

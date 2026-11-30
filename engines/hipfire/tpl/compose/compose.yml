@@ -3,6 +3,8 @@ name: hipfire
 
 x-hipfire-engine: &hipfire-engine
   image: ${HIPFIRE_IMAGE:-ghcr.io/warpfront/hipfire:latest}
+  logging:
+    driver: journald   # pinned (EXP-018/F48): deterministic journal logs on any host; both services inherit the anchor
   devices:
     - /dev/kfd
     - /dev/dri

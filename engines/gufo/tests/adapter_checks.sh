@@ -178,6 +178,7 @@ scen_g1_compose() {
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir 27b-parallel; write_env 27b-parallel "$(profile_field 27b-parallel 1)"; write_stack_files' >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$y" || return 1
   grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:0.37' "$y" || return 1
+  grep -q '^    logging:$' "$y" && grep -q '^      driver: journald' "$y" || return 1   # fix:log-pin (EXP-018/F48)
   grep -q '      - /dev/kfd' "$y" && grep -q '      - /dev/dri' "$y" || return 1
   grep -q '      - keep-groups' "$y" || return 1
   grep -q '^    ipc: host$' "$y" || return 1
@@ -691,7 +692,7 @@ gufo_scenarios() {
   if scen_g0_check_types; then ok "G3: check_types on the gguf fixtures — green/RED/'nothing to check'"; else bad "G3 check_types"; fi
   if scen_g1_serve_args; then ok "G4: serve_args — the 27b canon byte-for-byte (with --mmproj, fix:w43), the parallel/flash role tokens + the cache tiers, the cleanliness, a foreign token → die"; else bad "G4 serve_args"; fi
   if scen_g1_canon; then ok "G5: canon.env — an upsert without duplicates, foreign keys intact, a read, unknown → ''"; else bad "G5 canon.env"; fi
-  if scen_g1_compose; then ok "G6: the compose golden — name: gufo, the F9 flags, the mounts/port, the field-7 fallback, the canon.env context wins, the LCTL_SESSIONS override; the stage-8 contract: a target directory gets compose.yml (the tpl+canon.env inputs), without an argument — \$STACK_DIR"; else bad "G6 compose render"; fi
+  if scen_g1_compose; then ok "G6: the compose golden — name: gufo, the journald log pin (fix:log-pin), the F9 flags, the mounts/port, the field-7 fallback, the canon.env context wins, the LCTL_SESSIONS override; the stage-8 contract: a target directory gets compose.yml (the tpl+canon.env inputs), without an argument — \$STACK_DIR"; else bad "G6 compose render"; fi
   if scen_g1_probe_ok; then ok "G7: the probe ladder ok — 196608(load_failed)→163840(ok): exactly 2 ups, the canon 163840, the journal with verdicts, 131072 not reached"; else bad "G7 probe ok"; fi
   if scen_g1_probe_fact; then ok "G8: the probe fact≠request (2.1-F4) — the canon = the fact 163840 + the WARN F21, the ladder STOPS (1 up)"; else bad "G8 probe fact"; fi
   if scen_g1_probe_die; then ok "G9: the probe full refusal — die \"this too is a result\" (not the rc1 branch), canon.env not created, the journal 3 refusals"; else bad "G9 probe die"; fi

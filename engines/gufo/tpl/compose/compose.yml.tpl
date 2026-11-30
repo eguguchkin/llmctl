@@ -10,6 +10,8 @@ name: gufo
 services:
   gufo:
     image: __IMAGE__
+    logging:
+      driver: journald   # pinned (EXP-018/F48): deterministic journal logs + indexed --since on any host (not the podman build's default)
     devices:
       - /dev/kfd
       - /dev/dri

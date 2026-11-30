@@ -119,6 +119,7 @@ scen_a_compose() {
   new_stack a-compose
   hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
   grep -qF 'name: hipfire' "$LCTL_TEST_STACK/compose.yml" || return 1
+  grep -qF 'driver: journald' "$LCTL_TEST_STACK/compose.yml" || return 1   # fix:log-pin (EXP-018/F48) — the anchor: both services
   # OPS1 (W3.2.2): the ports line — the LCTL_BIND env-model canon (the
   #     podman-compose interp: a key in .env → its value; none → the
   #     0.0.0.0 default — the ratified LAN-bind); the HIPFIRE_BIND key is
@@ -384,7 +385,7 @@ hipfire_scenarios() {
   if scen_a_apply_profile; then ok "A4: engine_apply_profile 27b-parallel — the cfgset dflash/slots/ctx/vmm in the journal, rc 0"; else bad "A4 apply_profile"; fi
   if scen_a_route; then ok "A5: engine_check_route 27b-parallel — the \"route: multi_slot\" line"; else bad "A5 route"; fi
   if scen_a_status_lines; then ok "A6: the status lines — the hline (health/model/slots) and the JSON (profile/autostart)"; else bad "A6 status lines"; fi
-  if scen_a_compose; then ok "A7: engine_write_compose — the goldens with name: hipfire + the DFlash wiring in compose.local.yml; the stage-8 contract: with a target directory the triple is written there, without an argument — the old place; OPS1: the ports line on the LCTL_BIND canon (the default 0.0.0.0, HIPFIRE_BIND removed), the .env carries LCTL_BIND"; else bad "A7 compose files"; fi
+  if scen_a_compose; then ok "A7: engine_write_compose — the goldens with name: hipfire, the journald log pin (fix:log-pin) + the DFlash wiring in compose.local.yml; the stage-8 contract: with a target directory the triple is written there, without an argument — the old place; OPS1: the ports line on the LCTL_BIND canon (the default 0.0.0.0, HIPFIRE_BIND removed), the .env carries LCTL_BIND"; else bad "A7 compose files"; fi
   if scen_a_bench_extras; then ok "A8: engine_bench_extras (stage 7) — the τ=13.18 from the logs into the JSON tau_s, ROUTE_SPEC, no tau → null"; else bad "A8 bench-extras"; fi
   if scen_a_route_cache; then ok "A9: the route cache (fix:route-cache-hipfire, EXP-018) — a stamp hit: ZERO log reads (ROUTE_HEALTH live); a stamp mismatch: ONE single-pass read + a re-store of the resolved snapshot; a non-stamp: the legacy snapshot, no store"; else bad "A9 route cache"; fi
   if scen_a_route_merge; then ok "A10: the single-pass merge positional semantics — a refusal LATER than staged clears the lanes, an earlier refusal leaves staged standing"; else bad "A10 route merge"; fi
