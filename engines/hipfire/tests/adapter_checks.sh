@@ -157,6 +157,52 @@ assert d["tau_s"] is None, d' || return 1
   return 0
 }
 
+# A9 (fix:route-cache-hipfire, EXP-018): the resolved route snapshot cached
+#     in canon.env under the container's StartedAt — a stamp hit: the route
+#     from the cache, ZERO log reads (ROUTE_HEALTH still live); a stamp
+#     mismatch: ONE single-pass read + a re-store (the refusal LATER than
+#     staged → the stored snapshot has staged cleared); a non-stamp: the
+#     legacy snapshot, no store
+scen_a_route_cache() {
+  new_stack arc
+  fresh_log
+  local T1="2026-11-30T09:00:00.000000000Z" T2="2026-11-30T10:00:00.000000000Z" out
+  local staged="fn-lanes staged: topology=vmm lanes=2 spec=dflash"
+  LCTL_TEST_ENGINE=hipfire hf "hipfire_canon_set HIPFIRE_ROUTE_flash '$T1|$staged||spec: dflash'" >/dev/null 2>&1 || return 1
+  out=$(LCTL_FAUX_STARTED_AT="$T1" LCTL_TEST_ENGINE=hipfire LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
+    hf 'engine_check_route flash' 2>&1) || return 1
+  printf '%s' "$out" | grep -qF "lanes: $staged" || return 1          # from the cache
+  grep -q 'podman logs' "$FAUXLOG" && return 1                        # the hit — ZERO log reads
+  fresh_log
+  printf 'fn-lanes staged: topology=vmm lanes=2 spec=dflash\nqwen4 lanes refused: vmm budget\nspec: dflash\n' > "$TMP/hip-rc-log"
+  LCTL_FAUX_PODMAN_LOGS="$TMP/hip-rc-log" LCTL_FAUX_STARTED_AT="$T2" LCTL_TEST_ENGINE=hipfire LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
+    hf 'engine_check_route flash' >/dev/null 2>&1 || return 1
+  [ "$(grep -c 'podman logs' "$FAUXLOG")" = 1 ] || return 1           # exactly ONE read (was 3)
+  grep -q "HIPFIRE_ROUTE_flash=$T2||qwen4 lanes refused: vmm budget|spec: dflash" \
+    "$LCTL_TEST_STACK/.data/hipfire/profiles/canon.env" || return 1   # re-stored, resolved (staged cleared by the later refusal)
+  fresh_log
+  LCTL_TEST_ENGINE=hipfire hf "hipfire_canon_set HIPFIRE_ROUTE_flash sentinel" >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=hipfire hf 'hipfire_route_fresh flash' >/dev/null 2>&1 || true
+  grep -q '^HIPFIRE_ROUTE_flash=sentinel$' \
+    "$LCTL_TEST_STACK/.data/hipfire/profiles/canon.env" || return 1   # a non-stamp — no store
+  return 0
+}
+
+# A10: the single-pass merge positional semantics — a refusal LATER than
+#     staged clears the lanes; a refusal EARLIER leaves staged standing
+scen_a_route_merge() {
+  local out
+  printf 'qwen4 lanes refused: vmm budget\nfn-lanes staged: topology=vmm lanes=2 spec=dflash\n' > "$TMP/hip-merge-log"
+  out=$(LCTL_FAUX_PODMAN_LOGS="$TMP/hip-merge-log" LCTL_TEST_ENGINE=hipfire \
+    hf 'route_snapshot; printf "%s" "$ROUTE_STAGED"') || return 1
+  [ -n "$out" ] || return 1                                           # the earlier refusal — staged survives
+  printf 'fn-lanes staged: topology=vmm lanes=2 spec=dflash\nqwen4 lanes refused: vmm budget\n' > "$TMP/hip-merge-log"
+  out=$(LCTL_FAUX_PODMAN_LOGS="$TMP/hip-merge-log" LCTL_TEST_ENGINE=hipfire \
+    hf 'route_snapshot; printf "%s" "$ROUTE_STAGED"') || return 1
+  [ -z "$out" ] || return 1                                           # the later refusal — staged cleared
+  return 0
+}
+
 # ── W2: the hipfire watch panel (ENGINE_WATCH_TUI exists + the selfcheck on
 #     the fixtures rc 0, the counter in the ok line; like gufo's W1) + a
 #     plain stream on the W3.2 fixtures (the scheme v2 from
@@ -332,6 +378,8 @@ hipfire_scenarios() {
   if scen_a_status_lines; then ok "A6: the status lines — the hline (health/model/slots) and the JSON (profile/autostart)"; else bad "A6 status lines"; fi
   if scen_a_compose; then ok "A7: engine_write_compose — the goldens with name: hipfire + the DFlash wiring in compose.local.yml; the stage-8 contract: with a target directory the triple is written there, without an argument — the old place; OPS1: the ports line on the LCTL_BIND canon (the default 0.0.0.0, HIPFIRE_BIND removed), the .env carries LCTL_BIND"; else bad "A7 compose files"; fi
   if scen_a_bench_extras; then ok "A8: engine_bench_extras (stage 7) — the τ=13.18 from the logs into the JSON tau_s, ROUTE_SPEC, no tau → null"; else bad "A8 bench-extras"; fi
+  if scen_a_route_cache; then ok "A9: the route cache (fix:route-cache-hipfire, EXP-018) — a stamp hit: ZERO log reads (ROUTE_HEALTH live); a stamp mismatch: ONE single-pass read + a re-store of the resolved snapshot; a non-stamp: the legacy snapshot, no store"; else bad "A9 route cache"; fi
+  if scen_a_route_merge; then ok "A10: the single-pass merge positional semantics — a refusal LATER than staged clears the lanes, an earlier refusal leaves staged standing"; else bad "A10 route merge"; fi
   if scen_w2_panel; then ok "W2: the hipfire watch panel — ENGINE_WATCH_TUI exists (adapter.sh + the file + the engine_watch_env hook), the frame selfcheck 94/94 + the engine ${W2_CNT:-?} on the fixtures (health/stats/metrics, the \" | \" parser, the v2 scheme W3.3: the active window — gen-avg lat−ttft, the mean-of-rates prefill, the ttft dual, the τ window, the done-line gen-last + the done-parse, the hold semantics of the Δcount gates, the slot branch e1, the draft aggregate, the budgets, dead/an empty container)"; else bad "W2 panel selfcheck"; fi
   if scen_w2_plain; then ok "W2: the plain stream W3.2 — 3 ticks: [engine] (the uptime 52 min from /stats, mtp K=7, ctx 1 × 262 144 tok (tape 4), q8 (vmm), the budgets "-", lost hidden), [metrics] the shared block (gen —→1.7 and prefill-avg —→1.1: the W3.2.2/W3.2.4 freezes — type 1 "-", type 2 a recalculation on work, type 3 holds; prefill-last: an active >0 → a quiet one holds; cache 9.0k of 12.0k (75.0 %), τ 4.9 tok/cycle, queue 0 of 4, ttft 0.24 s, generated 5.0k), the live pulse +300/+500, the done pulse drafts +10 cycles/tick, the logs with -t (the stamp cut off), no "?"; a dead /stats → a dead line ×2; a dead /metrics → the metrics "-", queue "0 requests""; else bad "W2 plain stream W3.2"; fi
   if scen_w2_cache_env; then ok "W2-cache-env (W3.2.1 item 5): the adapter env seam — the cache budgets from the config (a RAM/DISK stub, the way engine_watch_env delivers them from config.toml) + the disk used BY SCANNING the fixture directory (a sparse 3.2 GiB st_size + a subdirectory): \"cache-ram 12.0 GiB (budget)\", \"cache-disk 3.2 / 32.0 GiB (budget)\"; without the keys — \"-\" (W2-plain)"; else bad "W2 cache-env budgets"; fi

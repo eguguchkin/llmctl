@@ -10,13 +10,13 @@
 #   engine metrics for the bench report's «Engine metrics (adapter)»
 #   section; the core calls it ONCE after all the scenarios.
 #
-# Side effects: podman logs subprocesses (reading the logs, read-only),
-#   route_snapshot (podman logs + a curl /health + python3
+# Side effects: podman logs (the tau read; read-only), hipfire_route_fresh
+#   (the route cache → the single-pass snapshot + a curl /health + python3
 #   health_mode.py), python3 (the JSON assembly); stdout — one JSON line.
 #   Writes no files.
 #
 # Limitations/assumptions: requires the CONTAINER global (dispatcher) and
-#   route_snapshot (the adapter's health.sh); a log/parse failure → a
+#   hipfire_route_fresh (the adapter's health.sh); a log/parse failure → a
 #   null tau_s (the metric honestly absent, not a run error); runs_dir is
 #   not read (hipfire's engine metrics live in the logs, the measurements
 #   JSONL is universal).
@@ -27,6 +27,6 @@
 engine_bench_extras() {
   local runs_dir="$1" tau
   tau=$(podman logs "$CONTAINER" 2>&1 | grep -oE "(τ|tau)=[0-9.]+" | tail -1 | cut -d= -f2-) || true
-  route_snapshot
+  hipfire_route_fresh "$(cur_profile)"   # fix:route-cache-hipfire (tau stays a live read — it changes per bench run)
   python3 "$ADAPTER_DIR/py/bench_tau.py" "$tau" "${ROUTE_SPEC:-}"
 }

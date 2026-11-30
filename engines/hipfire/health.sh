@@ -74,9 +74,10 @@ engine_smoke() {
 #   engine predicates (lanes staged / lanes refused / spec) + the health
 #   slots mode.
 #
-# Side effects: podman logs subprocesses (THE FULL LOG, stderr merged into
-#   stdout; three streaming passes — staged/refused/spec), a curl GET
-#   /health (5 s) + python3 health_mode.py; WRITES the
+# Side effects: ONE podman logs read (the full log, stderr merged into
+#   stdout; staged/refused/spec — three pattern passes over that single
+#   read, fix:route-cache-hipfire), a curl GET /health (5 s) + python3
+#   health_mode.py; WRITES the
 #   ROUTE_STAGED/ROUTE_REFUSED/ROUTE_SPEC/ROUTE_HEALTH globals; prints
 #   nothing to stdout.
 #
@@ -93,40 +94,135 @@ engine_smoke() {
 #   no match is normal.
 #
 # @returns integer # always 0 — refusals silenced; empty snapshot fields are normal
+route_health_fetch() {
+  ROUTE_HEALTH=$(curl -fsS -m 5 "http://127.0.0.1:$PORT/health" 2>/dev/null \
+    | python3 "$ADAPTER_DIR/py/health_mode.py" 2>/dev/null || echo '?')
+}
+
 route_snapshot() {
-  # shortcut: a full streaming pass of the log per predicate (~0.4 s per
-  # 7k lines of a live machine), the limit — a very long-lived container
-  # with a big log; the upgrade when it hurts: a --since window from the
-  # container start or a route field in /health.
-  local staged refused
-  staged=$(podman logs "$CONTAINER" 2>&1 \
+  # fix:route-cache-hipfire — ONE read, three pattern passes over it (was:
+  # three separate streaming passes of the full log, ~0.4 s per 7k lines
+  # each). The staged/refused line numbers now come from the SAME read —
+  # the «who said it last» comparison becomes exact. The remaining cost
+  # (still grows with the log) is the cache-miss path only — see
+  # hipfire_route_fresh below. tau= (bench) and ROUTE_HEALTH stay
+  # live-read-every-time by design.
+  local log staged refused
+  log=$(podman logs "$CONTAINER" 2>&1) || true
+  staged=$(printf '%s\n' "$log" \
     | grep -noE "fn-lanes staged: topology=[a-z]+ lanes=[0-9]+[^\"]*spec=[a-z0-9]+" | tail -1) || true
-  refused=$(podman logs "$CONTAINER" 2>&1 \
+  refused=$(printf '%s\n' "$log" \
     | grep -noE "qwen4 lanes refused:[^-—]*" | tail -1) || true
   ROUTE_STAGED=${staged#*:}
   ROUTE_REFUSED=${refused#*:}
   # «who said it last»: a fresh refusal lower than the accepted staged clears the lanes
   if [ -n "$ROUTE_STAGED" ] && [ -n "$ROUTE_REFUSED" ] && \
      [ "${staged%%:*}" -lt "${refused%%:*}" ]; then ROUTE_STAGED=; fi
-  ROUTE_SPEC=$(podman logs "$CONTAINER" 2>&1 \
+  ROUTE_SPEC=$(printf '%s\n' "$log" \
     | grep -oE "spec: [a-z0-9 ]+" | tail -1 | head -c 60) || true
-  ROUTE_HEALTH=$(curl -fsS -m 5 "http://127.0.0.1:$PORT/health" 2>/dev/null \
-    | python3 "$ADAPTER_DIR/py/health_mode.py" 2>/dev/null || echo '?')
+  route_health_fetch
+  return 0
+}
+
+# ── the route cache (fix:route-cache-hipfire, EXP-018; mirrors gufo's, aec8962) ──
+# The snapshot (staged/refused/spec) is a STARTUP fact: the admission
+# events print during the load and do not change until the container
+# restarts — the resolved state is cached in $STATE_BASE/canon.env under
+# the container's StartedAt stamp, exactly like the gufo route.
+# HIPFIRE_ROUTE_<prof>=<stamp>|<staged>|<refused>|<spec>; the stamp is
+# the only validity key (any restart/recreate invalidates by definition).
+# NOT cached on purpose: tau= (changes per bench run) and ROUTE_HEALTH
+# (the live /health). No usable stamp (an inspect failure / a
+# non-timestamp — the battery's faux podman answers "running") → the
+# single-pass route_snapshot only, NO store — the former behavior.
+
+# Purpose: write one KEY=value line into $STATE_BASE/canon.env — an upsert
+#   (foreign keys kept, no key duplicates), an atomic tmp+mv replacement.
+#   (The hipfire twin of gufo_canon_set: the hf subshell sources ONE
+#   adapter, so the helpers cannot be shared across dialects.)
+#
+# @param 1: /^[A-Z][A-Z0-9_]*$/  # the key (the grep template is not escaped)
+# @param 2: string                # the value (may contain spaces and '|')
+# @returns integer               # 0 on return — a write failure terminates (set -e)
+hipfire_canon_set() {
+  mkdir -p "$STATE_BASE"
+  { grep -vE "^$1=" "$STATE_BASE/canon.env" 2>/dev/null || true; printf '%s=%s\n' "$1" "$2"; } \
+    > "$STATE_BASE/canon.env.tmp"
+  mv -f "$STATE_BASE/canon.env.tmp" "$STATE_BASE/canon.env"
+}
+
+# Purpose: the cached route — a hit only while the stored stamp matches
+#   the live container's StartedAt.
+#
+# @param 1: profile_id      # the canonical id (the cache key)
+# @param 2: string          # the live stamp (podman inspect .State.StartedAt)
+# @globals out              # ROUTE_STAGED/ROUTE_REFUSED/ROUTE_SPEC
+# @returns integer          # 0 — a hit; 1 — a miss/stale/broken (the globals zeroed)
+hipfire_route_cache_load() {
+  ROUTE_STAGED=""; ROUTE_REFUSED=""; ROUTE_SPEC=""
+  local key="HIPFIRE_ROUTE_$(printf '%s' "$1" | tr '-' '_')" line want got rest
+  [ -f "$STATE_BASE/canon.env" ] || return 1
+  want="$2"; [ -n "$want" ] || return 1
+  line=$(grep -E "^$key=" "$STATE_BASE/canon.env" 2>/dev/null | tail -n 1 | cut -d= -f2-) || true
+  [ -n "$line" ] || return 1
+  got="${line%%|*}"; [ "$got" = "$want" ] || return 1
+  rest="${line#*|}"
+  ROUTE_STAGED="${rest%%|*}"; rest="${rest#*|}"
+  ROUTE_REFUSED="${rest%%|*}"; rest="${rest#*|}"
+  ROUTE_SPEC="${rest%%|*}"
+  return 0
+}
+
+# Purpose: store the resolved snapshot (see the block comment above).
+#
+# @param 1: profile_id      # the canonical id (the cache key)
+# @param 2: string          # the live stamp (podman inspect .State.StartedAt)
+# @returns integer          # 0 on return — a write failure terminates (set -e)
+hipfire_route_cache_store() {
+  hipfire_canon_set "HIPFIRE_ROUTE_$(printf '%s' "$1" | tr '-' '_')" \
+    "$2|${ROUTE_STAGED:-}|${ROUTE_REFUSED:-}|${ROUTE_SPEC:-}"
+}
+
+# Purpose: fill ROUTE_* with the CURRENT container's resolved route — the
+#   canon.env cache first (a stamp hit: ZERO log reads; ROUTE_HEALTH is
+#   still fetched live), then the single-pass route_snapshot (a stamp
+#   mismatch) with a re-store; no usable stamp — the snapshot only, no
+#   store (byte-for-byte the former behavior).
+#
+# @param 1: profile_id      # the canonical id (optional; the default — cur_profile)
+# @globals out              # ROUTE_STAGED/ROUTE_REFUSED/ROUTE_SPEC/ROUTE_HEALTH
+# @returns integer          # always 0 — an empty snapshot is a normal "not staged yet"
+hipfire_route_fresh() {
+  local prof="${1:-$(cur_profile)}" stamp
+  stamp=$(podman inspect -f '{{.State.StartedAt}}' "$CONTAINER" 2>/dev/null || true)
+  case "$stamp" in 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*) ;; *) stamp="" ;; esac
+  if [ -n "$stamp" ]; then
+    hipfire_route_cache_load "$prof" "$stamp" && { route_health_fetch; return 0; }
+  fi
+  route_snapshot
+  # a store only on a non-empty snapshot: an empty one (the admission
+  # lines not flushed yet) must not poison later hits within the stamp
+  if [ -n "$stamp" ] && { [ -n "$ROUTE_STAGED" ] || [ -n "$ROUTE_REFUSED" ] || [ -n "$ROUTE_SPEC" ]; }; then
+    hipfire_route_cache_store "$prof" "$stamp"
+  fi
   return 0
 }
 
 # Purpose: show the profile's actual route: the engine may politely
 #   degrade (vmm lanes refused → serial) — we show the reality. The
-#   sources — the common route_snapshot snapshot (the logs are
-#   authoritative, /health for the slots).
+#   sources — hipfire_route_fresh (the canon.env cache under the
+#   container's StartedAt stamp → the single-pass snapshot;
+#   fix:route-cache-hipfire): the resolved state is authoritative,
+#   ROUTE_HEALTH is the live /health.
 #
-# Side effects: via route_snapshot — podman logs / curl / python3;
+# Side effects: via hipfire_route_fresh — podman inspect / podman logs /
+#   curl / python3; a canon.env write on a fresh snapshot;
 #   stdout — the route line («lanes: …», «route: multi_slot (…)» or
 #   «route: singleton+DFlash (…)»); a warn() to stderr on a lanes refusal.
 #   Changes nothing.
 #
 # Limitations/assumptions: requires warn (the dispatcher) and this file's
-#   route_snapshot. The mismatch priority is decided by the snapshot:
+#   hipfire_route_fresh. The mismatch priority is decided by the snapshot:
 #   ROUTE_STAGED is already cleared there by a fresh refusal, then
 #   staged → refused → «no data». Best-effort by design: empty snapshot
 #   fields are normal branches; an unknown prof falls into the case's
@@ -137,7 +233,7 @@ route_snapshot() {
 # @returns integer  # always 0 — informational printing, the search refusals silenced
 engine_check_route() {
   local prof="$1"
-  route_snapshot
+  hipfire_route_fresh "$prof"   # fix:route-cache-hipfire — the cache under the StartedAt stamp → the single-pass snapshot
   case "$prof" in
     flash)
       if [ -n "$ROUTE_STAGED" ]; then
