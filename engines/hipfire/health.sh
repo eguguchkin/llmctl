@@ -195,7 +195,16 @@ hipfire_route_cache_store() {
 hipfire_route_fresh() {
   local prof="${1:-$(cur_profile)}" stamp
   stamp=$(podman inspect -f '{{.State.StartedAt}}' "$CONTAINER" 2>/dev/null || true)
-  case "$stamp" in 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*) ;; *) stamp="" ;; esac
+  # podman 5.7 prints the HUMAN Go form ("2026-11-30 10:32:18.9… +0300 MSK",
+  # 2026-11-30 live find), not RFC3339 — normalize (the 9-digit nanoseconds
+  # break GNU date, strip the fraction); the battery seam sends RFC3339
+  case "$stamp" in
+    20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*) ;;
+    20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ ?*)
+      set -- $stamp
+      stamp=$(date -u -d "$1 ${2%%.*} $3" '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || stamp="" ;;
+    *) stamp="" ;;
+  esac
   if [ -n "$stamp" ]; then
     hipfire_route_cache_load "$prof" "$stamp" && { route_health_fetch; return 0; }
   fi

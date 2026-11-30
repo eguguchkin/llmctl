@@ -671,6 +671,14 @@ scen_g2_route_cache() {
   grep -q 'podman logs --since' "$FAUXLOG" && return 1                # a non-stamp — no window (the full parse only)
   grep -q '^GUFO_ROUTE_27b=sentinel$' \
     "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1      # and no store over the sentinel
+  # the podman 5.7 HUMAN stamp form (2026-11-30 live find): normalized to
+  # RFC3339 → the same cache, a hit (the seam sends the raw human form)
+  fresh_log
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b '2026-11-30T06:00:00Z|dflash2|2|210000|model-human'" >/dev/null 2>&1 || return 1
+  out=$(LCTL_FAUX_STARTED_AT="2026-11-30 09:00:00.123456789 +0300 MSK" LCTL_TEST_ENGINE=gufo \
+    hf 'gufo_route_fresh 27b; printf "%s" "$ROUTE_MODEL"') || return 1
+  [ "$out" = "model-human" ] || return 1
+  grep -q 'podman logs' "$FAUXLOG" && return 1                        # normalized → the cache hit, ZERO reads
   return 0
 }
 

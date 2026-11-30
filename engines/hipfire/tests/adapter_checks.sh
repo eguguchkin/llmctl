@@ -185,6 +185,14 @@ scen_a_route_cache() {
   LCTL_TEST_ENGINE=hipfire hf 'hipfire_route_fresh flash' >/dev/null 2>&1 || true
   grep -q '^HIPFIRE_ROUTE_flash=sentinel$' \
     "$LCTL_TEST_STACK/.data/hipfire/profiles/canon.env" || return 1   # a non-stamp — no store
+  # the podman 5.7 HUMAN stamp form (2026-11-30 live find): normalized to
+  # RFC3339 → the same cache, a hit (the seam sends the raw human form)
+  fresh_log
+  LCTL_TEST_ENGINE=hipfire hf "hipfire_canon_set HIPFIRE_ROUTE_flash '2026-11-30T06:00:00Z|staged-from-cache||'" >/dev/null 2>&1 || return 1
+  out=$(LCTL_FAUX_STARTED_AT="2026-11-30 09:00:00.123456789 +0300 MSK" LCTL_TEST_ENGINE=hipfire \
+    hf 'hipfire_route_fresh flash; printf "%s" "$ROUTE_STAGED"') || return 1
+  [ "$out" = "staged-from-cache" ] || return 1
+  grep -q 'podman logs' "$FAUXLOG" && return 1                        # normalized → the cache hit, ZERO reads
   return 0
 }
 
