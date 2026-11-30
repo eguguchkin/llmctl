@@ -356,6 +356,14 @@ def build_scheme(health, metrics, max_entries, ram_cap_mb, uptime, spec,
             # the per-entry RAM cap (/health prompt_cache.cap_mb); the
             #     server publishes no global byte cap — no boot line
             cache_ram += ' · ≤%s MB/req' % _int(cap_mb)
+    # fix:queue-deferred (EXP-019): the depth = the requests in flight
+    #     (processing) + the scheduler-deferred backlog — under a
+    #     slot-limited burst the kv-room gauge stays 0 (2026-11-30 live:
+    #     3 parallel → proc 2, deferred 2, kv_wait 0, the panel showed
+    #     «0 of 2»); an engine without the gauges → the former kv-room
+    #     source (the degradation, not a crash)
+    q_proc = _int(metrics.get('llamacpp:requests_processing'))
+    q_def = _int(metrics.get('llamacpp:requests_deferred'))
     return {
         'uptime_sec': uptime,
         'spec_conf': spec or (
@@ -398,7 +406,8 @@ def build_scheme(health, metrics, max_entries, ram_cap_mb, uptime, spec,
         'ttft_s': ((metrics.get(K_PROMPT_S) or 0)
                    / (metrics.get(K_REQS) or 0))
                   if metrics.get(K_PROMPT_S) and metrics.get(K_REQS) else None,
-        'queue_depth': _int(metrics.get('halogen:kv_pool_waiting_for_room')),
+        'queue_depth': ((q_proc + (q_def or 0)) if q_proc is not None
+                        else _int(metrics.get('halogen:kv_pool_waiting_for_room'))),
         'queue_capacity': _int(health.get('slots')),
         'pulse_units': ('tok/tick', 'tok/tick', 'draft tok/tick'),
     }
@@ -488,6 +497,7 @@ def selfcheck_engine():
     metrics = {K_PRED: 216, K_PRED_S: 3.0, K_PROMPT: 27376, K_PROMPT_S: 13.0,
                K_DRAFT: 175, K_ACCEPTED: 144, K_SAVED: 101759, K_REQS: 5,
                'halogen:kv_pool_waiting_for_room': 1,
+               'llamacpp:requests_processing': 1, 'llamacpp:requests_deferred': 2,
                'halogen:cache_entries': 9, 'halogen:cache_bytes': 545861556,
                'halogen:cache_disk_bytes': 10004018376,
                'halogen:cache_disk_budget_bytes': 68719476736}
@@ -526,8 +536,13 @@ def selfcheck_engine():
        and abs(sch['prefill_last'] - 177.8) < 0.1)
     ck('scheme: ttft (avg) cumulative 13/5=2.6',
        sch['ttft_s'] == 2.6)
-    ck('scheme: queue', sch['queue_depth'] == 1
+    ck('scheme: queue (fix:queue-deferred: processing + deferred)',
+       sch['queue_depth'] == 3
        and sch['queue_capacity'] == 4)
+    ck('scheme: queue fallback — no proc/defer gauges → the kv-room source',
+       build_scheme(health, {k: v for k, v in metrics.items()
+                             if not k.startswith('llamacpp:requests')},
+                    28, 1624, 3600.0, None, None)['queue_depth'] == 1)
     ck('scheme: honest pulse_units',
        sch['pulse_units'][2] == 'draft tok/tick')
     ck('scheme: no max_entries → cache-ram without a reserve, with a cap',
