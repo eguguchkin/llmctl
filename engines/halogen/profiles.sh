@@ -3,7 +3,7 @@
 # Format v2 — ONE FILE per profile: profiles/<id>.env, sourced into P_*.
 # Two profiles: flash (Flash-Next, the 0.20.7+ lineage) and 27b (the ht4
 # 4-bit checkpoint — halogen 0.21.0+ serves it; the 2026-11-25 «no 27b»
-# decision reversed by the owner on 2026-11-28 when the 27b-ht4 weights
+# decision reversed on 2026-11-28 when the 27b-ht4 weights
 # landed). This file keeps only the registry's skeleton: the
 # list, the default, the alias normalization and the P_*-file readers
 # (ref_get / profile_ladder). The values and their «why» comments live in

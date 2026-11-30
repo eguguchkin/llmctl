@@ -73,9 +73,9 @@ lctl uninstall [--purge]
 
 | adapter | engine | profiles | note |
 |---|---|---|---|
-| `engines/gufo/` | gufo 0.36 (llama.cpp lineage, DFlash2/MTP speculation) | `27b`, `27b-parallel`, `flash` | the production engine on the 27B machine |
-| `engines/halogen/` | halogen-flash-server 0.21.0 (MTP draft + ngram lookup; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `27b`, `27b-parallel` | the production engine on the flash machine; `27b-parallel` — the evo 60 GiB profile |
-| `engines/hipfire/` | hipfire 0.4.7 (VMM batching, mq4-xts quants) | `27b`, `27b-parallel`, `flash` | not currently deployed in production; the adapter is kept current |
+| `engines/gufo/` | gufo 0.36 (llama.cpp lineage, DFlash2/MTP speculation) | `27b`, `27b-parallel`, `flash` | the 27B-class engine (the fullest adapter coverage) |
+| `engines/halogen/` | halogen-flash-server 0.21.0 (MTP draft + ngram lookup; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `27b`, `27b-parallel` | the flash-class engine; `27b-parallel` — the 60 GiB machine profile |
+| `engines/hipfire/` | hipfire 0.4.7 (VMM batching, mq4-xts quants) | `27b`, `27b-parallel`, `flash` | the VMM-batching engine; the adapter is kept current |
 
 All engines target the same hardware class: an AMD Strix Halo APU
 (Radeon gfx1151, unified LPDDR) on Ubuntu/Debian — a 60 GiB machine is the

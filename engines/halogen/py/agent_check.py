@@ -59,7 +59,7 @@ UNIT = ("Describe in detail the structure of a linked list, a stack and a queue 
 # The session's working note (the HX-A window's agent_bench protocol:
 # 16 facts ×11 ≈ 35k chars ≈ 6.6k tokens) — facts about the halogen/llmctl
 # domain, no hosts/IPs; the sources — the halogen-flash-server 0.20.7 docs
-# (FLAGS/api/codex) and the F2/F3 window facts of llm-lab.
+# (FLAGS/api/codex) and the in-repo window-fact measurements.
 FACTS = [
     "halogen-flash-server is an inference engine for the flash-next checkpoint; on the machine it lives in rootless podman, port 11435.",
     "every answer carries timings in the llama-server form: prompt_n, predicted_n, prompt_ms, predicted_ms, cache_n, draft_n, draft_n_accepted.",
