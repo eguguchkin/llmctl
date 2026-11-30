@@ -25,8 +25,11 @@
 #      → gen (last), τ (last), prefill (last), cache (last), the prefill
 #      time; the boot line → «mtp+ngram K=7».
 #
-#   Window semantics: the «(avg)» speeds and the ttft (window), the
-#   Generated — the panel's session (the Δ of the counters from the first
+#   Window semantics: the «(avg)» speeds — the machine AGGREGATE: Δtokens
+#   per WALL second (parallel slots add up; the former engine-seconds
+#   formula showed the per-slot 18 t/s while 2×18 t/s ran — EXP-019
+#   2026-11-30, fix:avg-wall); the ttft (window) — the session prefill
+#   mean; the Generated — the panel's session (the Δ of the counters from the first
 #   live tick, the frame Deltas; the hold accepts a value on a tick where
 #   Δseconds/Δrequests > 0 — a reliable "there was work" gate, not tied to
 #   a tick coinciding with an event); cache %/spec %/accepted — cumulative
@@ -153,6 +156,16 @@ class HalogenEng:
         #     averages) — float deltas of our own; the keys = K_PRED/K_PRED_S/
         #     K_PROMPT/K_PROMPT_S/K_REQS
         self._fprev = None
+        self._fprev_t = None   # the wall time of the base (fix:avg-wall)
+        self._now = time.time
+        # the battery seam: a fake wall clock — the wall-based session
+        #     averages are deterministic in the tests (fix:avg-wall)
+        _cb = os.environ.get('LCTL_WATCH_CLOCK_BASE')
+        _cs = os.environ.get('LCTL_WATCH_CLOCK_STEP')
+        if _cb is not None and _cs is not None:
+            st = {'t': float(_cb)}
+            self._now = lambda: (st.__setitem__('t', st['t'] + float(_cs)),
+                                 st['t'])[1]
 
     def collect(self, snap):
         # Two GETs every tick (health-first: a health failure → a dead
@@ -203,16 +216,18 @@ class HalogenEng:
             self.hist[key].append((d or {}).get(key) or 0)
         scheme = snap.get('scheme')
         if scheme is not None and fd:
-            # the session's (avg): Δtokens/Δseconds (float; the
-            #     calibration: the formulas vs the bodies, 2026-11-26)
-            if (fd.get('pred_s') or 0) > 0:
+            # the session's (avg) — the machine AGGREGATE: Δtokens per WALL
+            #     second (fix:avg-wall, EXP-019: the engine-seconds formula
+            #     showed the per-slot 18 t/s with 2×18 t/s parallel); gated
+            #     on work (the Hold freezes on idle ticks)
+            if (fd.get('pred') or 0) > 0 and (fd.get('wall') or 0) > 0:
                 scheme['gen_avg'] = self.h_gen.take(
-                    fd['pred'] / fd['pred_s'], True)
+                    fd['pred'] / fd['wall'], True)
             else:
                 scheme['gen_avg'] = self.h_gen.take(None, False)
-            if (fd.get('prompt_s') or 0) > 0:
+            if (fd.get('prompt') or 0) > 0 and (fd.get('wall') or 0) > 0:
                 scheme['prefill_avg'] = self.h_pf.take(
-                    fd['prompt'] / fd['prompt_s'], True)
+                    fd['prompt'] / fd['wall'], True)
             else:
                 scheme['prefill_avg'] = self.h_pf.take(None, False)
             if (fd.get('reqs') or 0) > 0 and (fd.get('prompt_s') or 0) > 0:
@@ -225,16 +240,19 @@ class HalogenEng:
     def _fdelta(self, m):
         # @param 1: dict|None  # the tick's /metrics (None — a dead tick)
         # @returns dict|None  # the float deltas {pred,pred_s,prompt,
-        #   prompt_s,reqs}; None — no session base/a reset; a negative delta
-        #   (a counter restart) → the base is re-pinned, None for the tick
+        #   prompt_s,reqs,wall}; None — no session base/a reset; a negative
+        #   delta (a counter restart) → the base is re-pinned, None for the
+        #   tick; wall = the wall seconds since the base (fix:avg-wall)
         keys = (K_PRED, K_PRED_S, K_PROMPT, K_PROMPT_S, K_REQS)
         cur = {k: m.get(k) for k in keys} if m else None
         if cur is None or any(v is None for v in cur.values()):
             self._fprev = None
+            self._fprev_t = None
             return None
         prev = self._fprev
         if prev is None:
             self._fprev = cur
+            self._fprev_t = self._now()
             return None
         names = (K_PRED, K_PRED_S, K_PROMPT, K_PROMPT_S, K_REQS)
         short = ('pred', 'pred_s', 'prompt', 'prompt_s', 'reqs')
@@ -242,8 +260,12 @@ class HalogenEng:
         out = {smap[k]: cur[k] - prev[k] for k in names}
         if any(v < 0 for v in out.values()):
             self._fprev = cur   # a counter restart — the base anew
+            self._fprev_t = self._now()
             return None
         self._fprev = cur
+        now = self._now()
+        out['wall'] = now - self._fprev_t
+        self._fprev_t = now
         return out
 
     def route_conf(self, buf):
@@ -552,9 +574,12 @@ def selfcheck_engine():
        build_scheme(health, {k: v for k, v in metrics.items()
                              if 'cache_' not in k}, 28, None, 3600.0,
                     None, None).get('cache_ram') is None)
-    # apply_tick: the session averages on the "Δseconds>0" gate (the
-    #     calibration: they equal Δtokens/Δseconds within the 0.1s rounding)
+    # apply_tick: the session averages — Δtokens per WALL second (the
+    #     fake clock seam: the stub advances 5 s per call; the
+    #     calibration EXP-019: the aggregate, the parallel slots add up)
     eng2 = HalogenEng()
+    st = {'t': 1000.0}
+    eng2._now = lambda: (st.__setitem__('t', st['t'] + 5.0), st['t'])[1]
     m = dict(metrics)
     snap = {'engine_ok': True, 'scheme': build_scheme(
         health, m, 28, None, 3600.0, None, None), 'metrics': m}
@@ -570,8 +595,9 @@ def selfcheck_engine():
     snap['metrics'] = m2
     snap['scheme'] = build_scheme(health, m2, 28, None, 3600.0, None, None)
     d = eng2.apply_tick(snap)
-    ck('apply_tick: gen(avg) 80.0 (Δ400/Δ5s)', snap['scheme']['gen_avg'] == 80.0)
-    ck('apply_tick: prefill(avg) 2000.0', snap['scheme']['prefill_avg'] == 2000.0)
+    ck('apply_tick: gen(avg) 80.0 (Δ400/wall Δ5s)', snap['scheme']['gen_avg'] == 80.0)
+    ck('apply_tick: prefill(avg) 3200.0 (Δ16000/wall Δ5s — the aggregate)',
+       snap['scheme']['prefill_avg'] == 3200.0)
     ck('apply_tick: ttft (win) 8.00 s', snap['scheme']['ttft_win'] == 8.0)
     ck('apply_tick: the generated cumulative is not overwritten',
        snap['scheme']['gen_total'] == 616)

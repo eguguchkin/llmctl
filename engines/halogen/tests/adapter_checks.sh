@@ -310,7 +310,8 @@ scen_w1h_plain() {
   out=$(wrun_hal LCTL_FAUX_HAL_HEALTH_BODY="$HALHEALTH" \
     LCTL_FAUX_HAL_CACHE_BODY="$HALCACHE" \
     LCTL_FAUX_METRICS_SEQ="$M1:$M2:$M2" LCTL_FAUX_PODMAN_LOGS="$LOGHAL" \
-    LCTL_WATCH_PORT=8080 LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=3); rc=$?
+    LCTL_WATCH_PORT=8080 LCTL_WATCH_INTERVAL=0.01 LCTL_WATCH_TICKS=3 \
+    LCTL_WATCH_CLOCK_BASE=995 LCTL_WATCH_CLOCK_STEP=5); rc=$?
   printf '%s' "$out" > /tmp/w1h-plain.out; cat "$FAUXLOG" >> /tmp/w1h-plain.out
   [ "$rc" = 0 ] || { echo "DBG-w1h rc=$rc: $(tail -3 <<<"$out")" >&2; return 1; }
   [ "$(grep -c '/metrics' "$FAUXLOG")" = 3 ] || return 1
@@ -333,9 +334,10 @@ scen_w1h_plain() {
   printf '%s' "$m1" | grep -qF 'generated 1.6k tok · accepted 67.1k' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # both cumulative (the gufo semantics)
   printf '%s' "$m1" | grep -qF 'queue 0 of 4 requests' || return 1
   m2=$(grep ' \[metrics\] ' <<<"$out" | sed -n 2p)
-  # tick2: (avg) from the Δ counters (the calibration: = Δtokens/Δseconds)
-  printf '%s' "$m2" | grep -qF 'gen 80.0 (avg) · 67.0 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ400/Δ5.0s
-  printf '%s' "$m2" | grep -qF 'prefill 2000.0 (avg) · 177.8 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ16000/Δ8s
+  # tick2: (avg) — the machine aggregate: Δtokens per wall second (the
+  #     fake clock: the wall step is 5 s; fix:avg-wall)
+  printf '%s' "$m2" | grep -qF 'gen 80.0 (avg) · 67.0 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ400/wall Δ5s
+  printf '%s' "$m2" | grep -qF 'prefill 3200.0 (avg) · 177.8 (last) tok/s' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ16000/wall Δ5s — the aggregate
   printf '%s' "$m2" | grep -qF 'cache 46.0k of 99.1k tok from cache (46.4 %)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }
   printf '%s' "$m2" | grep -qF 'accepted 83.3 % · τ 2.3 tok/cycle' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # the 2040/2450 cumulative
   printf '%s' "$m2" | grep -qF 'ttft 1.64 s (avg) · 8.00 s (win)' || { printf '%s' "$out" > /tmp/w1h-plain.out; return 1; }   # Δ8s/Δ1req
@@ -446,7 +448,7 @@ halogen_scenarios() {
   if scen_h6_smoke; then ok "H6: the smoke — the model from the canon (the HALOGEN_MODEL_ID echo), vision off → 5 requests, vision on → the 6th with an image_url (the w43 parity), SMOKE: OK"; else bad "H6 smoke"; fi
   if scen_h7_bench; then ok "B1/B2 (F3): the bench — the model from the canon constant; the extras — a /metrics snapshot + the ROUTE_* with the derivatives (cache 75.0, draft 80.0, kv 25.0), the curl in the journal"; else bad "B1/B2 bench"; [ -n "$_d" ] && scen_h7_bench 2>&1 | tail -20 >&2; fi
   if scen_h8_doctor; then ok "D1 (F3): the doctor — the sha inventory (PASS/MISSING), the honest .hgn types, the live prompt-cache (/metrics: entries/RAM/disk 1.0/64.0/hits), kv/queue, the gpu-lock, an empty set without die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
-  if scen_w1h_plain; then ok "W1h (F3b, the calibration): the panel plain ×3 ticks — the engine (mtp+ngram K=7, the cache-ram N of 28 entries·a reserve from /cache once per session, the gauges from /metrics), the metrics tick1 (last) alive from the req line (gen 67.0/prefill 177.8/τ 2.3/cache 44.7 %/the ttft cumulative 1.00s), tick2 (avg) from the Δ counters (80.0/2000.0/cache 46.4 %/the ttft window 8.00s/generated 400), the pulses decode+400/prefill+16000/drafts+400 (draft tok/tick), no \"?\""; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
+  if scen_w1h_plain; then ok "W1h (F3b, the calibration): the panel plain ×3 ticks — the engine (mtp+ngram K=7, the cache-ram N of 28 entries·a reserve from /cache once per session, the gauges from /metrics), the metrics tick1 (last) alive from the req line (gen 67.0/prefill 177.8/τ 2.3/cache 44.7 %/the ttft cumulative 1.00s), tick2 (avg) — the wall aggregate (fix:avg-wall) (80.0/3200.0/cache 46.4 %/the ttft window 8.00s/generated 400), the pulses decode+400/prefill+16000/drafts+400 (draft tok/tick), no \"?\""; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
   if scen_w1h_dead; then ok "W1h dead — exactly 3 \"unreachable\" lines, no traceback"; else bad "W1h dead"; fi
   if scen_w1h_selfcheck; then ok "W1h selfcheck — the frame 104/104 + the engine 45/45 (fix:queue-deferred: +2 scheme cks)"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h dispatcher — lctl watch exec's the panel (ENGINE_WATCH_TUI, engine_watch_env → the frame PYTHONPATH), the stream rc 0"; else bad "W1h dispatcher"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
