@@ -369,7 +369,7 @@ scen_w1h_selfcheck() {
     timeout 120 python3 "$troot/engines/halogen/py/watch.py" 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
-    && printf '%s' "$out" | grep -q 'selfcheck engine: 45/45 ok' || return 1
+    && printf '%s' "$out" | grep -q 'selfcheck engine: 46/46 ok' || return 1
   return 0
 }
 
@@ -450,7 +450,7 @@ halogen_scenarios() {
   if scen_h8_doctor; then ok "D1 (F3): the doctor — the sha inventory (PASS/MISSING), the honest .hgn types, the live prompt-cache (/metrics: entries/RAM/disk 1.0/64.0/hits), kv/queue, the gpu-lock, an empty set without die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
   if scen_w1h_plain; then ok "W1h (F3b, the calibration): the panel plain ×3 ticks — the engine (mtp+ngram K=7, the cache-ram N of 28 entries·a reserve from /cache once per session, the gauges from /metrics), the metrics tick1 (last) alive from the req line (gen 67.0/prefill 177.8/τ 2.3/cache 44.7 %/the ttft cumulative 1.00s), tick2 (avg) — the wall aggregate (fix:avg-wall) (80.0/3200.0/cache 46.4 %/the ttft window 8.00s/generated 400), the pulses decode+400/prefill+16000/drafts+400 (draft tok/tick), no \"?\""; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
   if scen_w1h_dead; then ok "W1h dead — exactly 3 \"unreachable\" lines, no traceback"; else bad "W1h dead"; fi
-  if scen_w1h_selfcheck; then ok "W1h selfcheck — the frame 104/104 + the engine 45/45 (fix:queue-deferred: +2 scheme cks)"; else bad "W1h selfcheck"; fi
+  if scen_w1h_selfcheck; then ok "W1h selfcheck — the frame 104/104 + the engine 46/46 (fix:queue-deferred + fix:avg-wall cks)"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h dispatcher — lctl watch exec's the panel (ENGINE_WATCH_TUI, engine_watch_env → the frame PYTHONPATH), the stream rc 0"; else bad "W1h dispatcher"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
   if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — a reference not taken → WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h the agent-check happy — 25 chat POSTs (stage1 24 + stage2 1), the flash refs → PASS=4 WARN=0 FAIL=0 rc 0, the state file removed, the restore cache_n verdict"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi

@@ -157,6 +157,11 @@ class HalogenEng:
         #     K_PROMPT/K_PROMPT_S/K_REQS
         self._fprev = None
         self._fprev_t = None   # the wall time of the base (fix:avg-wall)
+        self._sp = self._sw = 0.0    # the session sums for the wall (avg)s —
+        #     the counter quantization (EXP-019d: /metrics updates in jumps,
+        #     a 0.5 s sampler caught all 256 tokens in one interval) makes
+        #     the last-tick ratio jumpy; Σtokens/Σwall is stable
+        self._spf = 0.0
         self._now = time.time
         # the battery seam: a fake wall clock — the wall-based session
         #     averages are deterministic in the tests (fix:avg-wall)
@@ -210,25 +215,36 @@ class HalogenEng:
             fd = self._fdelta(None)
             self._max_entries = None
             self._ram_cap_mb = None
+            self._sp = self._sw = self._spf = 0.0   # the session sums anew
             self.h_gen.reset(); self.h_pf.reset()
             self.h_ttft.reset()
         for key in ('decode', 'prefill', 'drafts'):
             self.hist[key].append((d or {}).get(key) or 0)
         scheme = snap.get('scheme')
         if scheme is not None and fd:
-            # the session's (avg) — the machine AGGREGATE: Δtokens per WALL
-            #     second (fix:avg-wall, EXP-019: the engine-seconds formula
-            #     showed the per-slot 18 t/s with 2×18 t/s parallel); gated
-            #     on work (the Hold freezes on idle ticks)
-            if (fd.get('pred') or 0) > 0 and (fd.get('wall') or 0) > 0:
-                scheme['gen_avg'] = self.h_gen.take(
-                    fd['pred'] / fd['wall'], True)
+            # the session's (avg) — the machine AGGREGATE: Σtokens/Σwall
+            #     seconds (fix:avg-wall, EXP-019: the engine-seconds formula
+            #     showed the per-slot 18 t/s with 2×18 t/s parallel; the
+            #     cumulative form damps the /metrics counter jumps —
+            #     EXP-019d: all 256 tokens landed in one 0.5 s sample);
+            #     gated on work (the Hold freezes on idle ticks)
+            if fd.get('wall') and fd.get('wall') > 0 and (
+                    (fd.get('pred') or 0) > 0 or (fd.get('prompt') or 0) > 0):
+                self._sw += fd['wall']
+                if (fd.get('pred') or 0) > 0:
+                    self._sp += fd['pred']
+                    scheme['gen_avg'] = self.h_gen.take(
+                        self._sp / self._sw, True)
+                else:
+                    scheme['gen_avg'] = self.h_gen.take(None, False)
+                if (fd.get('prompt') or 0) > 0:
+                    self._spf += fd['prompt']
+                    scheme['prefill_avg'] = self.h_pf.take(
+                        self._spf / self._sw, True)
+                else:
+                    scheme['prefill_avg'] = self.h_pf.take(None, False)
             else:
                 scheme['gen_avg'] = self.h_gen.take(None, False)
-            if (fd.get('prompt') or 0) > 0 and (fd.get('wall') or 0) > 0:
-                scheme['prefill_avg'] = self.h_pf.take(
-                    fd['prompt'] / fd['wall'], True)
-            else:
                 scheme['prefill_avg'] = self.h_pf.take(None, False)
             if (fd.get('reqs') or 0) > 0 and (fd.get('prompt_s') or 0) > 0:
                 scheme['ttft_win'] = self.h_ttft.take(
@@ -607,6 +623,25 @@ def selfcheck_engine():
     eng2.apply_tick(snap2)
     ck('apply_tick: dead → hist [0,400,0]',
        eng2.hist['decode'] == deque([0, 400, 0]))
+    # the cumulative (avg) on its own instance: tick3 with work keeps the
+    #     Σ/Σ form stable (Σ800/Σ10s == the same 80.0 — fix:avg-wall)
+    eng3 = HalogenEng()
+    st3 = {'t': 2000.0}
+    eng3._now = lambda: (st3.__setitem__('t', st3['t'] + 5.0), st3['t'])[1]
+    s3 = {'engine_ok': True,
+          'scheme': build_scheme(health, m, 28, None, 3600.0, None, None),
+          'metrics': dict(m)}
+    eng3.apply_tick(s3)                       # the base pin
+    m3 = dict(m); m3[K_PRED] = 616.0; m3[K_PRED_S] = 8.0
+    s3['metrics'] = m3
+    s3['scheme'] = build_scheme(health, m3, 28, None, 3600.0, None, None)
+    eng3.apply_tick(s3)                       # the work tick 1: Σ400/Σ5
+    m3[K_PRED] = 1016.0; m3[K_PRED_S] = 13.0  # Δ400/Δ5 again
+    s3['metrics'] = m3
+    s3['scheme'] = build_scheme(health, m3, 28, None, 3600.0, None, None)
+    eng3.apply_tick(s3)                       # the work tick 2
+    ck('apply_tick: gen(avg) cumulative — tick3 stays 80.0 (Σ800/Σ10s)',
+       s3['scheme']['gen_avg'] == 80.0)
     # the frame panels consume the scheme without «?» (the W3 invariant)
     gl = wf.Glyphs(True)
     panels = build_panels()
