@@ -802,6 +802,36 @@ scen_n11_switch() {
     && [ ! -e "$TMP/home/.config/systemd/user/stub-compose.service" ]
 }
 
+# N11b the validation BEFORE the off (fix:gate-before-off): `lctl start
+#     hipfire nosuchprofile` with the stub active — the unknown-profile
+#     refusal happens BEFORE the §A-1 off: no `podman stop` in the log,
+#     the stub canon (.env) intact, rc != 0. (The evo live case 12-01: a
+#     failed gate used to leave the machine engineless.)
+scen_n11b_gate_first() {
+  new_stack n11b; fresh_log
+  rm -rf "$TMP/home"; mkdir -p "$TMP/home"
+  local tree="$TMP/sw-tree-b"
+  rm -rf "$tree"; mkdir -p "$tree"
+  cp -a "$ROOT/lctl" "$ROOT/core" "$ROOT/engines" "$tree/" || return 1
+  mkdir -p "$tree/engines/stub"
+  shim stub_adapter.sh "$tree/engines/stub/adapter.sh"
+  mkdir -p "$tree/engines/stub/profiles"
+  shim stub_profile.env "$tree/engines/stub/profiles/stub-p.env"
+  printf 'LCTL_ENGINE=stub\nLCTL_PROFILE=stub-p\nLCTL_PORT=11999\nLCTL_BIND=0.0.0.0\n' > "$LCTL_TEST_STACK/.env"
+  local lim="$TMP/limits-n11b.conf"
+  limits_bytes tester 1318060032 > "$lim"
+  local out rc
+  out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+    LCTL_DIR="$LCTL_TEST_STACK" LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
+    LCTL_FAUX_LINGER=1 \
+    LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+    bash "$tree/lctl" start hipfire nosuchprofile --yes --force 2>&1); rc=$?
+  [ "$rc" != 0 ] \
+    && printf '%s' "$out" | grep -q 'unknown profile' \
+    && ! grep -q 'podman stop stub_stub_1' "$FAUXLOG" \
+    && grep -qF 'LCTL_ENGINE=stub' "$LCTL_TEST_STACK/.env"
+}
+
 # N12 a port conflict via start (§A-2): a faux ss (LCTL_FAUX_SS_LISTEN=1)
 #     shows a foreign listener on PORT → the bootstrap phase dies with a
 #     hint BEFORE the first up; without a listener — the pipeline goes
@@ -1585,6 +1615,7 @@ if scen_n6_purge; then ok "N6: uninstall --purge-models --purge-image — .data/
 if scen_n7_layout_statics; then ok "N7: the layout statics (.gitignore/the .data globals/the engine_load lock in .data/the tpl-conf/the watchdog in logs/no sync_tree) + a run from a clone subdirectory"; else bad "N7 statics+subdirectory"; fi
 if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatcher — start hipfire 27b: the positional arguments, the pipeline, the units last, the .env canon"; else bad "N10 e2e dispatcher"; fi
 if scen_n11_switch; then ok "N11: the §A-1 switch — a start with another one active = an honest off stub (its container) BEFORE the first up, the canon rewritten to hipfire"; else bad "N11 switch"; fi
+if scen_n11b_gate_first; then ok "N11b: the target validation BEFORE the §A-1 off (fix:gate-before-off) — an unknown profile with the stub active refuses without off-ing (no podman stop, the stub canon intact)"; else bad "N11b gate-first"; fi
 if scen_n12_port_conflict; then ok "N12: a foreign listener on the port → the start's bootstrap phase dies with a hint before the first up; a free port — the pipeline goes"; else bad "N12 port conflict"; fi
 if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — the write_env hipfire flash: HIPFIRE_MODEL in .env == LCTL_MODEL == the profile's registry model (not the compose default)"; else bad "N13 env-model"; fi
 

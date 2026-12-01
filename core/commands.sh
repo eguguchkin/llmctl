@@ -465,6 +465,30 @@ cmd_start() {
     esac
   done
   [ "${#args[@]}" -gt 0 ] && prof="${args[0]}"
+  # fix:gate-before-off (12-01, the evo live case): the TARGET's validation —
+  #     resolve + the RAM gate — BEFORE the §A-1 off. A failed validation
+  #     used to leave the machine engineless: the active prod honestly
+  #     off'd, the canon wiped, and only then the target refused (a
+  #     big-pool profile's gate on a too-small host). The gate/resolve are pure
+  #     checks (RAM + the registry, no side effects); the later phases
+  #     re-run them idempotently (bootstrap 222 / use 304). The profile
+  #     fallback mirrors the branches below: the own-canon stack → its
+  #     profile, a bare or foreign-canon stack → the registry default.
+  [ "${force:-0}" = 1 ] && LCTL_FORCE=1
+  local gate_prof="${prof:-}" own_deployed=0
+  if [ -f "$STACK_DIR/.env" ] && [ "$(env_val LCTL_ENGINE)" = "$ENGINE" ]; then
+    own_deployed=1
+    [ -z "$gate_prof" ] && gate_prof=$(cur_profile)
+  fi
+  gate_prof=$(resolve_profile "${gate_prof:-$PROFILE_DEFAULT}") \
+    || die "unknown profile '${prof:-}' (available: $PROFILE_LIST)"
+  # Skip for the deployed OWN canon with the SAME profile — the machine
+  #     demonstrably fits it (the engine runs/ran it); a re-raising/no-op
+  #     start is not a new admission.
+  if ! { [ "$own_deployed" = 1 ] \
+         && [ "$(cur_profile)" = "$gate_prof" ]; }; then
+    profile_gate "$gate_prof"
+  fi
   # §A-1: a foreign engine is active (units or canon) → an honest off by its
   # adapter; the canon is wiped only when it pointed at a FOREIGN engine
   # (foreign units with our own canon do not cancel the target's deployed
