@@ -2,7 +2,8 @@
 # Purpose: the bench scenario runner (stage 7; cmd_bench calls it once per
 #   scenario) — HTTP transport on a curl subprocess (the battery's faux
 #   seam), the comparability envelope (temperature 0, reasoning_effort
-#   "none" — the thinking budget must not eat the short max_tokens), a
+#   "none" — a thinking model (inkling2) writes a short thought even at
+#   "none": the followup budgets fit thought+answer), a
 #   line-per-measurement JSONL journal, the run deadline LCTL_BENCH_MAX_S
 #   (bash passes the epoch; checked BEFORE EVERY request — the runner
 #   appends the truncated marker and exits rc 0, bash skips the remaining
@@ -22,7 +23,7 @@
 #               file and pass the R6 grep),
 #               max_tokens 128, a line per turn;
 #   followup  — the follow-up cache: turn1 (a ~25k tok document + a question,
-#               max_tokens 128) → turn2 (a follow-up, max_tokens 64); the
+#               max_tokens 300) → turn2 (a follow-up, max_tokens 128); the
 #               lines are k=25, turn=1|2;
 #   parallel  — N simultaneous POSTs (ThreadPoolExecutor; I/O threads, the
 #               children are curl) alternating prose/fixture, max_tokens 300;
@@ -288,7 +289,7 @@ def scen_followup(port, model, deadline, out):
              "%s\n%s\n[marker %s]\n%s" % (nonce, doc, FOLLOWUP_MARKER, FOLLOWUP_Q1)}]
     if deadline_hit(deadline, jl):
         return
-    ok1, ans = measure_line(port, model, base, 128, TIMEOUTS["followup"], jl,
+    ok1, ans = measure_line(port, model, base, 300, TIMEOUTS["followup"], jl,
                             scenario="followup", k=25, turn=1)
     if not ok1:
         warn("followup: turn1 failed — turn2 skipped")
@@ -298,7 +299,7 @@ def scen_followup(port, model, deadline, out):
     measure_line(port, model,
                  base + [{"role": "assistant", "content": ans},
                          {"role": "user", "content": FOLLOWUP_Q2}],
-                 64, TIMEOUTS["followup"], jl, scenario="followup", k=25, turn=2)
+                 128, TIMEOUTS["followup"], jl, scenario="followup", k=25, turn=2)
 
 
 def scen_parallel(port, model, n, deadline, out, fixture_path):
