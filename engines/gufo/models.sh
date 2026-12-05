@@ -23,7 +23,17 @@ set_qwen4_35b="Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf|24719106144|c70ce391
 Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|11520258240|419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|main
 mmproj-BF16.gguf|902822144|db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/mmproj-BF16.gguf|mmproj"
 
-# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b'
+# inkling2-mini — the Unsloth UD-Q4_K_XL trunk (the native NVFP4 experts
+# kept; the UD-IQ4_XS variant is refused upstream: decode +15%, pp2048
+# −30%) + the BF16 mmproj + the gufo-org DFlash2 drafter (in the engine
+# since 0.39, #1527; the DSpark drafter was removed in 0.40). The KV is
+# 32 KiB/token (8 full-attention layers) — it GROWS WITH FILL, unlike the
+# qwen4-35b hybrid.
+set_inkling2_mini="Inkling-2-Mini-UD-Q4_K_XL.gguf|17629760736|e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3|https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/Inkling-2-Mini-UD-Q4_K_XL.gguf|main
+mmproj-BF16.gguf|641805760|2c165c78790e78a3f45a2d1e9e931083e52ee69d45ff2a0dc9c281fdf1a666e7|https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf|mmproj
+Inkling-2-Mini-DFlash2-Q4_K_M.gguf|300207584|cdc7f89ee6e257a3639ec2a2eec202931ad83ef5c757d7885f6f32b4173ed421|https://huggingface.co/gufo-org/Inkling-2-Mini-DFlash2-GGUF/resolve/96e03104870e60b3ac1220ed24150bba9c4eb5a6/Inkling-2-Mini-DFlash2-Q4_K_M.gguf|draft"
+
+# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini'
 
 set_27b="qwen3.8-27b-IQ4_XS-pure.gguf|14534384640|ea5a3c45d407f9b9e5d2c0d647f0ea600f486f6b86b92b56d0823ba073dae675|https://huggingface.co/jpetrina/Qwen3.8-27B-IQ4_XS-pure-GGUF/resolve/main/qwen3.8-27b-IQ4_XS-pure.gguf|main
 Qwen3.8-27B-DFlash2-Q4_K_M.gguf|1143006816|1a25c56858e1ebe93f2718ac1d49d1151f9323325c1bbfd6209370f4db131ebd|https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF/resolve/2d9571f8ce46e151f61c6499c99dee6079e1d610/Qwen3.8-27B-DFlash2-Q4_K_M.gguf|draft

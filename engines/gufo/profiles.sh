@@ -11,14 +11,14 @@
 # without a new window is forbidden).
 #
 # @typedef profile_id: '27b' | '27b-parallel' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
-# @typedef weight_set: '27b' | 'flash'
+# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini'
 
 PROFILE_LIST="27b 27b-parallel flash qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=27b
 PROFILE_DEFAULT=27b
-# qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
-# listed for every engine (R1), refused by start/use/pull with the file's
-# reason (core profile_stub_gate) until the weight pins are wired.
+# qwen4-35b and inkling2-mini are REAL on gufo (the weights pinned in
+# models.sh); the stub ids remain on halogen/hipfire only (their adapters'
+# profile files carry P_UNSUPPORTED).
 
 # Purpose: a profile's agent-check reference value — P_REF_<METRIC> from
 #   the profile file (metrics: session | followup | restore | docq). The
@@ -63,7 +63,7 @@ resolve_profile() {
     27b|27b-single|single)         echo 27b ;;
     27b-parallel|27b-multi|multi)  echo 27b-parallel ;;
     flash|flash-multi)             echo flash ;;
-    qwen4-35b|inkling2-mini)       echo "$1" ;;   # pass-through: the qwen4-35b profile and the inkling2-mini stub resolve by name
+    qwen4-35b|inkling2-mini)       echo "$1" ;;   # pass-through: the qwen4-35b and inkling2-mini profiles resolve by name
     *) return 1 ;;
   esac
 }

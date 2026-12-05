@@ -68,7 +68,7 @@ scen_g0_registry() {
   # catches a pin carry typo); with mmproj+dflash2-draft = 112 604 322 426; the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
   [ "$out" = "111334654778|112604322426|16608537888" ] || return 1
-  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b inkling2_mini; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
   # qwen4_35b: 2 shards + mmproj = 37 142 186 528 B; the serve line — mtp with
   #     no --mtp-model (the head is built into the weights), 4 sessions
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative mtp|mtp-model")"') || return 1
@@ -696,11 +696,11 @@ scen_g_stubs() {
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_LIST"') || return 1
   case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
-  [ "$out" = "qwen4-35b/inkling2-mini/|40" ] || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|50" ] || return 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason qwen4-35b') || return 1
-  [ -z "$out" ] || return 1   # qwen4-35b is a real profile now — no reason
+  [ -z "$out" ] || return 1   # qwen4-35b is a real profile — no reason
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
-  printf '%s' "$out" | grep -q 'since gufo 0.37' || return 1
+  [ -z "$out" ] || return 1   # inkling2-mini is a real profile now — no reason
 }
 
 ADAPTER_FUNCS+=" gufo_scenarios"
@@ -731,6 +731,6 @@ gufo_scenarios() {
   if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 104/104 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch via the real dispatcher — exec python ENGINE_WATCH_TUI (engine_watch_env → the frame PYTHONPATH, LCTL_WATCH_ENGINE from the core), the stream rc 0"; else bad "W1 watch dispatcher"; fi
   if scen_g19_inpod; then ok "fix-r1: the adapter compose global — gufo: '--in-pod false' BEFORE -f on up/stop/down; hipfire: a call without the flag (EXP-002: the pod wrapper × --userns are incompatible)"; else bad "fix-r1 in-pod"; fi
-  if scen_g_stubs; then ok "G21: the stubs (fix:stub-gate) — qwen4-35b/inkling2-mini in PROFILE_LIST, resolved as themselves, P_UNSUPPORTED in the files (a numeric RAM field), the real profile without a reason"; else bad "G21 stubs"; fi
+  if scen_g_stubs; then ok "G21: the stub-gate data (fix:stub-gate) — the former stubs qwen4-35b/inkling2-mini are REAL on gufo (resolved as themselves, no reason, numeric RAM 50), the stubs remain on halogen/hipfire"; else bad "G21 stubs"; fi
   if scen_g_bench_hooks; then ok "G20: the bench hooks (stage 7) — engine_bench_model the name from load_completed (including one with spaces), an empty route → die; engine_bench_extras the gen_avg 20.0 (the W3.2 uptime seam, the -t capture in the journal) + tau 12 + the route_spec from the log"; else bad "G20 bench hooks"; fi
 }

@@ -37,9 +37,9 @@ The command surface with the full flags and semantics is documented in
 agent-check/watch/bench/uninstall. The contract points here:
 
 - profiles are engine-agnostic names (`flash / 27b / 27b-parallel`) plus
-  the stub ids (`qwen4-35b / inkling2-mini`) listed by every adapter and
-  refused by the core stub gate until the adapter wires the weights; the
-  model is an adapter detail;
+  per-engine stub ids — halogen/hipfire keep `qwen4-35b` and
+  `inkling2-mini` (gufo serves both for real) — refused by the core stub
+  gate until the adapter wires the weights; the model is an adapter detail;
 - `start` is exclusive (the foreign-engine off → bootstrap / a no-op
   "already running" on a matching render / a re-create on a canon or render
   change — the render convergence) and honest (`stop` on nothing active is
