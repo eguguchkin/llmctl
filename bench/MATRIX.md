@@ -1,13 +1,15 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28
+- snapshot dates: 2026-11-28; 2026-12-05 (gufo 0.40, runs=3: FAEX — все три профиля; evo — 27b/27b-parallel, файлы с суффиксом -evo)
+- WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
 ## profile 27b
 
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
-| gufo 0.37 | 71.04 | 20.49 | 14.56 | 50.77 → 494 tok/s | 27.74 | 27.98 |
+| gufo 0.40 FAEX | 73.55 | 27.90 | 19.30 | 50.47 → 537 tok/s | 34.08 | 34.52 |
+| gufo 0.40 evo | 68.68 | 26.02 | 21.00 | 54.65 → 496 tok/s | 31.44 | 32.04 |
 | halogen 0.21.0 | 71.11 | 30.92 | 19.39 | 40.17 → 625 tok/s | 44.04 | 65.86 |
 | hipfire 0.4.8 | 100.61 | 19.65 | 20.67 | 26.98 → 930 tok/s | 26.89 | 26.83 |
 
@@ -15,7 +17,8 @@
 
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
-| gufo 0.37 | 68.76 | 20.44 | 14.83 | 50.88 → 493 tok/s | 29.02 | 43.07 |
+| gufo 0.40 FAEX | 72.87 | 27.90 | 19.33 | 50.64 → 535 tok/s | 36.18 | 46.66 |
+| gufo 0.40 evo | 69.65 | 25.92 | 20.82 | 54.33 → 498 tok/s | 33.63 | 45.60 |
 | halogen 0.21.0 | 75.53 | 29.62 | 10.54 | 43.34 → 579 tok/s | 42.03 | 50.81 |
 | hipfire 0.4.8 | 92.86 | 15.41 | 30.02 | 34.55 → 726 tok/s | 20.02 | 26.32 |
 
@@ -23,7 +26,7 @@
 
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
-| gufo 0.37 | 81.72 | 41.58 | 8.62 | 14.54 → 1 726 tok/s | 54.34 | 93.55 |
+| gufo 0.40 FAEX | 95.19 | 49.52 | 8.84 | 15.33 → 1 766 tok/s | 61.15 | 94.30 |
 | halogen 0.21.0 | 112.99 | 67.52 | 6.77 | 12.18 → 2 061 tok/s | 86.44 | 118.95 |
 | hipfire 0.4.8 | 75.91 | 45.41 | 13.43 | 15.19 → 1 652 tok/s | 53.80 | 56.86 |
 
