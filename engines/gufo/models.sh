@@ -4,10 +4,12 @@
 # A set entry's format: filename|size_bytes|sha256|url|role, role ∈ main|draft|mtp|mmproj.
 # The pins — FULL 64-hex sha256 from the IX/FX windows' dl scripts (a sha-verify
 # PASS): 27B — jpetrina pure-IQ4_XS + a z-lab DFlash2 draft (pinned to a
-# commit); flash — the unsloth UD-Q4_K_XL 4 shards + the MTP shared-Q8_0.
+# commit); flash — the unsloth UD-Q4_K_XL 4 shards + the incoai DFlash2
+# draft (#1550).
 # The unsloth UD-IQ4_XS (93.6 GB) is NOT related to the profiles — it does
 # not load (F3), not pinned.
-# The checksum control: flash shards+MTP = 111 334 654 778 B = 111.3 GB ✓ SPEC §5.
+# The checksum control: the flash main roles = 111 334 654 778 B = 111.3 GB ✓ SPEC §5;
+# the full flash set (shards+mmproj+draft) = 112 604 322 426 B.
 # mmproj (the mmproj role, window A/2026-11-25): the unsloth BF16 vision
 # sidecar (gufo --mmproj, a ~0.9 GiB VRAM resident); it was previously
 # excluded by the «SPEC §5 ban» — deliberately lifted when the vision was
@@ -22,7 +24,7 @@ set_flash="Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf|10946618|acc44040f7
 Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf|49720539552|45792ae869072d8229384c51c7c73dd959e191505252b41dd71852d9746f5ce4|https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf|main
 Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf|32803030176|8c76e79d444b16a663d9c8db54e585ed3b1da13eebd2619c37b0c355da803c82|https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf|main
 Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf|28800138432|5de8b5dbf89409acc39468decafd4a4a95b13c29d88a14b0356107897829ec36|https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf|main
-mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf|2786568256|5ff54097406a905cf3a724c709124ceb0e3e10235ee862298969e91c96fa96e6|https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/MTP/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf|mtp
+Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf|362124704|2f174e593998c77df0eb7ca13961915a26f25f7944d784a1838e1856e857ff0d|https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2-GGUF/resolve/4f5a39be8f0a9e9a573ac9824251830a8f4096d9/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf|draft
 mmproj-flash-next-BF16.gguf|907542944|2e788f8c511d8093c7b43cb87b2fd7e14228340318057f8fb20c86df2efe2355|https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF/resolve/main/mmproj-BF16.gguf|mmproj"
 
 # Purpose: a set's entries line by line from the header table (the '|'

@@ -20,6 +20,12 @@ comments describe the product and its target hardware class only (2026-11-30,
 the owner's rule; provenance anchors like EXP-/F- ids and measurement dates
 are fine).
 
+Comments state the current fact only — no change narration ("replaced X
+with Y", "the old pin kept as a rollback", "no longer MTP"): the change
+history lives in git commit messages, never in comments (2026-12-05, the
+owner's rule; provenance anchors and measurement dates on a stated fact
+remain fine).
+
 ## Delivery invariants (mandatory, battery-checked)
 
 - **I1 — a bare Ubuntu in one command**: `git clone && ./lctl start

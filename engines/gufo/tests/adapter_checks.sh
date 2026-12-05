@@ -55,7 +55,7 @@ scen_g0_registry() {
   # 27b-parallel — the key fields
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field 27b-parallel 6)|$(profile_field 27b-parallel 7)|$(profile_field 27b-parallel 8)"') || return 1
   [ "$out" = "2|210000|12884901888/68719476736" ] || return 1
-  # flash — the shard list (6 files with the mmproj), the mtp in field 3, the 110 threshold
+  # flash — the shard list (6 files with the mmproj), the draft in field 3, the 110 threshold
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field flash 4)|$(profile_field flash 6)|$(profile_field flash 7)|$(profile_field flash 2 | wc -w)"') || return 1
   [ "$out" = "110|2|131072|6" ] || return 1
   # the ladders
@@ -65,10 +65,9 @@ scen_g0_registry() {
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(ref_get 27b session)/$(ref_get 27b followup)/$(ref_get 27b docq)/$(ref_get 27b restore)/$(ref_get flash session)/$(ref_get 27b-parallel session)"') || return 1
   [ "$out" = "30.44/3.00/3.60/2.85/17.22/" ] || return 1
   # the pin sums: the flash main roles = 111 334 654 778 B (SPEC §5, OQ-3 —
-  # catches a pin carry typo); with mtp+mmproj (w43-vision) = 115 028 765 978;
-  # the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
+  # catches a pin carry typo); with mmproj+dflash2-draft = 112 604 322 426; the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
-  [ "$out" = "111334654778|115028765978|16608537888" ] || return 1
+  [ "$out" = "111334654778|112604322426|16608537888" ] || return 1
   LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
   return 0
 }
@@ -137,7 +136,7 @@ scen_g1_serve_args() {
   grep -q -- '--sessions 2 --context 196608 --cache-ram-bytes 12884901888' <<<"$a1" || return 1
   a1=$(LCTL_TEST_ENGINE=gufo hf 'serve_args flash 2 131072') || return 1
   grep -q -- '--model /models/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf' <<<"$a1" || return 1
-  grep -q -- '--mtp-model /models/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf' <<<"$a1" || return 1
+  grep -q -- '--dflash-model /models/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf' <<<"$a1" || return 1
   grep -q -- '--mmproj /models/mmproj-flash-next-BF16.gguf' <<<"$a1" || return 1
   # a foreign token → die (v2: the registry is file-based, the former
   #     profile_bad="..." variable is not read; the temp profile = a 27b
@@ -473,8 +472,8 @@ scen_g3_switch() {
   truncate -s 49720539552 "$m/flash/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf"
   truncate -s 32803030176 "$m/flash/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf"
   truncate -s 28800138432 "$m/flash/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf"
-  truncate -s 2786568256  "$m/flash/mtp-Qwen3.8-Flash-Next-shared-Q8_0.gguf"
-  truncate -s 907542944   "$m/flash/mmproj-flash-next-BF16.gguf"   # fix:w43-vision — the 6th file of the flash pull list
+  truncate -s 907542944   "$m/flash/mmproj-flash-next-BF16.gguf"   # fix:w43-vision — the 5th file of the flash pull list
+  truncate -s 362124704   "$m/flash/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf"   # the 6th file of the flash pull list — the flash draft
   # the former window's probe canon: the state survives a switch (§1.6)
   mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles"
   printf 'GUFO_CONTEXT_flash=131072\n' > "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"

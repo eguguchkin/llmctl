@@ -14,7 +14,7 @@ ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
 #   (not latest: the R-4 drift risk of task 3.1 is removed — the image changes
 #   only by an explicit bump)
-ENGINE_VERSION=0.40                            # = the ghcr tag (bumped 0.37→0.40.0 on 2026-12-05 for inkling2/Qwen4-35B-A3B support: 0.39 adds the inkling DFlash2 drafter, 0.40 adds qwen4-35b + the flash-next dflash2 and removes the inkling DSpark; breaking 0.38–0.40 checked against the adapter: the CLI is parsed in Rust (clap), the GUFO_HOST/GUFO_PORT aliases are gone (never used here), the profile serve-flags verified in the 0.40 source; the live re-verification runs in the update window); the bench report name, stage 7
+ENGINE_VERSION=0.40                            # = the ghcr tag (0.40: qwen4-35b + the flash-next dflash2; the profile serve-flags verified against the 0.40 CLI source); the bench report name, stage 7
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:${ENGINE_VERSION}}"
 ENGINE_PORT_DEFAULT=11435                      # the PORT default before reading the canon (D2); Round 6 "single port" — 11435 for BOTH engines (2026-11-24, was 8080): a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=gufo_gufo_1                  # the server container <project>_<service>_<n>
