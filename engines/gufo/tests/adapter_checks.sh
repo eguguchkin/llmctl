@@ -695,8 +695,8 @@ scen_g_stubs() {
   local out
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_LIST"') || return 1
   case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
-  [ "$out" = "qwen4-35b/inkling2-mini/|50" ] || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(engine_model_set inkling2-mini)|$(profile_field inkling2-mini 4)"') || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|inkling2_mini|50" ] || return 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason qwen4-35b') || return 1
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile — no reason
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
