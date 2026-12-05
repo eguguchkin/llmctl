@@ -218,6 +218,7 @@ cmd_bootstrap() {
     esac
   done
   prof=$(resolve_profile "${prof:-$PROFILE_DEFAULT}") || die "unknown profile '$prof' (available: $PROFILE_LIST)"
+  profile_stub_gate "$prof"     # a stub profile — refuse BEFORE any downloading  # fix:stub-gate
   [ "${force:-0}" = 1 ] && LCTL_FORCE=1
   profile_gate "$prof"          # the RAM gate: a refusal BEFORE any downloading
   set_models_dir "$prof"
@@ -298,6 +299,7 @@ cmd_use() {
   [ -n "$p" ] || die "usage: lctl use <profile> (${PROFILE_LIST// /|})"
   [ -f "$STACK_DIR/.env" ] || die "stack not installed — run 'lctl start' first"
   p=$(resolve_profile "$p") || die "unknown profile '$p' (available: $PROFILE_LIST)"
+  profile_stub_gate "$p"        # a stub profile — refuse BEFORE any downloading  # fix:stub-gate
   local prev_prof prev_model
   prev_prof=$(cur_profile); prev_model=$(cur_model)
   [ "${force:-0}" = 1 ] && LCTL_FORCE=1
@@ -482,6 +484,7 @@ cmd_start() {
   fi
   gate_prof=$(resolve_profile "${gate_prof:-$PROFILE_DEFAULT}") \
     || die "unknown profile '${prof:-}' (available: $PROFILE_LIST)"
+  profile_stub_gate "$gate_prof"   # fix:stub-gate — the stub refusal is also BEFORE the §A-1 off
   # Skip for the deployed OWN canon with the SAME profile — the machine
   #     demonstrably fits it (the engine runs/ran it); a re-raising/no-op
   #     start is not a new admission.
@@ -676,7 +679,9 @@ cmd_doctor() {
   local p
   for p in $PROFILE_LIST; do
     local need; need=$(profile_field "$p" 4)
-    if [ "$have" -ge "$need" ]; then
+    if [ -n "$(profile_unsupported_reason "$p")" ]; then
+      echo "  $p: STUB (not runnable: $(profile_unsupported_reason "$p"))"
+    elif [ "$have" -ge "$need" ]; then
       echo "  $p: available (needs ≥${need} GiB)"
     else
       echo "  $p: UNAVAILABLE (needs ≥${need} GiB, have ${have})"
@@ -724,6 +729,7 @@ cmd_models() {
   echo "── on disk (by profile sets, in $MODELS_BASE) ──"
   local p s total seen=" "
   for p in $PROFILE_LIST; do
+    [ -n "$(profile_unsupported_reason "$p")" ] && continue   # a stub — no weight set
     s=$(engine_model_set "$p")
     case "$seen" in *" $s "*) continue ;; esac
     seen="$seen$s "
@@ -738,6 +744,10 @@ cmd_models() {
   for p in $PROFILE_LIST; do
     local need avail
     need=$(profile_field "$p" 4)
+    if [ -n "$(profile_unsupported_reason "$p")" ]; then
+      echo "  $p → STUB (not runnable: $(profile_unsupported_reason "$p"))"
+      continue
+    fi
     if [ "$have" -ge "$need" ]; then avail="available"; else avail="UNAVAILABLE (RAM: have ${have} GiB, need ≥${need})"; fi
     echo "  $p → set models/$(engine_model_set "$p") [$avail]"
   done
@@ -772,6 +782,7 @@ cmd_pull() {
   [ -n "$p" ] || die "usage: lctl pull <engine> <profile>"
   [ $# -eq 1 ] || die "extra pull arguments: $* (usage: lctl pull <engine> <profile>)"
   p=$(resolve_profile "$p") || die "unknown profile '$p' (available: $PROFILE_LIST)"
+  profile_stub_gate "$p"        # a stub profile — there are no pins to prefetch  # fix:stub-gate
   # downloading ≠ running: the RAM gate is NOT applied (a backup set on a weak machine is legal)
   [ -d "$MODELS_BASE" ] || mkdir -p "$MODELS_BASE"
   local target="$MODELS_BASE/$(engine_model_set "$p")"

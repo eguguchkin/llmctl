@@ -7,11 +7,14 @@
 # 27b-slots) are valid transitional aliases: resolve_profile maps them
 # onto the canon; the .env canon stores the NEW name.
 #
-# @typedef profile_id: '27b' | '27b-parallel' | 'flash'
+# @typedef profile_id: '27b' | '27b-parallel' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
 
-PROFILE_LIST="27b 27b-parallel flash"
+PROFILE_LIST="27b 27b-parallel flash qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=27b
 PROFILE_DEFAULT=27b
+# qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
+# listed for every engine (R1), refused by start/use/pull (core
+# profile_stub_gate) — hipfire registers neither model.
 # the flash RAM-gate threshold (P_RAM_GIB=80) is checked by profile_field 4;
 # 80 = 72 (the registry minimum) + a margin (the lane store + the OS);
 # calibrated on a 128 GB machine.
@@ -38,6 +41,7 @@ resolve_profile() {
     27b|27b-single|single|mq4) echo 27b ;;
     27b-parallel|27b-slots|slots)  echo 27b-parallel ;;
     flash|flash-multi|flash-next|multi) echo flash ;;
+    qwen4-35b|inkling2-mini) echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
     *) return 1 ;;
   esac
 }

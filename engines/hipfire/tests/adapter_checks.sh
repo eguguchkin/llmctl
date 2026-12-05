@@ -375,6 +375,21 @@ scen_w2_cache_env() {
 }
 
 # the section registration (the runner calls by the ADAPTER_FUNCS list)
+# A11 the stub profiles (fix:stub-gate, the adapter side): the stubs are in
+#     PROFILE_LIST, resolve to themselves, their files carry P_UNSUPPORTED
+#     with the hipfire-specific reasons; the real profiles — no reason.
+scen_a_stubs() {
+  local out
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$PROFILE_LIST"') || return 1
+  case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|48" ] || return 1
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'profile_unsupported_reason qwen4-35b') || return 1
+  printf '%s' "$out" | grep -q 'does not register Qwen4-35B-A3B' || return 1
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'profile_unsupported_reason inkling2-mini') || return 1
+  printf '%s' "$out" | grep -q 'no Inkling-2 carrier' || return 1
+}
+
 ADAPTER_FUNCS+=" hipfire_scenarios"
 hipfire_scenarios() {
   if scen_a_registry; then ok "A1: the registry/aliases — resolve_profile canon+refusal, PROFILE_DEFAULT, the format fields"; else bad "A1 registry/aliases"; fi
@@ -392,4 +407,5 @@ hipfire_scenarios() {
   if scen_w2_panel; then ok "W2: the hipfire watch panel — ENGINE_WATCH_TUI exists (adapter.sh + the file + the engine_watch_env hook), the frame selfcheck 94/94 + the engine ${W2_CNT:-?} on the fixtures (health/stats/metrics, the \" | \" parser, the v2 scheme W3.3: the active window — gen-avg lat−ttft, the mean-of-rates prefill, the ttft dual, the τ window, the done-line gen-last + the done-parse, the hold semantics of the Δcount gates, the slot branch e1, the draft aggregate, the budgets, dead/an empty container)"; else bad "W2 panel selfcheck"; fi
   if scen_w2_plain; then ok "W2: the plain stream W3.2 — 3 ticks: [engine] (the uptime 52 min from /stats, mtp K=7, ctx 1 × 262 144 tok (tape 4), q8 (vmm), the budgets "-", lost hidden), [metrics] the shared block (gen —→1.7 and prefill-avg —→1.1: the W3.2.2/W3.2.4 freezes — type 1 "-", type 2 a recalculation on work, type 3 holds; prefill-last: an active >0 → a quiet one holds; cache 9.0k of 12.0k (75.0 %), τ 4.9 tok/cycle, queue 0 of 4, ttft 0.24 s, generated 5.0k), the live pulse +300/+500, the done pulse drafts +10 cycles/tick, the logs with -t (the stamp cut off), no "?"; a dead /stats → a dead line ×2; a dead /metrics → the metrics "-", queue "0 requests""; else bad "W2 plain stream W3.2"; fi
   if scen_w2_cache_env; then ok "W2-cache-env (W3.2.1 item 5): the adapter env seam — the cache budgets from the config (a RAM/DISK stub, the way engine_watch_env delivers them from config.toml) + the disk used BY SCANNING the fixture directory (a sparse 3.2 GiB st_size + a subdirectory): \"cache-ram 12.0 GiB (budget)\", \"cache-disk 3.2 / 32.0 GiB (budget)\"; without the keys — \"-\" (W2-plain)"; else bad "W2 cache-env budgets"; fi
+  if scen_a_stubs; then ok "A11: the stubs (fix:stub-gate) — qwen4-35b/inkling2-mini in PROFILE_LIST, resolved as themselves, P_UNSUPPORTED with the hipfire reasons (qwen4 = flash-next only; no Inkling-2 carrier), the real profile without a reason"; else bad "A11 stubs"; fi
 }

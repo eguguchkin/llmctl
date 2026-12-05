@@ -9,12 +9,16 @@
 # (ref_get / profile_ladder). The values and their «why» comments live in
 # the profile file itself.
 #
-# @typedef profile_id: 'flash' | '27b' | '27b-parallel'
+# @typedef profile_id: 'flash' | '27b' | '27b-parallel' | 'qwen4-35b' | 'inkling2-mini'
 # @typedef weight_set: 'halogen_flash' | 'halogen_27b'
 
-PROFILE_LIST="flash 27b 27b-parallel"
+PROFILE_LIST="flash 27b 27b-parallel qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=flash
 PROFILE_DEFAULT=flash
+# qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
+# listed for every engine (R1), refused by start/use/pull (core
+# profile_stub_gate). For halogen the inkling refusal is permanent until a
+# separate-image preview is wired; qwen4-35b has no halogen checkpoint.
 
 # Purpose: a profile's agent-check reference value — P_REF_<METRIC> from
 #   the profile file (metrics: session | followup | restore | docq). A 1:1
@@ -57,6 +61,7 @@ resolve_profile() {
     flash|flash-single|solo) echo flash ;;
     27b) echo 27b ;;
     27b-parallel) echo 27b-parallel ;;
+    qwen4-35b|inkling2-mini) echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
     *) return 1 ;;
   esac
 }

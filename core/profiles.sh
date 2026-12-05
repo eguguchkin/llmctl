@@ -11,6 +11,9 @@
 #   P_SERVE_ARGS                                        # 9 (adapter)
 #   P_PROBE_LADDER                                      # the probe ladder ('-' = none)
 #   P_REF_<METRIC>  # session|followup|restore|docq — the agent-check references
+#   P_UNSUPPORTED   # the stub marker: set = the profile is listed by the
+#                    #   adapter but not runnable — start/use/pull refuse
+#                    #   with this reason (profile_stub_gate)
 # profile_field <id> <1..9> keeps the NUMERIC contract (the readers do not
 # change); the files replace only the profile_<id> rows. The adapter must
 # still define PROFILE_LIST, PROFILE_DEFAULT and resolve_profile (rc 1 on
@@ -145,4 +148,64 @@ profile_avail_list() {
     [ "$(ram_pool_gib)" -ge "$(profile_field "$p" 4)" ] && out="$out $p"
   done
   echo "${out:-—}"
+}
+
+# Purpose: a profile's stub marker — P_UNSUPPORTED from the profile file
+#   (empty output = a runnable profile). The data lives in the adapter's
+#   profile file; the core only surfaces it (the gate and the listings).
+#
+# Side effects: prints only the reason to stdout; runs in a SUBSHELL (the
+#   caller's shell is not polluted with P_*). A missing profile file — an
+#   empty reason, rc 0 (resolve_profile is the existence gate).
+#
+# @param 1: string       # canonical profile id
+# @stdout string         # the reason (empty = runnable)
+# @returns integer       # always 0
+profile_unsupported_reason() {
+  (
+    profile_src "$1" || exit 0
+    printf '%s\n' "${P_UNSUPPORTED:-}"
+  )
+}
+
+# Purpose: the PROFILE_LIST subset without stubs — for the refusal texts
+#   ("what CAN run here") and the listings' stub markers.
+#
+# Side effects: prints only a string to stdout; reads PROFILE_LIST and the
+#   profile files (profile_unsupported_reason).
+#
+# @stdout string          # canonical runnable ids separated by spaces; '—' if none
+# @returns integer        # always 0 — final echo
+profile_runnable_list() {
+  local p out=""
+  for p in $PROFILE_LIST; do
+    [ -z "$(profile_unsupported_reason "$p")" ] && out="$out $p"
+  done
+  echo "${out:-—}"
+}
+
+# Purpose: the stub gate — refuse a profile that the adapter lists but does
+#   not support yet (P_UNSUPPORTED set): BEFORE any downloading, BEFORE the
+#   §A-1 foreign off (the callers place it next to profile_gate). Not a
+#   resource question — LCTL_FORCE/--force do NOT bypass it (a stub has no
+#   pins to force-download; the honest message is "not supported", not
+#   "not enough RAM").
+#
+# Side effects: on refusal — ERROR lines to stderr (the reason is the
+#   adapter's P_UNSUPPORTED value + the runnable list) and exit 1 —
+#   terminating the whole dispatcher process. On a runnable profile —
+#   nothing.
+#
+# Limitations/assumptions: prof is a canonical id (the callers resolve
+#   first, as with profile_gate).
+#
+# @param 1: string      # canonical profile id
+# @returns integer      # always 0 on return — a refusal exits the process
+profile_stub_gate() {
+  local reason
+  reason=$(profile_unsupported_reason "$1")
+  [ -n "$reason" ] || return 0
+  echo "ERROR: profile $1 is a stub — not runnable on this engine: $reason" >&2
+  echo "       Runnable profiles:$(profile_runnable_list)" >&2
+  exit 1   # fix:stub-gate — the refusal IS the gate (the mutation deletes this and every call site)
 }

@@ -4,3 +4,4 @@
 __pycache__/
 /compose*.yml
 .dev/
+.codegraph/

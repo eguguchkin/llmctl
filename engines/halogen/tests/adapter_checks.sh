@@ -22,7 +22,7 @@ scen_h1_registry() {
   [ "$out" = "flash/flash/flash" ] || return 1
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_DEFAULT|$PROFILE_LIST"') || return 1
-  [ "$out" = "flash|flash 27b 27b-parallel" ] || return 1   # 27b + 27b-parallel added 2026-11-28 (27b-ht4)
+  [ "$out" = "flash|flash 27b 27b-parallel qwen4-35b inkling2-mini" ] || return 1   # 27b + 27b-parallel added 2026-11-28 (27b-ht4); the stubs listed (fix:stub-gate)
   # 27b-parallel: the fields (draft '-', the gate 56 = the 55.4 ledger EXP-015,
   # 2 slots, ctx 210000), the halogen_27b set, the refs not taken, the model
   # canon, the pool force FIT=0
@@ -436,6 +436,21 @@ scen_g3h_agent_fail() {
 }
 
 # the section registration (the runner calls by the ADAPTER_FUNCS list)
+# H9 the stub profiles (fix:stub-gate, the adapter side): the stubs are in
+#     PROFILE_LIST, resolve to themselves, their files carry P_UNSUPPORTED
+#     with the halogen-specific reasons; the real profiles — no reason.
+scen_h_stubs() {
+  local out
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_LIST"') || return 1
+  case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason flash)|$(profile_field qwen4-35b 4)"') || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|48" ] || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_unsupported_reason qwen4-35b') || return 1
+  printf '%s' "$out" | grep -q 'does not serve Qwen4-35B-A3B' || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_unsupported_reason inkling2-mini') || return 1
+  printf '%s' "$out" | grep -q '0.20.7-inkling-preview' || return 1
+}
+
 ADAPTER_FUNCS+=" halogen_scenarios"
 halogen_scenarios() {
   # on LCTL_HDBG=1 a failed scenario is re-run with an output tail (stderr)
@@ -455,4 +470,5 @@ halogen_scenarios() {
   if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — a reference not taken → WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h the agent-check happy — 25 chat POSTs (stage1 24 + stage2 1), the flash refs → PASS=4 WARN=0 FAIL=0 rc 0, the state file removed, the restore cache_n verdict"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi
   if scen_g3h_agent_fail; then ok "G3h the agent-check fail — cache_n=0 → a FAIL line, rc 1"; else bad "G3h agent-fail"; [ -n "$_d" ] && scen_g3h_agent_fail 2>&1 | tail -12 >&2; fi
+  if scen_h_stubs; then ok "H9: the stubs (fix:stub-gate) — qwen4-35b/inkling2-mini in PROFILE_LIST, resolved as themselves, P_UNSUPPORTED with the halogen reasons (no qwen4-35b checkpoint; the inkling preview tag), the real profile without a reason"; else bad "H9 stubs"; fi
 }

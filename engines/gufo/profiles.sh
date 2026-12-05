@@ -10,12 +10,15 @@
 # lib/profiles.sh lineage (AGENT-CONFIGS pp.3–4; a divergence
 # without a new window is forbidden).
 #
-# @typedef profile_id: '27b' | '27b-parallel' | 'flash'
+# @typedef profile_id: '27b' | '27b-parallel' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
 # @typedef weight_set: '27b' | 'flash'
 
-PROFILE_LIST="27b 27b-parallel flash"
+PROFILE_LIST="27b 27b-parallel flash qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=27b
 PROFILE_DEFAULT=27b
+# qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
+# listed for every engine (R1), refused by start/use/pull with the file's
+# reason (core profile_stub_gate) until the weight pins are wired.
 
 # Purpose: a profile's agent-check reference value — P_REF_<METRIC> from
 #   the profile file (metrics: session | followup | restore | docq). The
@@ -60,6 +63,7 @@ resolve_profile() {
     27b|27b-single|single)         echo 27b ;;
     27b-parallel|27b-multi|multi)  echo 27b-parallel ;;
     flash|flash-multi)             echo flash ;;
+    qwen4-35b|inkling2-mini)       echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
     *) return 1 ;;
   esac
 }

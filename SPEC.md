@@ -36,7 +36,9 @@ The command surface with the full flags and semantics is documented in
 [README.md](README.md#usage) — start/stop/pull/status/logs/doctor/models/
 agent-check/watch/bench/uninstall. The contract points here:
 
-- profiles are engine-agnostic names (`flash / 27b / 27b-parallel`); the
+- profiles are engine-agnostic names (`flash / 27b / 27b-parallel`) plus
+  the stub ids (`qwen4-35b / inkling2-mini`) listed by every adapter and
+  refused by the core stub gate until the adapter wires the weights; the
   model is an adapter detail;
 - `start` is exclusive (the foreign-engine off → bootstrap / a no-op
   "already running" on a matching render / a re-create on a canon or render
@@ -56,7 +58,9 @@ watchdog + the flock discipline (the lock reclaim), self-healing
 (`orphan_heal` via containers-storage, pod-infra validation, the honest
 off via an explicit podman stop), uninstall v2, the CONTAINERS_CONF scope
 of slirp4netns, the battery skeleton (faux substitutes, mutations over
-`# fix:<name>` markers).
+`# fix:<name>` markers), the stub-profile gate (`P_UNSUPPORTED` in an
+adapter profile file — start/use/pull refuse with the adapter's reason
+before any action, `--force` does not bypass; the listings mark the stub).
 
 ### R3 — the adapter (engines/<name>/, engine-specific — must stay its own)
 

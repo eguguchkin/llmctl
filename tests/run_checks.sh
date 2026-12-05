@@ -832,6 +832,56 @@ scen_n11b_gate_first() {
     && grep -qF 'LCTL_ENGINE=stub' "$LCTL_TEST_STACK/.env"
 }
 
+# N13 the stub profiles (fix:stub-gate): every adapter lists qwen4-35b /
+#     inkling2-mini in PROFILE_LIST, but the profile files carry
+#     P_UNSUPPORTED — start/use/pull refuse with the adapter's reason
+#     BEFORE any action (no §A-1 off of the active stack, no download),
+#     --force does NOT bypass (a stub is not a resource question), and the
+#     listings (doctor / models) show a STUB marker instead of "available".
+scen_n13_stub_gate() {
+  new_stack n13; fresh_log
+  rm -rf "$TMP/home"; mkdir -p "$TMP/home"
+  local tree="${LCTL_TREE:-$ROOT}"   # the mutation engine swaps the tree (LCTL_TREE)
+  rm -rf "$tree-run"; mkdir -p "$tree-run"
+  local run="$tree-run"
+  cp -a "$tree/lctl" "$tree/core" "$tree/engines" "$run/" || return 1
+  printf 'LCTL_ENGINE=hipfire\nLCTL_PROFILE=flash\nLCTL_PORT=11998\nLCTL_BIND=0.0.0.0\n' > "$LCTL_TEST_STACK/.env"
+  local lim="$TMP/limits-n13.conf"
+  limits_bytes tester 1318060032 > "$lim"
+  local out rc
+  # 1) start on the stub with the OWN stack active — the refusal BEFORE the §A phases
+  out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+    LCTL_DIR="$LCTL_TEST_STACK" LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
+    LCTL_FAUX_LINGER=1 \
+    LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+    bash "$run/lctl" start hipfire qwen4-35b --yes --force 2>&1); rc=$?
+  [ "$rc" != 0 ] \
+    && printf '%s' "$out" | grep -q 'is a stub' \
+    && printf '%s' "$out" | grep -q 'hipfire does not register Qwen4-35B-A3B' \
+    && printf '%s' "$out" | grep -q 'Runnable profiles:' \
+    && ! grep -q 'podman stop hipfire_hipfire_1' "$FAUXLOG" \
+    && grep -qF 'LCTL_ENGINE=hipfire' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=flash' "$LCTL_TEST_STACK/.env" \
+    || return 1
+  # 2) pull of a stub — the same refusal (there are no pins to prefetch)
+  out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+    LCTL_DIR="$LCTL_TEST_STACK" \
+    LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+    bash "$run/lctl" pull hipfire inkling2-mini 2>&1); rc=$?
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'is a stub' || return 1
+  # 3) the listings: doctor / models show the STUB marker, not "available"
+  out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+    LCTL_DIR="$LCTL_TEST_STACK" \
+    LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+    bash "$run/lctl" doctor 2>&1)
+  printf '%s' "$out" | grep -q 'qwen4-35b: STUB' || return 1
+  out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+    LCTL_DIR="$LCTL_TEST_STACK" \
+    LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+    bash "$run/lctl" models 2>&1)
+  printf '%s' "$out" | grep -q 'inkling2-mini → STUB'
+}
+
 # N12 a port conflict via start (§A-2): a faux ss (LCTL_FAUX_SS_LISTEN=1)
 #     shows a foreign listener on PORT → the bootstrap phase dies with a
 #     hint BEFORE the first up; without a listener — the pipeline goes
@@ -1496,6 +1546,7 @@ check_mutation "memlock-gate" "$(mutant_marker memlock-gate memlock-gate)" scen_
 check_mutation "compose-rerender" "$(mutant_marker compose-rerender compose-rerender)" scen_k2_rerender
 check_mutation "render-converge" "$(mutant_marker render-converge render-converge)" scen_s2a_render_converge
 check_mutation "no-recreate"     "$(mutant_marker no-recreate no-recreate)"     scen_s2b_no_recreate
+check_mutation "stub-gate"       "$(mutant_marker stub-gate stub-gate)"         scen_n13_stub_gate
 check_mutation "autostart-heal"  "$(mutant_marker autostart-heal autostart-heal)" scen_s2_autostart_heal
 check_mutation "in-pod" "$(mutant_sed in-pod engines/gufo/adapter.sh '/# fix:in-pod/d')" scen_g19_inpod
 # the W2 mutation: a cut of the hipfire panel's health-parser json.loads
@@ -1617,6 +1668,7 @@ if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatc
 if scen_n11_switch; then ok "N11: the §A-1 switch — a start with another one active = an honest off stub (its container) BEFORE the first up, the canon rewritten to hipfire"; else bad "N11 switch"; fi
 if scen_n11b_gate_first; then ok "N11b: the target validation BEFORE the §A-1 off (fix:gate-before-off) — an unknown profile with the stub active refuses without off-ing (no podman stop, the stub canon intact)"; else bad "N11b gate-first"; fi
 if scen_n12_port_conflict; then ok "N12: a foreign listener on the port → the start's bootstrap phase dies with a hint before the first up; a free port — the pipeline goes"; else bad "N12 port conflict"; fi
+if scen_n13_stub_gate; then ok "N13: the stub profiles (fix:stub-gate) — start/use/pull of qwen4-35b/inkling2-mini refuse with the adapter's reason BEFORE any action (--force does not bypass), doctor/models show the STUB marker"; else bad "N13 stub gate"; fi
 if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — the write_env hipfire flash: HIPFIRE_MODEL in .env == LCTL_MODEL == the profile's registry model (not the compose default)"; else bad "N13 env-model"; fi
 
 echo "== 10. the layout mutations + the negative test of the bash -n fix"
@@ -1851,9 +1903,9 @@ scen_b_model_hook() {
   [ "$rc" = 0 ] || return 1
   grep -q 'qwen3.8-27b-IQ4_XS-pure' "$TMP/bench-body.log" || return 1   # the name from load_completed
   ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # NOT a gguf name (LCTL_MODEL)
-  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
-  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1
-  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.37-27b.md" || return 1   # a full gufo run (the T1 class)
+  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1
+  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1
+  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1   # a full gufo run (the T1 class)
   ! grep -q 'bench_run:' <<<"$out" || return 1
 }
 
@@ -1954,7 +2006,7 @@ if scen_b_gate_dead; then ok "B1: a health failure → die \"stack not up…\", 
 if scen_b_gate_loading; then ok "B1: loading_model → die \"the model is still loading\" (WITHOUT waiting — the bench does not hang silently)"; else bad "B1 the loading gate"; fi
 if scen_b_e2e_overwrite; then ok "B2: an e2e on the faux — the hipfire-0.4.8-27b.md report (+ a .json snapshot + a bench/MATRIX.md with the combination), the header/4 sections/extras/no-host hygiene, the model=canon, a repeated run OVERWRITES"; else bad "B2 e2e+overwrite"; fi
 if scen_b_md5_warn; then ok "B3: a broken fixture (a tree copy) → a WARN \"comparability is in question\", the run reached the report"; else bad "B3 the md5 gate"; fi
-if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.37-27b.md report"; else bad "B3 the gufo bench hooks"; fi
+if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.40-27b.md report"; else bad "B3 the gufo bench hooks"; fi
 if scen_b_version_guard; then ok "B3: an ENGINE_VERSION outside ^[A-Za-z0-9._-]+$ → a die (the version goes into the report name)"; else bad "B3 the version guard"; fi
 if scen_b_deadline; then ok "B4: LCTL_BENCH_MAX_S=0 → rc 0, a report with \"RUN CUT OFF\", the sections \"not run\", no measurements"; else bad "B4 deadline"; fi
 if scen_b_golden_snapshot; then ok "B5: the bench_report.py golden snapshot — byte-for-byte (the date from env — the determinism)"; else bad "B5 the golden snapshot"; fi

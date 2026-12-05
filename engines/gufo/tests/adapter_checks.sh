@@ -177,7 +177,7 @@ scen_g1_compose() {
   local y="$LCTL_TEST_STACK/compose.yml" c="$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir 27b-parallel; write_env 27b-parallel "$(profile_field 27b-parallel 1)"; write_stack_files' >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$y" || return 1
-  grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:0.37' "$y" || return 1
+  grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:0.40' "$y" || return 1
   grep -q '^    logging:$' "$y" && grep -q '^      driver: journald' "$y" || return 1   # fix:log-pin (EXP-018/F48)
   grep -q '      - /dev/kfd' "$y" && grep -q '      - /dev/dri' "$y" || return 1
   grep -q '      - keep-groups' "$y" || return 1
@@ -684,6 +684,22 @@ scen_g2_route_cache() {
 }
 
 # the section registration (the runner calls by the ADAPTER_FUNCS list)
+# G21 the stub profiles (fix:stub-gate, the adapter side): the stubs are in
+#     PROFILE_LIST, resolve to themselves, and their files carry
+#     P_UNSUPPORTED (the core gate's data) + a numeric RAM field; the real
+#     profiles carry no reason.
+scen_g_stubs() {
+  local out
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_LIST"') || return 1
+  case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|40" ] || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason qwen4-35b') || return 1
+  printf '%s' "$out" | grep -q 'not wired in llmctl yet' || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
+  printf '%s' "$out" | grep -q 'since gufo 0.37' || return 1
+}
+
 ADAPTER_FUNCS+=" gufo_scenarios"
 
 gufo_scenarios() {
@@ -712,5 +728,6 @@ gufo_scenarios() {
   if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 104/104 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch via the real dispatcher — exec python ENGINE_WATCH_TUI (engine_watch_env → the frame PYTHONPATH, LCTL_WATCH_ENGINE from the core), the stream rc 0"; else bad "W1 watch dispatcher"; fi
   if scen_g19_inpod; then ok "fix-r1: the adapter compose global — gufo: '--in-pod false' BEFORE -f on up/stop/down; hipfire: a call without the flag (EXP-002: the pod wrapper × --userns are incompatible)"; else bad "fix-r1 in-pod"; fi
+  if scen_g_stubs; then ok "G21: the stubs (fix:stub-gate) — qwen4-35b/inkling2-mini in PROFILE_LIST, resolved as themselves, P_UNSUPPORTED in the files (a numeric RAM field), the real profile without a reason"; else bad "G21 stubs"; fi
   if scen_g_bench_hooks; then ok "G20: the bench hooks (stage 7) — engine_bench_model the name from load_completed (including one with spaces), an empty route → die; engine_bench_extras the gen_avg 20.0 (the W3.2 uptime seam, the -t capture in the journal) + tau 12 + the route_spec from the log"; else bad "G20 bench hooks"; fi
 }
