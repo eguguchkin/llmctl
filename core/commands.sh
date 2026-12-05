@@ -69,8 +69,9 @@ core_smoke_vision_gate() {
 #   LCTL_SMOKE_RETRY_S pause, default 15 — a cold core warm-up).
 #   reasoning_effort — the ENGINE_SMOKE_REASONING global (default "off" —
 #   a unified reasoning contract; an engine with a different value dialect
-#   sets its own adapter global), smoke is cheaper and without thinking
-#   tails.
+#   sets its own adapter global). Budgets 300: a thinking model (inkling2)
+#   writes a short thought even at effort off — the budget must fit
+#   thought+answer; the engines without thinking stop at EOS.
 #
 # Side effects: up to 12 http generation requests (6 × the single retry);
 #   curl/python3 subprocesses (core/py/smoke_resp.py); the retry
@@ -94,7 +95,7 @@ core_smoke() {
     "What is 2+2? Answer with a single number."
   do
     n=$((n + 1))
-    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"$(json_escape "$p")\"}],\"max_tokens\":200,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
+    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"$(json_escape "$p")\"}],\"max_tokens\":300,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
     try=0
     while :; do
       try=$((try + 1))
@@ -109,7 +110,7 @@ core_smoke() {
     done
   done
   log "smoke: stream (agent mode)"
-  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"Answer exactly: ok\"}],\"max_tokens\":50,\"stream\":true,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
+  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"Answer exactly: ok\"}],\"max_tokens\":300,\"stream\":true,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
   try=0
   while :; do
     try=$((try + 1))
@@ -123,7 +124,7 @@ core_smoke() {
     sleep "${LCTL_SMOKE_RETRY_S:-15}"
   done
   log "smoke: tools (agent shape)"
-  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"What time is it? Use the get_time tool.\"}],\"max_tokens\":50,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"description\":\"Current time\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}]}"
+  req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":\"What time is it? Use the get_time tool.\"}],\"max_tokens\":300,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\",\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"description\":\"Current time\",\"parameters\":{\"type\":\"object\",\"properties\":{}}}}]}"
   try=0
   while :; do
     try=$((try + 1))
@@ -143,7 +144,7 @@ core_smoke() {
   #   a one-word answer is enough).
   if core_smoke_vision_gate "$model" "$vision"; then
     log "smoke: vision (image request)"
-    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What is in the picture? Answer with one word.\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/jpeg;base64,$(base64 -w0 "$CORE_TPL/smoke_dog.jpg")\"}}]}],\"max_tokens\":40,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
+    req="{\"model\":\"$(json_escape "$model")\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What is in the picture? Answer with one word.\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/jpeg;base64,$(base64 -w0 "$CORE_TPL/smoke_dog.jpg")\"}}]}],\"max_tokens\":300,\"reasoning_effort\":\"${ENGINE_SMOKE_REASONING:-off}\"}"
     try=0
     while :; do
       try=$((try + 1))
