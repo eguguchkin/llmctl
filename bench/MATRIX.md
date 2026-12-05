@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28; 2026-12-05 (gufo 0.40, runs=3: FAEX — все три профиля; evo — 27b/27b-parallel, файлы с суффиксом -evo)
+- snapshot dates: 2026-11-28; 2026-12-05 (gufo 0.40, runs=3: FAEX — все три профиля, flash вечером повторён на DFlash2-драфтере (#1550) после смены драфтера MTP→DFlash2; evo — 27b/27b-parallel, файлы с суффиксом -evo)
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -26,7 +26,7 @@
 
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
-| gufo 0.40 FAEX | 95.19 | 49.52 | 8.84 | 15.33 → 1 766 tok/s | 61.15 | 94.30 |
+| gufo 0.40 FAEX | 115.43 | 53.12 | 8.80 | 15.05 → 1 799 tok/s | 68.47 | 108.46 |
 | halogen 0.21.0 | 112.99 | 67.52 | 6.77 | 12.18 → 2 061 tok/s | 86.44 | 118.95 |
 | hipfire 0.4.8 | 75.91 | 45.41 | 13.43 | 15.19 → 1 652 tok/s | 53.80 | 56.86 |
 
