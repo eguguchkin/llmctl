@@ -178,8 +178,9 @@ gufo_probe() {
 #   sessions — the LCTL_SESSIONS env (OQ-1) or the table's field 6.
 #
 # @param 1: string   # the canonical profile id
-# @returns integer  # 0 — the context resolved and the compose rendered; die
-#   on a full ladder failure
+# @returns integer  # 0 — the context resolved and the compose rendered;
+#   1 — a full ladder failure (rc, not death: the caller's recreate +
+#   wait_health fail rolls the switch back per cmd_use)
 engine_apply_profile() {
   local prof="$1" sessions ladder ctx healthy=0
   sessions="${LCTL_SESSIONS:-$(profile_field "$prof" 6)}"
@@ -189,7 +190,7 @@ engine_apply_profile() {
   [ -n "$ROUTE_SPEC" ] && healthy=1
   if [ "$healthy" = 0 ] && [ -n "$ladder" ] && [ "$ladder" != "-" ] && [ -z "$ctx" ]; then
     log "gufo: no pair canon ($prof × $sessions) — probing the ladder: $ladder"
-    gufo_probe "$prof" "$sessions" "$ladder" || return 1
+    ( gufo_probe "$prof" "$sessions" "$ladder" ) || return 1   # the subshell turns the probe's die into rc 1 (the contract: not death)
     ctx=$(gufo_canon_context "$prof")
   elif [ -n "$ctx" ]; then
     log "gufo: the pair canon ($prof × $sessions): context $ctx — probe skipped"

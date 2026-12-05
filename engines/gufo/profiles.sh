@@ -63,7 +63,7 @@ resolve_profile() {
     27b|27b-single|single)         echo 27b ;;
     27b-parallel|27b-multi|multi)  echo 27b-parallel ;;
     flash|flash-multi)             echo flash ;;
-    qwen4-35b|inkling2-mini)       echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
+    qwen4-35b|inkling2-mini)       echo "$1" ;;   # pass-through: the qwen4-35b profile and the inkling2-mini stub resolve by name
     *) return 1 ;;
   esac
 }

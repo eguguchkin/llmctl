@@ -15,7 +15,15 @@
 # excluded by the «SPEC §5 ban» — deliberately lifted when the vision was
 # enabled (the pins from live machines).
 #
-# @typedef weight_set: '27b' | 'flash'
+# qwen4-35b — unsloth UD-Q4_K_XL (two shards) + the BF16 mmproj; the MTP
+# head is built into the weights (blk.40), so no draft file is pinned and
+# the profile runs --speculative mtp with no --mtp-model. The set id is
+# 'qwen4_35b' (a bash-variable suffix; the profile id keeps the hyphen).
+set_qwen4_35b="Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf|24719106144|c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf|main
+Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|11520258240|419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|main
+mmproj-BF16.gguf|902822144|db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/mmproj-BF16.gguf|mmproj"
+
+# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b'
 
 set_27b="qwen3.8-27b-IQ4_XS-pure.gguf|14534384640|ea5a3c45d407f9b9e5d2c0d647f0ea600f486f6b86b92b56d0823ba073dae675|https://huggingface.co/jpetrina/Qwen3.8-27B-IQ4_XS-pure-GGUF/resolve/main/qwen3.8-27b-IQ4_XS-pure.gguf|main
 Qwen3.8-27B-DFlash2-Q4_K_M.gguf|1143006816|1a25c56858e1ebe93f2718ac1d49d1151f9323325c1bbfd6209370f4db131ebd|https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF/resolve/2d9571f8ce46e151f61c6499c99dee6079e1d610/Qwen3.8-27B-DFlash2-Q4_K_M.gguf|draft
@@ -173,15 +181,16 @@ download_file() {
 # @returns integer   # 0 — the file in place (or fetched with sha OK); else
 #   download_file's rc (space/network/sha); an unknown name — die
 engine_pull_model() {
-  local f="$1" set_name pf size sha url role found=""
-  for set_name in 27b flash; do
-    while IFS='|' read -r pf size sha url role; do
-      if [ "$pf" = "$f" ]; then found=1; break 2; fi
-    done < <(weights_for "$set_name") || true
-  done
-  [ -n "$found" ] || die "engine_pull_model: file '$f' not found in the gufo pin tables"
-  log "pulling model $f (set $set_name)"
-  download_file "$url" "$MODELS_DIR/$f" "$size" "$sha"
+  local f="$1" prof="$2" set_name pf size sha url role
+  set_name=$(engine_model_set "$prof") || die "engine_pull_model: no weight set for profile '$prof'"
+  while IFS='|' read -r pf size sha url role; do
+    if [ "$pf" = "$f" ]; then
+      log "pulling model $f (set $set_name)"
+      download_file "$url" "$MODELS_DIR/$f" "$size" "$sha"
+      return
+    fi
+  done < <(weights_for "$set_name")
+  die "engine_pull_model: file '$f' not found in the $set_name set"
 }
 
  # Purpose: an honest set inventory — line by line "file | size-pin B |

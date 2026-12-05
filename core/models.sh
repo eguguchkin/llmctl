@@ -2,6 +2,7 @@
 # ── pulling models: registry-driven mechanics (core) ─────────────────────────
 # The module reads IMAGE (dispatcher); delivering a single tag is the adapter
 # hook engine_pull_model (mount path and pull command are engine dialect,
+# the hook takes (tag, profile) — the profile scopes the pin-table search)
 # contract §2.3). Profile data comes from profile_field (core/profiles.sh,
 # registry format — core contract). Called from commands.sh (bootstrap / use
 # / cmd_pull).
@@ -29,8 +30,8 @@ pull_profile_models() {
   local prof="$1" tag draft
   podman image exists "$IMAGE" || podman pull "$IMAGE" >/dev/null || podman pull "$IMAGE"
   for tag in $(profile_field "$prof" 2); do
-    engine_pull_model "$tag"
+    engine_pull_model "$tag" "$prof"
   done
   draft=$(profile_field "$prof" 3)
-  [ "$draft" != "-" ] && [ -n "$draft" ] && engine_pull_model "$draft" || true
+  [ "$draft" != "-" ] && [ -n "$draft" ] && engine_pull_model "$draft" "$prof" || true
 }

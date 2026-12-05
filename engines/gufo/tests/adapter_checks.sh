@@ -68,7 +68,11 @@ scen_g0_registry() {
   # catches a pin carry typo); with mmproj+dflash2-draft = 112 604 322 426; the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
   [ "$out" = "111334654778|112604322426|16608537888" ] || return 1
-  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
+  # qwen4_35b: 2 shards + mmproj = 37 142 186 528 B; the serve line — mtp with
+  #     no --mtp-model (the head is built into the weights), 4 sessions
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative mtp|mtp-model")"') || return 1
+  [ "$out" = "37142186528|1" ] || return 1
   return 0
 }
 
@@ -99,10 +103,10 @@ scen_g0_pins_download() {
   # engine_pull_model: a pin by name — a pin-sized file already in place →
   # a SKIP; an unknown name → die
   fresh_log
-  out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model Qwen3.8-27B-DFlash2-Q4_K_M.gguf' 2>&1); rc=$?
+  out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model Qwen3.8-27B-DFlash2-Q4_K_M.gguf 27b' 2>&1); rc=$?
   [ "$rc" = 1 ] && grep -q 'low disk' <<<"$out" || return 1   # 1.1 GB > the tmpfs fixture's room — the pre-flight fired (the pin resolved)
-  out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model net-takogo.gguf' 2>&1); rc=$?
-  [ "$rc" = 1 ] && grep -q 'not found in the gufo pin tables' <<<"$out" || return 1
+  out=$(LCTL_TEST_ENGINE=gufo MODELS_DIR="$d" hf 'engine_pull_model net-takogo.gguf 27b' 2>&1); rc=$?
+  [ "$rc" = 1 ] && grep -q 'not found in the 27b set' <<<"$out" || return 1
   return 0
 }
 
@@ -694,7 +698,7 @@ scen_g_stubs() {
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
   [ "$out" = "qwen4-35b/inkling2-mini/|40" ] || return 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason qwen4-35b') || return 1
-  printf '%s' "$out" | grep -q 'not wired in llmctl yet' || return 1
+  [ -z "$out" ] || return 1   # qwen4-35b is a real profile now — no reason
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
   printf '%s' "$out" | grep -q 'since gufo 0.37' || return 1
 }

@@ -46,7 +46,7 @@ ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch.py"   # (the W1 wave) the watch python p
 #
 # @param 1: string       # the profile id (unknown → the 27b set)
 # @stdout '27b' | 'flash' # the set subdir name under $MODELS_BASE
-engine_model_set() { case "$1" in flash) echo flash ;; *) echo 27b ;; esac; }
+engine_model_set() { case "$1" in flash) echo flash ;; qwen4-35b) echo qwen4_35b ;; *) echo 27b ;; esac; }
 
 # Purpose: the env add-on for cmd_watch (the core execs ENGINE_WATCH_TUI):
 #   the gufo python panels import the core/py/watch frame — its
