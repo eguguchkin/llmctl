@@ -34,7 +34,7 @@
 
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
-| gufo 0.40 evo | 111.61 | 66.70 | 22.27 | - | 97.08 | 108.82 |
+| gufo 0.40 evo | 108.13 | 66.98 | 20.22 | 17.01 → 1 591 tok/s | 96.20 | 117.77 |
 
 ## profile qwen4-35b
 
