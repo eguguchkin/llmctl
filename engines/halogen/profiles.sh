@@ -10,15 +10,16 @@
 # the profile file itself.
 #
 # @typedef profile_id: 'flash' | '27b' | '27b-parallel' | 'qwen4-35b' | 'inkling2-mini'
-# @typedef weight_set: 'halogen_flash' | 'halogen_27b'
+# @typedef weight_set: 'halogen_flash' | 'halogen_27b' | 'halogen_qwen4_35b'
 
 PROFILE_LIST="flash 27b 27b-parallel qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=flash
 PROFILE_DEFAULT=flash
-# qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
+# inkling2-mini — the only STUB left (P_UNSUPPORTED in its profile file):
 # listed for every engine (R1), refused by start/use/pull (core
-# profile_stub_gate). For halogen the inkling refusal is permanent until a
-# separate-image preview is wired; qwen4-35b has no halogen checkpoint.
+# profile_stub_gate); the refusal is permanent until a separate-image
+# preview is wired. qwen4-35b became a real profile on 2026-12-08 (the
+# halogen-qwen4-35b set, the 0.22.0+ checkpoint line).
 
 # Purpose: a profile's agent-check reference value — P_REF_<METRIC> from
 #   the profile file (metrics: session | followup | restore | docq). A 1:1

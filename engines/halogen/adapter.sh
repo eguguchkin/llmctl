@@ -57,6 +57,7 @@ HALOGEN_MODEL_CANON="qwen3.8-flash-next"
 engine_model_set() {
   case "$1" in
     27b|27b-parallel) echo halogen_27b ;;
+    qwen4-35b)        echo halogen_qwen4_35b ;;
     *)   echo halogen_flash ;;
   esac
 }

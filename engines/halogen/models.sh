@@ -15,6 +15,7 @@
 #   + tokenizer/ 6 files ~25.9M.
 #   shortcut: the upstream ht43 checkpoint (53.7 GiB, coarser expert
 #   quantization) is deliberately NOT pinned — v2 is the upstream default
+
 #   and our memory is not constrained (2026-11-29, D-06 closed); revisit
 #   only if an 8 GiB memory squeeze ever matters.
 # The halogen-27b set (halogen-qwen3.8-27b-ht4, the 0.21.0+ checkpoint —
@@ -27,7 +28,29 @@
 # We do NOT set HALOGEN_DOWNLOAD (the container has no outbound): the
 # delivery — download_file (curl -C - + a sha-verify), identical to gufo.
 #
-# @typedef weight_set: 'halogen_flash' | 'halogen_27b'
+# @typedef weight_set: 'halogen_flash' | 'halogen_27b' | 'halogen_qwen4_35b'
+#
+# The halogen-qwen4-35b set (peonist-ai/halogen-qwen4-35b-a3b-ht4 — the
+# 0.22.0+ checkpoint line, the server picks the qwen4 engine from the
+# checkpoint): ht4.hgn 18.4G + ngram.hgn 20.5G (the lookup table the model
+# reads at layer 1) + drafter-v1.hgn 56M (the draft head) + vision.hgn
+# 0.89G (the tower, 0.22.2+ — HALOGEN_VISION_TOWER=1 when on disk) +
+# tokenizer/ 6 files ~24M (Qwen4's OWN tokenizer — not Flash-Next's, the
+# docs are explicit; tokenizer.json is LFS in this repo — the pin is the
+# blob's sha256). The LFS pins from the HF API blobs 2026-12-08; the
+# small tokenizer files by sha256sum over resolve/main 2026-12-08.
+# Total 39.9 GB. Needs halogen 0.22.0+ on the image pin.
+
+set_halogen_qwen4_35b="qwen4-35b-a3b-ht4.hgn|18395858880|77fe2562e9003e52ec0029a947a90f110a2f6f758ff49c0d8d30be1b2827bab4|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-ht4.hgn|main
+qwen4-35b-a3b-ht4-ngram.hgn|20480459136|a26a3cbd62b7fcf0c2a0ce612c73485d309ba390118e48eee01bdc6549f84ec0|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-ht4-ngram.hgn|ngram
+qwen4-35b-a3b-drafter-v1.hgn|55716032|d599ff0012f21ab9bb04b54cc30a82a6101034f0e8e7c8977dc15b03206e0d40|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-drafter-v1.hgn|draft
+qwen4-35b-a3b-vision.hgn|893196800|25891f2862587630a4ff259676589ecbad9d6678ca11c231860dcb9157cd5101|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-vision.hgn|mmproj
+tokenizer/chat_template.jinja|11897|33d8fe1cbc49b3320af4afe54b00b9cb14dbf26745e2284fa601bbf46eb958e0|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/chat_template.jinja|tokenizer
+tokenizer/generation_config.json|201|fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/generation_config.json|tokenizer
+tokenizer/merges.txt|3600846|c816d8f77053cf52c4e3f7eca130460b3f6cc72c1eac31bb0251db38a86a75dd|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/merges.txt|tokenizer
+tokenizer/tokenizer.json|13305274|acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/tokenizer.json|tokenizer
+tokenizer/tokenizer_config.json|8645|316eca8075beddb07a7b31357de252d0a208b9e550d44ec723459e46c8dafda9|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/tokenizer_config.json|tokenizer
+tokenizer/vocab.json|6970804|af00aa80af1c7596b813f6f4123ffc70791aeafcf903f66dc5506cf8d93b7b42|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/vocab.json|tokenizer"
 
 set_halogen_27b="qwen38-27b-ht4.hgn|13786218048|cd2570dc985174ecbea82b65b2ed5c3125d56512fdf88ddd43f7b17c37cd5eff|https://huggingface.co/peonist-ai/halogen-qwen3.8-27b-ht4/resolve/main/qwen38-27b-ht4.hgn|main
 qwen38-27b-vision.hgn|921514496|869fa7d2347c67f2a74a7cbb18fe271e73e4d8e359ced8e2548397343f001829|https://huggingface.co/peonist-ai/halogen-qwen3.8-27b-ht4/resolve/main/qwen38-27b-vision.hgn|mmproj
@@ -188,7 +211,7 @@ engine_pull_model() {
   # `lctl pull halogen 27b` while flash is active): the canon set first,
   # then the rest; the file names do not intersect between the sets (one
   # tokenizer — the same bytes)
-  for try in "$set_name" halogen_flash halogen_27b; do
+  for try in "$set_name" halogen_flash halogen_27b halogen_qwen4_35b; do
     [ -n "$found" ] && break
     while IFS='|' read -r pf size sha url role; do
       if [ "$pf" = "$f" ]; then found=1; break; fi
