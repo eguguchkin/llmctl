@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28; 2026-12-05/06 (evo: qwen4-35b — канон 300000×4, inkling2-mini — 2×262144, окна 12-05/06; FAEX: 27b/27b-parallel/flash; evo-строки 27b вставлены вручную — их json-ы проиграли ключ даты)
+- snapshot dates: 2026-11-28; 2026-12-05/06; 2026-12-07 (evo: qwen4-35b — канон 300000×4, inkling2-mini — 2×262144, окна 12-05/06; FAEX: 27b/27b-parallel/flash — flash обновлён до halogen 0.22.3, 12-07; evo-строки 27b вставлены вручную — их json-ы проиграли ключ даты)
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -27,7 +27,7 @@
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
 | gufo 0.40 FAEX | 115.43 | 53.12 | 8.80 | 15.05 → 1 799 tok/s | 68.47 | 108.46 |
-| halogen 0.21.0 | 112.99 | 67.52 | 6.77 | 12.18 → 2 061 tok/s | 86.44 | 118.95 |
+| halogen 0.22.3 | 126.14 | 67.13 | 7.40 | 12.97 → 2 087 tok/s | 82.18 | 117.83 |
 | hipfire 0.4.8 | 75.91 | 45.41 | 13.43 | 15.19 → 1 652 tok/s | 53.80 | 56.86 |
 
 ## profile inkling2-mini
@@ -48,4 +48,3 @@
 - multi-slot profiles do not beat the solo profiles at parallel-2 — the multi-slot win appears at parallel-4
 - engines that emit no reuse marker ("-") are still measured honestly — the nonce guarantees the miss without the marker; a "live" on turn 2 additionally confirms the live cache
 - prefill: s → tok/s = prompt_tokens/wall of turn 1 (a guaranteed cache miss); the methodology and the cache trap — bench/README.md
-
