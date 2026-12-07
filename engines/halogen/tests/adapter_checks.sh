@@ -105,6 +105,19 @@ scen_h2_pins_download() {
     hf 'engine_pull_model tokenizer/chat_template.jinja' 2>&1); rc=$?
   [ "$rc" = 0 ] && grep -qF 'PASS: chat_template.jinja (sha OK)' <<<"$out" \
     && cmp -s "$LCTL_TEST_STACK/.data/halogen/models/halogen_flash/tokenizer/chat_template.jinja" "$ROOT/engines/halogen/tests/fixtures/tokenizer_chat_template.jinja" || return 1
+  # the cross-profile pull (fix:pull-set-resolution, 12-08): the ACTIVE
+  #   profile is flash, the MODELS_DIR basename is halogen_qwen4_35b → the
+  #   tokenizer file resolves over the QWEN4 table (its own bytes), not the
+  #   flash one: the qwen4 generation_config.json is 201 B (flash's is 202)
+  #   — the mirror fixture (the qwen4 bytes) passes only against the qwen4
+  #   pin; the file lands in the qwen4 set dir, not the flash one
+  rm -rf "$LCTL_TEST_STACK/.data/halogen/models/halogen_qwen4_35b" "$d/mirror2"; mkdir -p "$d/mirror2"
+  cp "$ROOT/engines/halogen/tests/fixtures/tokenizer_generation_config_q4.json" "$d/mirror2/generation_config.json"
+  out=$(LCTL_TEST_ENGINE=halogen LCTL_MIRROR_BASE="file://$d/mirror2" \
+    hf 'set_models_dir qwen4-35b; engine_pull_model tokenizer/generation_config.json' 2>&1); rc=$?
+  [ "$rc" = 0 ] && grep -qF 'PASS: generation_config.json (sha OK)' <<<"$out" \
+    && cmp -s "$LCTL_TEST_STACK/.data/halogen/models/halogen_qwen4_35b/tokenizer/generation_config.json" "$ROOT/engines/halogen/tests/fixtures/tokenizer_generation_config_q4.json" \
+    && [ ! -e "$LCTL_TEST_STACK/.data/halogen/models/halogen_flash/tokenizer/generation_config.json" ] || return 1
   # the 51.2G pin (ngram) — the pre-flight "low disk" BEFORE the traffic
   # (the pin resolved; curl was not called: the TMP disk is always < 51G)
   fresh_log
@@ -457,7 +470,7 @@ halogen_scenarios() {
   # on LCTL_HDBG=1 a failed scenario is re-run with an output tail (stderr)
   local _d=${LCTL_HDBG:-}
   if scen_h1_registry; then ok "H1: the halogen registry — the flash+27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/27b model_id_canon), the image pin = 0.22.3"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
-  if scen_h2_pins_download; then ok "H2: the delivery — file:// PASS sha, a SKIP by size, the tokenizer/ dirname by the pre-flight, a SHA-MISMATCH with removal, a pull by name (unknown → die)"; else bad "H2 delivery"; [ -n "$_d" ] && scen_h2_pins_download 2>&1 | tail -15 >&2; fi
+  if scen_h2_pins_download; then ok "H2: the delivery — file:// PASS sha, a SKIP by size, the tokenizer/ dirname by the pre-flight, a SHA-MISMATCH with removal, a pull by name (unknown → die), a cross-profile pull (fix:pull-set-resolution — the MODELS_DIR set wins over cur_profile: the qwen4 tokenizer is not the flash bytes)"; else bad "H2 delivery"; [ -n "$_d" ] && scen_h2_pins_download 2>&1 | tail -15 >&2; fi
   if scen_h3_compose; then ok "H3: the compose golden — name: halogen, the journald log pin (fix:log-pin), the env literals (CHECKPOINT/MODEL_ID/KV_SLOTS), the port 11435:11435, /models:ro, vision off→empty/on→\"1\" (a file on disk), the determinism, a target directory (stage 8)"; else bad "H3 compose render"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
   if scen_h4_env; then ok "H4: the env render — the LCTL_* canon + the HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi
   if scen_h5_health; then ok "H5: the health dialect — engine_health_ok (an empty body = a refusal), the route info from /health+/v1/models+/slots (the version/slots/ctx/vision/modalities), no answer → a warn, hline+JSON"; else bad "H5 health"; [ -n "$_d" ] && scen_h5_health 2>&1 | tail -25 >&2; fi

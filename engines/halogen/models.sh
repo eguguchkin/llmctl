@@ -192,11 +192,11 @@ download_file() {
 }
 
 # Purpose: the engine_pull_model hook (contract §2.3) — fetch one file by
-#   its pin: resolve the filename over the halogen-flash table, deliver via
-#   download_file into $MODELS_DIR (the set's mount dir; cmd_pull sets it
-#   with an env prefix). Idempotent: a pin-sized file in place → SKIP
-#   without the network. Slash paths (tokenizer/…) are fine: download_file's
-#   pre-flight creates the dirname.
+#   its pin: resolve the filename over the pin tables, deliver via
+#   download_file into $MODELS_DIR (the set's mount dir; cmd_pull and
+#   set_models_dir point it at the profile's set). Idempotent: a pin-sized
+#   file in place → SKIP without the network. Slash paths (tokenizer/…)
+#   are fine: download_file's pre-flight creates the dirname.
 #
 # Side effects: files in $MODELS_DIR (.part/dest), the network when
 #   downloading; log/echo lines to stdout, warns to stderr.
@@ -206,11 +206,15 @@ download_file() {
 #   download_file's rc; an unknown name — die
 engine_pull_model() {
   local f="$1" set_name pf size sha url role found="" try
-  set_name=$(engine_model_set "$(cur_profile)" 2>/dev/null) || set_name=halogen-flash
-  # the file may live in another halogen set (a cross-profile pull:
-  # `lctl pull halogen 27b` while flash is active): the canon set first,
-  # then the rest; the file names do not intersect between the sets (one
-  # tokenizer — the same bytes)
+  # the target set = the MODELS_DIR basename (cmd_pull / set_models_dir
+  # derive it from engine_model_set of the profile being served). The
+  # cur_profile fallback lies for a cross-profile pull: the qwen4
+  # tokenizer intersected the flash table by NAME and pulled the foreign
+  # bytes (12-08) — the sets share file names, not bytes ("one tokenizer —
+  # the same bytes" died with the qwen4 set). MODELS_DIR wins; cur_profile
+  # is the last resort for a MODELS_DIR-less caller.
+  set_name=$(basename "${MODELS_DIR:-}")
+  case "$set_name" in halogen_*) ;; *) set_name=$(engine_model_set "$(cur_profile)" 2>/dev/null) || set_name=halogen_flash ;; esac
   for try in "$set_name" halogen_flash halogen_27b halogen_qwen4_35b; do
     [ -n "$found" ] && break
     while IFS='|' read -r pf size sha url role; do
