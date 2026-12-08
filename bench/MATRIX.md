@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28, 2026-12-05, 2026-12-06, 2026-12-07, 2026-12-08
+- snapshot dates: 2026-11-28, 2026-12-05, 2026-12-06, 2026-12-08
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -17,7 +17,7 @@
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 72.87 | 27.90 | - | - | 50.64 → 535 tok/s | 1.36 | 36.18 | 46.66 |
-| halogen 0.22.3 | 78.08 | 31.13 | - | - | 49.93 → 542 tok/s | 1.48 | 43.17 | 59.60 |
+| halogen 0.22.3 | 78.91 | 31.22 | 15.03 | 8.15 | 50.26 → 539 tok/s | 1.47 | 42.78 | 59.75 |
 | hipfire 0.4.8 | 92.86 | 15.41 | - | - | 34.55 → 726 tok/s | 3.00 | 20.02 | 26.32 |
 
 ## profile flash
@@ -25,7 +25,7 @@
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 115.43 | 53.12 | - | - | 15.05 → 1 799 tok/s | 0.82 | 68.47 | 108.46 |
-| halogen 0.22.3 | 126.14 | 67.13 | - | - | 12.97 → 2 087 tok/s | 0.32 | 82.18 | 117.83 |
+| halogen 0.22.3 | 125.31 | 66.53 | 7.37 | 5.04 | 12.99 → 2 084 tok/s | 0.33 | 81.62 | 113.30 |
 | hipfire 0.4.8 | 75.91 | 45.41 | - | - | 15.19 → 1 652 tok/s | 1.24 | 53.80 | 56.86 |
 
 ## profile inkling2-mini
@@ -39,7 +39,7 @@
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 103.71 | 77.67 | - | - | 11.29 → 2 399 tok/s | 0.55 | 97.55 | 152.24 |
-| halogen 0.22.3 | 166.11 | 110.74 | - | - | 10.02 → 2 704 tok/s | 0.51 | 136.03 | 193.46 |
+| halogen 0.22.3 | 166.22 | 111.06 | 4.72 | 3.43 | 9.54 → 2 840 tok/s | 0.49 | 133.87 | 190.24 |
 
 ## How to read
 
