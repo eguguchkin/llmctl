@@ -133,7 +133,7 @@ class Journal:
     def measure(self, **kw):
         # A measurement line: the fixed key order — the bench_report contract.
         row = {"scenario": kw["scenario"]}
-        for key in ("run", "turn", "k", "n"):
+        for key in ("run", "turn", "k", "n", "bench_pass"):
             if key in kw:
                 row[key] = kw[key]
         row.update({"wall_s": kw.get("wall_s"), "prompt_tokens": kw.get("prompt_tokens"),

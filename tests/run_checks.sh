@@ -1843,6 +1843,9 @@ scen_b_e2e_overwrite() {
   grep -q '^## 2. Short prose request' "$report" || return 1
   grep -q '^## 3. Agent session' "$report" || return 1
   grep -q '^## 4. Parallel load' "$report" || return 1
+  grep -q 'pass 1 — the nonce.d memo' "$report" || return 1   # the session miss/hit tables: bench_pass survives the Journal (fix:bench-pass-field, 12-08)
+  grep -q 'pass 2 — the same memo' "$report" || return 1
+  ! grep -q 'legacy' "$report" || return 1        # the live rows always carry bench_pass — a "legacy" table here = the field was dropped
   grep -qE '^\| 2 \| [0-9]' "$report" || return 1   # the parallel-2 measured: a batch line with numbers
   grep -qE '^\| 4 \| [0-9]' "$report" || return 1   # the parallel-4 measured
   ! grep -q 'not run' "$report" || return 1      # a full run: ALL the sections with data (catches a silent scenario skip — the T1 class)
