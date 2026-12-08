@@ -588,7 +588,7 @@ scen_n1_bootstrap() {
   local out rc en recreate smoke_ln logs_ln
   out=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b --yes --force' 2>&1); rc=$?
+    hf 'cmd_start qwen3.8-27b --yes --force' 2>&1); rc=$?
   en=$(grep -n 'systemctl --user enable' "$FAUXLOG" | head -1 | cut -d: -f1)
   recreate=$(grep -n 'up -d --force-recreate' "$FAUXLOG" | head -1 | cut -d: -f1)
   smoke_ln=$(grep -n 'chat/completions' "$FAUXLOG" | tail -1 | cut -d: -f1)
@@ -597,21 +597,21 @@ scen_n1_bootstrap() {
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
     && printf '%s' "$out" | grep -q 'HEALTHY' \
     && printf '%s' "$out" | grep -q 'autostart ON' \
-    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ -n "$smoke_ln" ] && [ -n "$logs_ln" ] \
     && [ "$recreate" -lt "$en" ] && [ "$smoke_ln" -lt "$en" ] && [ "$logs_ln" -lt "$en" ] \
     && [ "$(ups_count)" = 3 ] \
     && [ ! -e "$LCTL_TEST_STACK/.data/hipfire/.stopped" ] \
     && [ -f "$LCTL_TEST_STACK/.env" ] \
     && grep -qF 'LCTL_ENGINE=hipfire' "$LCTL_TEST_STACK/.env" \
-    && grep -qF 'LCTL_PROFILE=27b' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" \
     && grep -qF 'LCTL_PORT=11435' "$LCTL_TEST_STACK/.env" \
     && [ -f "$LCTL_TEST_STACK/compose.yml" ] && [ -f "$LCTL_TEST_STACK/compose.local.yml" ] \
     && [ -d "$LCTL_TEST_STACK/.data/hipfire/models/27b" ] \
     && [ -L "$TMP/home/.local/bin/lctl" ] \
     && grep -q "Environment=CONTAINERS_CONF=$LCTL_TEST_STACK/core/tpl/lctl-containers.conf" "$TMP/home/.config/systemd/user/hipfire-compose.service" \
     && grep -qF 'HIPFIRE_MODELS_PATH=.data/hipfire/models/27b' "$LCTL_TEST_STACK/.env" \
-    && grep -qF 'HIPFIRE_STATE_DIR=.data/hipfire/profiles/27b' "$LCTL_TEST_STACK/.env"
+    && grep -qF 'HIPFIRE_STATE_DIR=.data/hipfire/profiles/qwen3.8-27b' "$LCTL_TEST_STACK/.env"
 }
 
 # N2 bootstrap-idempotent: a second `on` on a deployed stack — WITHOUT the
@@ -619,7 +619,7 @@ scen_n1_bootstrap() {
 #     podman run), the units+up
 scen_n2_idempotent() {
   new_stack n2; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   fresh_log
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start' 2>&1); rc=$?
@@ -635,7 +635,7 @@ scen_n2_idempotent() {
 #     in the journal
 scen_n3_guard() {
   new_stack n3; fresh_log
-  hf 'write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   fresh_log
   local out1 rc1 out2 rc2
   out1=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start --port 1234' 2>&1); rc1=$?
@@ -651,19 +651,19 @@ scen_n3_guard() {
 #     image pull skipped (image exists), the .env — the .data paths
 scen_n4_prepopulated() {
   new_stack n4; fresh_log
-  mkdir -p "$LCTL_TEST_STACK/.data/hipfire/models/27b" "$LCTL_TEST_STACK/.data/hipfire/profiles/27b/config"
+  mkdir -p "$LCTL_TEST_STACK/.data/hipfire/models/27b" "$LCTL_TEST_STACK/.data/hipfire/profiles/qwen3.8-27b/config"
   printf 'dummy-model-bytes' > "$LCTL_TEST_STACK/.data/hipfire/models/27b/qwen38-27b-mq4-xts.safetensors"
   local lim="$TMP/limits-n4.conf"
   limits_bytes tester 1318060032 > "$lim"
   local out rc
   out=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b --yes --force' 2>&1); rc=$?
+    hf 'cmd_start qwen3.8-27b --yes --force' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && ! grep -q 'podman pull' "$FAUXLOG" \
     && grep -qF -- "-v $LCTL_TEST_STACK/.data/hipfire/models/27b:/home/hipfire/.hipfire/models" "$FAUXLOG" \
     && [ -f "$LCTL_TEST_STACK/.data/hipfire/models/27b/qwen38-27b-mq4-xts.safetensors" ] \
-    && grep -qF 'HIPFIRE_STATE_DIR=.data/hipfire/profiles/27b' "$LCTL_TEST_STACK/.env"
+    && grep -qF 'HIPFIRE_STATE_DIR=.data/hipfire/profiles/qwen3.8-27b' "$LCTL_TEST_STACK/.env"
 }
 
 # N5 the uninstall-v2 gentle: the units/linger/limits.d/compose down
@@ -672,7 +672,7 @@ scen_n4_prepopulated() {
 #     an rm of the models
 scen_n5_uninstall() {
   new_stack n5; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   mkdir -p "$LCTL_TEST_STACK/.data/hipfire/models/27b"; printf x > "$LCTL_TEST_STACK/.data/hipfire/models/27b/keep-me.bin"
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_uninstall --yes' 2>&1); rc=$?
@@ -693,8 +693,8 @@ scen_n5_uninstall() {
 #     journal
 scen_n6_purge() {
   new_stack n6; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  mkdir -p "$LCTL_TEST_STACK/.data/hipfire/models/27b" "$LCTL_TEST_STACK/.data/hipfire/profiles/27b/config"
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
+  mkdir -p "$LCTL_TEST_STACK/.data/hipfire/models/27b" "$LCTL_TEST_STACK/.data/hipfire/profiles/qwen3.8-27b/config"
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_uninstall --purge-models --purge-image --yes' 2>&1); rc=$?
   [ "$rc" = 0 ] \
@@ -736,7 +736,7 @@ scen_n7_layout_statics() {
 }
 
 # N10 a faux end-to-end through the REAL dispatcher: `lctl start hipfire
-#     27b` on a clean clone (LCTL_DIR=a fake stack) — the positional
+#     qwen3.8-27b` on a clean clone (LCTL_DIR=a fake stack) — the positional
 #     engine/profile, the pipeline, the units last, the .env canon
 scen_n10_e2e_dispatcher() {
   new_stack n10; fresh_log
@@ -748,23 +748,23 @@ scen_n10_e2e_dispatcher() {
     LCTL_DIR="$LCTL_TEST_STACK" LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
-    bash "$ROOT/lctl" start hipfire 27b --yes --force 2>&1); rc=$?
+    bash "$ROOT/lctl" start hipfire qwen3.8-27b --yes --force 2>&1); rc=$?
   en=$(grep -n 'systemctl --user enable' "$FAUXLOG" | head -1 | cut -d: -f1)
   recreate=$(grep -n 'up -d --force-recreate' "$FAUXLOG" | head -1 | cut -d: -f1)
   smoke_ln=$(grep -n 'chat/completions' "$FAUXLOG" | tail -1 | cut -d: -f1)
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
     && printf '%s' "$out" | grep -q 'autostart ON' \
-    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ -n "$smoke_ln" ] \
     && [ "$recreate" -lt "$en" ] && [ "$smoke_ln" -lt "$en" ] \
     && [ -f "$LCTL_TEST_STACK/.env" ] \
     && grep -qF 'LCTL_ENGINE=hipfire' "$LCTL_TEST_STACK/.env" \
-    && grep -qF 'LCTL_PROFILE=27b' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" \
     && [ -f "$TMP/home/.config/systemd/user/hipfire-compose.service" ]
 }
 
-# N11 the switch (§A-1): `lctl start hipfire 27b` with ANOTHER engine
+# N11 the switch (§A-1): `lctl start hipfire qwen3.8-27b` with ANOTHER engine
 #     active (the canon .env=LCTL_ENGINE=stub) = an honest stub off (its
 #     container/units) → the hipfire bootstrap; a podman stop stub in the
 #     journal before the first hipfire up; the final canon — hipfire; the
@@ -789,13 +789,13 @@ scen_n11_switch() {
     LCTL_DIR="$LCTL_TEST_STACK" LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
-    bash "$tree/lctl" start hipfire 27b --yes --force 2>&1); rc=$?
+    bash "$tree/lctl" start hipfire qwen3.8-27b --yes --force 2>&1); rc=$?
   stop_ln=$(grep -n 'podman stop stub_stub_1' "$FAUXLOG" | head -1 | cut -d: -f1)
   up1_ln=$(grep -n 'up -d' "$FAUXLOG" | head -1 | cut -d: -f1)
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'OFF' \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
-    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' \
     && [ -n "$stop_ln" ] && [ -n "$up1_ln" ] && [ "$stop_ln" -lt "$up1_ln" ] \
     && grep -qF 'LCTL_ENGINE=hipfire' "$LCTL_TEST_STACK/.env" \
     && [ -f "$TMP/home/.config/systemd/user/hipfire-compose.service" ] \
@@ -891,12 +891,12 @@ scen_n12_port_conflict() {
   limits_bytes tester 1318060032 > "$lim"
   out1=$(LCTL_FAUX_SS_LISTEN=1 LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b --yes --force' 2>&1); rc1=$?
+    hf 'cmd_start qwen3.8-27b --yes --force' 2>&1); rc1=$?
   local ups1; ups1=$(ups_count)
   fresh_log
   out2=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b --yes --force' 2>&1); rc2=$?
+    hf 'cmd_start qwen3.8-27b --yes --force' 2>&1); rc2=$?
   [ "$rc1" != 0 ] && printf '%s' "$out1" | grep -q 'is already taken by another process' \
     && printf '%s' "$out1" | grep -q 'lctl start <engine> <profile> --port' \
     && [ "$ups1" = 0 ] \
@@ -906,7 +906,7 @@ scen_n12_port_conflict() {
 # N13 env-model (fix:env-model, a live window hotfix): write_env hipfire
 #     flash — the engine key HIPFIRE_MODEL in .env == LCTL_MODEL == the
 #     flash profile's registry model (not the compose default
-#     ${HIPFIRE_MODEL:-…27b}); on 27b the defect is invisible (the profile
+#     ${HIPFIRE_MODEL:-…qwen3.8-27b}); on qwen3.8-27b the defect is invisible (the profile
 #     == the compose default), on gufo it is not needed (a literal
 #     compose)
 scen_n13_env_model() {
@@ -925,20 +925,21 @@ scen_n13_env_model() {
 #     the cfgset keys in the journal, the units last (R1), a status line
 scen_s1_use_absorbed() {
   new_stack s1; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  # the canon = flash, the start = qwen3.8-27b — the §A-4 absorption (the former use)
+  hf 'set_models_dir flash; write_stack_files; write_env flash "$(profile_field flash 1)"' >/dev/null 2>&1 || return 1
   local lim="$TMP/limits-s1.conf"
   limits_bytes tester 1318060032 > "$lim"
   local out rc en recreate
   out=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b-parallel --force' 2>&1); rc=$?
+    hf 'cmd_start qwen3.8-27b --force' 2>&1); rc=$?
   en=$(grep -n 'systemctl --user enable' "$FAUXLOG" | head -1 | cut -d: -f1)
   recreate=$(grep -n 'up -d --force-recreate' "$FAUXLOG" | head -1 | cut -d: -f1)
   [ "$rc" = 0 ] \
-    && grep -qF 'LCTL_PROFILE=27b-parallel' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" \
     && grep -qF 'config set serve.multi_slot true' "$FAUXLOG" \
     && printf '%s' "$out" | grep -q 'SMOKE: OK' \
-    && printf '%s' "$out" | grep -q 'active: hipfire/27b-parallel' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' \
     && [ -n "$en" ] && [ -n "$recreate" ] && [ "$recreate" -lt "$en" ]
 }
 
@@ -948,14 +949,14 @@ scen_s1_use_absorbed() {
 #     files byte-identical before/after
 scen_s2_start_noop() {
   new_stack s2; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local md5_before; md5_before=$(md5sum "$LCTL_TEST_STACK/.env" "$LCTL_TEST_STACK"/compose*.yml)
   echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
-  out=$(hf 'cmd_start 27b' 2>&1); rc=$?
+  out=$(hf 'cmd_start qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'already running: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'already running: hipfire/qwen3.8-27b' \
     && printf '%s' "$out" | grep -q '— render matches' \
     && [ "$md5_before" = "$(md5sum "$LCTL_TEST_STACK/.env" "$LCTL_TEST_STACK"/compose*.yml)" ] \
     && [ "$(ups_count)" = 0 ] \
@@ -970,14 +971,14 @@ scen_s2_start_noop() {
 #     still answers «already running» — live 2026-11-24
 scen_s2_autostart_heal() {
   new_stack s2heal; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   touch "$LCTL_TEST_STACK/.data/hipfire/.stopped"   # the STOP_MARKER (the core layout)
   local out rc
-  out=$(hf 'cmd_start 27b' 2>&1); rc=$?
+  out=$(hf 'cmd_start qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'already running: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'already running: hipfire/qwen3.8-27b' \
     && printf '%s' "$out" | grep -q 'autostart ON' \
     && grep -q 'systemctl --user enable' "$FAUXLOG" \
     && [ "$(ups_count)" = 0 ]
@@ -991,21 +992,21 @@ scen_s2_autostart_heal() {
  #     the units last, "active:"
 scen_s2a_render_converge() {
   new_stack s2a; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   printf 'garbage: a manual edit does not survive a start\n' >> "$LCTL_TEST_STACK/.env"
   printf 'garbage: not-a-compose\n' > "$LCTL_TEST_STACK/compose.local.yml"
   echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
-  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b' 2>&1); rc=$?
+  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start qwen3.8-27b' 2>&1); rc=$?
   # the files == a fresh render (an independent render into a buffer + cmp)
   local ref="$TMP/s2a-ref"; rm -rf "$ref"; mkdir -p "$ref"
-  hf "set_models_dir 27b; render_env_to '$ref/.env' 27b \"\$(profile_field 27b 1)\"; engine_write_compose '$ref'" >/dev/null 2>&1 || return 1
+  hf "set_models_dir qwen3.8-27b; render_env_to '$ref/.env' qwen3.8-27b \"\$(profile_field qwen3.8-27b 1)\"; engine_write_compose '$ref'" >/dev/null 2>&1 || return 1
   cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1
   cmp -s "$ref/compose.yml" "$LCTL_TEST_STACK/compose.yml" || return 1
   cmp -s "$ref/compose.halo.yml" "$LCTL_TEST_STACK/compose.halo.yml" || return 1
   cmp -s "$ref/compose.local.yml" "$LCTL_TEST_STACK/compose.local.yml" || return 1
-  grep -qF 'LCTL_PROFILE=27b' "$LCTL_TEST_STACK/.env" || return 1
+  grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" || return 1
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 1 ] || return 1
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 0 ] || return 1
@@ -1013,7 +1014,7 @@ scen_s2a_render_converge() {
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
   printf '%s' "$out" | grep -q 'autostart ON' || return 1
-  printf '%s' "$out" | grep -q 'active: hipfire/27b' || return 1
+  printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' || return 1
   [ "$rc" = 0 ]
 }
 
@@ -1024,15 +1025,15 @@ scen_s2a_render_converge() {
 #     matches», no recreate (the documented flag gap)
 scen_s2b_no_recreate() {
   new_stack s2b; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   printf 'garbage: a manual edit\n' >> "$LCTL_TEST_STACK/.env"
   echo 1 > "$FAUXCNT.upok"      # faux inspect: the container running
   : > "$FAUXLOG"
   local out rc
-  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b --no-recreate' 2>&1); rc=$?
+  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start qwen3.8-27b --no-recreate' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1     # the flag on a deployed stack does NOT die (not a mutator)
   local ref="$TMP/s2b-ref"; rm -rf "$ref"; mkdir -p "$ref"
-  hf "set_models_dir 27b; render_env_to '$ref/.env' 27b \"\$(profile_field 27b 1)\"; engine_write_compose '$ref'" >/dev/null 2>&1 || return 1
+  hf "set_models_dir qwen3.8-27b; render_env_to '$ref/.env' qwen3.8-27b \"\$(profile_field qwen3.8-27b 1)\"; engine_write_compose '$ref'" >/dev/null 2>&1 || return 1
   cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1        # the write done
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 0 ] || return 1
   [ "$(ups_count)" = 0 ] || return 1
@@ -1042,7 +1043,7 @@ scen_s2b_no_recreate() {
   printf '%s' "$out" | grep -q 'stop && lctl start' || return 1
   # a repeated start WITHOUT the flag: «the render matches», no recreate (the flag gap)
   : > "$FAUXLOG"
-  out=$(hf 'cmd_start 27b' 2>&1); rc=$?
+  out=$(hf 'cmd_start qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q '— render matches' \
     && [ "$(ups_count)" = 0 ]
@@ -1054,13 +1055,13 @@ scen_s2b_no_recreate() {
 #     force-recreate), HEALTHY
 scen_s2c_cold_diff() {
   new_stack s2c; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   printf 'garbage: a manual edit\n' >> "$LCTL_TEST_STACK/.env"
   : > "$FAUXLOG"                # the upok reset → the container NOT running
   local out rc
-  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start 27b' 2>&1); rc=$?
+  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'cmd_start qwen3.8-27b' 2>&1); rc=$?
   local ref="$TMP/s2c-ref"; rm -rf "$ref"; mkdir -p "$ref"
-  hf "set_models_dir 27b; render_env_to '$ref/.env' 27b \"\$(profile_field 27b 1)\"" >/dev/null 2>&1 || return 1
+  hf "set_models_dir qwen3.8-27b; render_env_to '$ref/.env' qwen3.8-27b \"\$(profile_field qwen3.8-27b 1)\"" >/dev/null 2>&1 || return 1
   cmp -s "$ref/.env" "$LCTL_TEST_STACK/.env" || return 1
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
   printf '%s' "$out" | grep -q 'render changed' || return 1
@@ -1158,7 +1159,7 @@ scen_s7_own_canon_survives() {
   # a deployed canon of the TARGET engine with a custom port/bind — a
   # legitimate mechanism (the PORT/BIND globals → write_env), not a manual
   # .env edit
-  hf 'set_models_dir 27b; PORT=11444 BIND=0.0.0.9; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; PORT=11444 BIND=0.0.0.9; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local lim="$TMP/limits-s7.conf"
   limits_bytes tester 1318060032 > "$lim"
   local out rc
@@ -1166,18 +1167,18 @@ scen_s7_own_canon_survives() {
     LCTL_DIR="$LCTL_TEST_STACK" LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_FAUX_UNITS="stub-compose" \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
-    bash "$tree/lctl" start hipfire 27b --yes --force 2>&1); rc=$?
+    bash "$tree/lctl" start hipfire qwen3.8-27b --yes --force 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && grep -qF 'podman stop stub_stub_1' "$FAUXLOG" \
     && grep -q '^LCTL_PORT=11444$' "$LCTL_TEST_STACK/.env" \
     && grep -q '^LCTL_BIND=0.0.0.9$' "$LCTL_TEST_STACK/.env" \
     && [ "$(grep -c '^LCTL_PORT=' "$LCTL_TEST_STACK/.env")" = 1 ] \
-    && grep -qF 'LCTL_PROFILE=27b' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" \
     && ! grep -q 'apt-get' "$FAUXLOG" \
     && ! grep -q 'up -d --force-recreate' "$FAUXLOG" \
     && ! grep -q 'render changed' <<<"$out" \
     && [ "$(ups_count)" = 1 ] \
-    && printf '%s' "$out" | grep -q 'active: hipfire/27b' \
+    && printf '%s' "$out" | grep -q 'active: hipfire/qwen3.8-27b' \
     && printf '%s' "$out" | grep -q 'http://0.0.0.9:11444'
 }
 
@@ -1347,15 +1348,16 @@ scen_k4_unknown() {
 #     cmd_use)
 scen_k2_rerender() {
   new_stack k2; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  # the canon = flash, the start = qwen3.8-27b — the §A-4 absorption (the former use)
+  hf 'set_models_dir flash; write_stack_files; write_env flash "$(profile_field flash 1)"' >/dev/null 2>&1 || return 1
   printf 'garbage: not-a-compose\n' > "$LCTL_TEST_STACK/compose.yml"
   local lim="$TMP/limits-k2.conf" out rc
   limits_bytes tester 1318060032 > "$lim"
   out=$(LCTL_LIMITS="$lim" LCTL_KFD="$TMP/kfd-node" LCTL_DRI="$TMP/dri-node" \
     LCTL_FAUX_LINGER=1 LCTL_TEST_PATH="$FAUX_FULL:$PATH" \
-    hf 'cmd_start 27b-parallel --force' 2>&1); rc=$?
+    hf 'cmd_start qwen3.8-27b --force' 2>&1); rc=$?
   grep -qF 'name: hipfire' "$LCTL_TEST_STACK/compose.yml" \
-    && grep -qF 'LCTL_PROFILE=27b-parallel' "$LCTL_TEST_STACK/.env" \
+    && grep -qF 'LCTL_PROFILE=qwen3.8-27b' "$LCTL_TEST_STACK/.env" \
     && [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'SMOKE: OK'
 }
 
@@ -1664,7 +1666,7 @@ if scen_n4_prepopulated; then ok "N4: a bootstrap with a ready .data/hipfire/mod
 if scen_n5_uninstall; then ok "N5: the uninstall v2 — the units/linger/limits/down removed; the clone and .data/hipfire intact; without a purge — no rmi and no model rm"; else bad "N5 uninstall-v2"; fi
 if scen_n6_purge; then ok "N6: uninstall --purge-models --purge-image — .data/hipfire/models deleted, the profiles intact, rmi called"; else bad "N6 purge flags"; fi
 if scen_n7_layout_statics; then ok "N7: the layout statics (.gitignore/the .data globals/the engine_load lock in .data/the tpl-conf/the watchdog in logs/no sync_tree) + a run from a clone subdirectory"; else bad "N7 statics+subdirectory"; fi
-if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatcher — start hipfire 27b: the positional arguments, the pipeline, the units last, the .env canon"; else bad "N10 e2e dispatcher"; fi
+if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatcher — start hipfire qwen3.8-27b: the positional arguments, the pipeline, the units last, the .env canon"; else bad "N10 e2e dispatcher"; fi
 if scen_n11_switch; then ok "N11: the §A-1 switch — a start with another one active = an honest off stub (its container) BEFORE the first up, the canon rewritten to hipfire"; else bad "N11 switch"; fi
 if scen_n11b_gate_first; then ok "N11b: the target validation BEFORE the §A-1 off (fix:gate-before-off) — an unknown profile with the stub active refuses without off-ing (no podman stop, the stub canon intact)"; else bad "N11b gate-first"; fi
 if scen_n12_port_conflict; then ok "N12: a foreign listener on the port → the start's bootstrap phase dies with a hint before the first up; a free port — the pipeline goes"; else bad "N12 port conflict"; fi
@@ -1745,7 +1747,7 @@ if scen_core_r6_static; then ok "Core-R6: the gufo|hipfire|halogen grep over lct
 # ── the B wave (task 7.1): bench — the router/gates/e2e+rewrite/md5 gate/deadline/ ─
 #    the golden snapshot/R6 hygiene. The faux server — $FAUX_BENCH (a curl
 #    with usage+timings, the POST bodies → $LCTL_FAUX_BENCH_BODY); the
-#    stack — write_env 27b (the LCTL_* canon); the report under the fake
+#    stack — write_env qwen3.8-27b (the LCTL_* canon); the report under the fake
 #    stack $LCTL_TEST_STACK/bench/reports/.
 
 # B the router: the usage line/case list/arm/source in place; on a clean
@@ -1769,7 +1771,7 @@ scen_b_router_usage() {
 #     an unknown flag → a die with a clear text; --help → rc 0 + usage
 scen_b_flags() {
   new_stack b0f
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(hf 'cmd_bench --runs abc' 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'an integer 1–20' || return 1
@@ -1801,7 +1803,7 @@ scen_b_gate_noenv() {
 
 scen_b_gate_dead() {
   new_stack b1dead; fresh_log
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFAIL=1 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'stack not up' || return 1
@@ -1810,7 +1812,7 @@ scen_b_gate_dead() {
 
 scen_b_gate_loading() {
   new_stack b1load
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   printf '{"status":"ok","model":"qwen3.8:27b-mq4-xts","loading_model":"draft"}' > "$TMP/bench-loading.json"
   local out rc
   out=$(LCTL_FAUX_BENCH_HEALTHFILE="$TMP/bench-loading.json" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" \
@@ -1819,24 +1821,24 @@ scen_b_gate_loading() {
 }
 
 # B the e2e+rewrite (a FILE-based assert): a healthy faux → the report
-#     written to bench/reports/hipfire-0.4.8-27b.md, the header (the
+#     written to bench/reports/hipfire-0.4.8-qwen3.8-27b.md, the header (the
 #     date/engine/version/profile/model/md5/parameters), all the sections,
  #     the I-hygiene (no host), the requests' model = the canon; a repeated
 #     run — a REWRITE (one header, no timestamp copies)
 scen_b_e2e_overwrite() {
   new_stack b2e2e
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   : > "$TMP/bench-body.log"
-  local out rc report="$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-27b.md"
+  local out rc report="$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-qwen3.8-27b.md"
   out=$(LCTL_FAUX_BENCH_BODY="$TMP/bench-body.log" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" \
     hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   [ -f "$report" ] || return 1
   printf '%s' "$out" | grep -q 'report: ' || return 1
   printf '%s' "$out" | grep -q 'brief: ' || return 1
-  grep -q '^# bench hipfire 0.4.8 — profile 27b$' "$report" || return 1
+  grep -q '^# bench hipfire 0.4.8 — profile qwen3.8-27b' "$report" || return 1
   grep -q 'engine: hipfire (version 0.4.8)' "$report" || return 1
-  grep -q 'profile: 27b | model: qwen3.8:27b-mq4-xts' "$report" || return 1
+  grep -q 'profile: qwen3.8-27b | model: qwen3.8:27b-mq4-xts' "$report" || return 1
   grep -q 'md5 253c7ac50857fe6d0e10fb0d2c5e35c0' "$report" || return 1
   grep -q 'parameters: runs=1, parallel=2,4' "$report" || return 1
   grep -q '^## 1. Solo decode' "$report" || return 1
@@ -1877,12 +1879,12 @@ scen_b_md5_warn() {
   cp -a "$src/lctl" "$src/core" "$src/engines" "$tree/" || return 1
   printf 'X' | dd of="$tree/core/tpl/bench/merge_sort_thinking_off.txt" bs=1 seek=20 conv=notrunc 2>/dev/null || return 1
   new_stack b3md5
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(LCTL_TREE="$tree" LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && printf '%s' "$out" | grep -q 'comparability is in question' \
-    && [ -f "$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-27b.md" ]
+    && [ -f "$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-qwen3.8-27b.md" ]
 }
 
 # B the model (the engine_bench_model hook, the gufo dialect): the
@@ -1891,7 +1893,7 @@ scen_b_md5_warn() {
 #     into the report
 scen_b_model_hook() {
   new_stack b3model
-  LCTL_TEST_ENGINE=gufo hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   # W3.2: a podman stamp on the first line (the uptime for the
   #     ratio-of-sums); LCTL_BENCH_UPTIME — a deterministic seam (2500 s →
   #     a gen_avg 20.0)
@@ -1906,9 +1908,9 @@ scen_b_model_hook() {
   [ "$rc" = 0 ] || return 1
   grep -q 'qwen3.8-27b-IQ4_XS-pure' "$TMP/bench-body.log" || return 1   # the name from load_completed
   ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # NOT a gguf name (LCTL_MODEL)
-  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1
-  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1
-  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-27b.md" || return 1   # a full gufo run (the T1 class)
+  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1
+  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1
+  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1   # a full gufo run (the T1 class)
   ! grep -q 'bench_run:' <<<"$out" || return 1
 }
 
@@ -1916,7 +1918,7 @@ scen_b_model_hook() {
 #     (it goes into the report file's name)
 scen_b_version_guard() {
   new_stack b3ver
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'ENGINE_VERSION="bad version"; cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'ENGINE_VERSION'
@@ -1927,8 +1929,8 @@ scen_b_version_guard() {
 #     sections, no measurement tables
 scen_b_deadline() {
   new_stack b4dl
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
-  local out rc report="$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-27b.md"
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
+  local out rc report="$LCTL_TEST_STACK/bench/reports/hipfire-0.4.8-qwen3.8-27b.md"
   out=$(LCTL_BENCH_MAX_S=0 LCTL_TEST_PATH="$FAUX_BENCH:$PATH" hf 'cmd_bench --runs 1' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   [ -f "$report" ] || return 1
@@ -2012,9 +2014,9 @@ if scen_b_flags; then ok "B0: the flags — --runs abc/0/21, --parallel 9/2,x, a
 if scen_b_gate_noenv; then ok "B1: no .env → die \"stack not installed — run 'lctl start' first\""; else bad "B1 the no-env gate"; fi
 if scen_b_gate_dead; then ok "B1: a health failure → die \"stack not up…\", zero generation requests"; else bad "B1 the dead gate"; fi
 if scen_b_gate_loading; then ok "B1: loading_model → die \"the model is still loading\" (WITHOUT waiting — the bench does not hang silently)"; else bad "B1 the loading gate"; fi
-if scen_b_e2e_overwrite; then ok "B2: an e2e on the faux — the hipfire-0.4.8-27b.md report (+ a .json snapshot + a bench/MATRIX.md with the combination), the header/4 sections/extras/no-host hygiene, the model=canon, a repeated run OVERWRITES"; else bad "B2 e2e+overwrite"; fi
+if scen_b_e2e_overwrite; then ok "B2: an e2e on the faux — the hipfire-0.4.8-qwen3.8-27b.md report (+ a .json snapshot + a bench/MATRIX.md with the combination), the header/4 sections/extras/no-host hygiene, the model=canon, a repeated run OVERWRITES"; else bad "B2 e2e+overwrite"; fi
 if scen_b_md5_warn; then ok "B3: a broken fixture (a tree copy) → a WARN \"comparability is in question\", the run reached the report"; else bad "B3 the md5 gate"; fi
-if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.40-27b.md report"; else bad "B3 the gufo bench hooks"; fi
+if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.40-qwen3.8-27b.md report"; else bad "B3 the gufo bench hooks"; fi
 if scen_b_version_guard; then ok "B3: an ENGINE_VERSION outside ^[A-Za-z0-9._-]+$ → a die (the version goes into the report name)"; else bad "B3 the version guard"; fi
 if scen_b_deadline; then ok "B4: LCTL_BENCH_MAX_S=0 → rc 0, a report with \"RUN CUT OFF\", the sections \"not run\", no measurements"; else bad "B4 deadline"; fi
 if scen_b_golden_snapshot; then ok "B5: the bench_report.py golden snapshot — byte-for-byte (the date from env — the determinism)"; else bad "B5 the golden snapshot"; fi

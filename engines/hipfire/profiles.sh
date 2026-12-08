@@ -7,11 +7,11 @@
 # 27b-slots) are valid transitional aliases: resolve_profile maps them
 # onto the canon; the .env canon stores the NEW name.
 #
-# @typedef profile_id: '27b' | '27b-parallel' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
+# @typedef profile_id: 'qwen3.8-27b' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
 
-PROFILE_LIST="27b 27b-parallel flash qwen4-35b inkling2-mini"
-# @type profile_id PROFILE_DEFAULT=27b
-PROFILE_DEFAULT=27b
+PROFILE_LIST="qwen3.8-27b flash qwen4-35b inkling2-mini"
+# @type profile_id PROFILE_DEFAULT=qwen3.8-27b
+PROFILE_DEFAULT=qwen3.8-27b
 # qwen4-35b / inkling2-mini — STUBS (P_UNSUPPORTED in their profile files):
 # listed for every engine (R1), refused by start/use/pull (core
 # profile_stub_gate) — hipfire registers neither model.
@@ -38,8 +38,7 @@ PROFILE_DEFAULT=27b
 # @returns integer          # 0 — the canon printed; 1 — an unknown value (empty stdout)
 resolve_profile() {
   case "$1" in
-    27b|27b-single|single|mq4) echo 27b ;;
-    27b-parallel|27b-slots|slots)  echo 27b-parallel ;;
+    27b|27b-single|single|mq4|27b-parallel|27b-slots|slots|qwen3.8-27b) echo qwen3.8-27b ;;
     flash|flash-multi|flash-next|multi) echo flash ;;
     qwen4-35b|inkling2-mini) echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
     *) return 1 ;;

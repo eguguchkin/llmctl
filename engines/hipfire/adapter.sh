@@ -26,7 +26,7 @@ ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch_tui.py"   # (wave 4) the watch python pa
 # IMPORTANT: models is mounted into the container at /home/hipfire/.hipfire/models —
 # HIPFIRE_DFLASH_DRAFT is given as a CONTAINER path, not a host one.
 DRAFT_FILE="/home/hipfire/.hipfire/models/qwen38-27b-dflash-mq4.hfq"
-# @type /^[0-9]+$/ SLOTS="${LCTL_SLOTS:-2}"  # the 27b-parallel profile's multi_slot
+# @type /^[0-9]+$/ SLOTS="${LCTL_SLOTS:-2}"  # the qwen3.8-27b profile's multi_slot
 #   slots; the override — the env LCTL_SLOTS. The domain is not enforced in
 #   code (the admission is on the hipfire serve.multi_slot_slots side); live:
 #   2 = the canon, 4 = the RAM regression case (2026-11). 3 was never used.

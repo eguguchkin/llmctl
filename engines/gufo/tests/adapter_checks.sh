@@ -45,25 +45,26 @@ scen_g0_registry() {
   local out
   hf 'echo "$(resolve_profile 27b-single)/$(resolve_profile single)/$(resolve_profile 27b)"' >/dev/null 2>&1 || return 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile 27b-single)/$(resolve_profile 27b-multi)/$(resolve_profile multi)/$(resolve_profile flash-multi)/$(resolve_profile flash)"') || return 1
-  [ "$out" = "27b/27b-parallel/27b-parallel/flash/flash" ] || return 1
+  [ "$out" = "qwen3.8-27b/qwen3.8-27b/qwen3.8-27b/flash/flash" ] || return 1
   LCTL_TEST_ENGINE=gufo hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_DEFAULT"') || return 1
-  [ "$out" = "27b" ] || return 1
-  # 27b — all 9 fields (w43-vision: field 2 carries the mmproj, field 9 — @MMPROJ@)
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field 27b 1)|$(profile_field 27b 2)|$(profile_field 27b 3)|$(profile_field 27b 4)|$(profile_field 27b 5)|$(profile_field 27b 6)|$(profile_field 27b 7)|$(profile_field 27b 8)|$(profile_field 27b 9)"') || return 1
-  [ "$out" = "qwen3.8-27b-IQ4_XS-pure.gguf|qwen3.8-27b-IQ4_XS-pure.gguf mmproj-BF16.gguf|Qwen3.8-27B-DFlash2-Q4_K_M.gguf|56|solo DFlash2 (the maximum solo speed)|1|262144|12884901888/68719476736|--speculative dflash2 --dflash-model @DRAFT@ --mmproj @MMPROJ@ --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts" ] || return 1
-  # 27b-parallel — the key fields
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field 27b-parallel 6)|$(profile_field 27b-parallel 7)|$(profile_field 27b-parallel 8)"') || return 1
+  [ "$out" = "qwen3.8-27b" ] || return 1
+  # qwen3.8-27b — the identity fields 1|2|9 (w43-vision: field 2 carries the mmproj,
+  # field 9 — @MMPROJ@; the fields 6-8 are checked above)
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field qwen3.8-27b 1)|$(profile_field qwen3.8-27b 2)|$(profile_field qwen3.8-27b 9)"') || return 1
+  [ "$out" = "qwen3.8-27b-IQ4_XS-pure.gguf|qwen3.8-27b-IQ4_XS-pure.gguf mmproj-BF16.gguf|--speculative dflash2 --dflash-model @DRAFT@ --mmproj @MMPROJ@ --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts" ] || return 1
+  # qwen3.8-27b — the key fields
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field qwen3.8-27b 6)|$(profile_field qwen3.8-27b 7)|$(profile_field qwen3.8-27b 8)"') || return 1
   [ "$out" = "2|210000|12884901888/68719476736" ] || return 1
   # flash — the shard list (6 files with the mmproj), the draft in field 3, the 110 threshold
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_field flash 4)|$(profile_field flash 6)|$(profile_field flash 7)|$(profile_field flash 2 | wc -w)"') || return 1
   [ "$out" = "110|2|131072|6" ] || return 1
   # the ladders
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "[$(profile_ladder 27b)] [$(profile_ladder 27b-parallel)] [$(profile_ladder flash)]"') || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "[$(profile_ladder 27b)] [$(profile_ladder qwen3.8-27b)] [$(profile_ladder flash)]"') || return 1
   [ "$out" = "[-] [210000 196608 163840 131072] [262144 229376 196608 163840 131072]" ] || return 1
-  # the EXP-007 references verbatim; 27b-parallel — not taken ('')
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(ref_get 27b session)/$(ref_get 27b followup)/$(ref_get 27b docq)/$(ref_get 27b restore)/$(ref_get flash session)/$(ref_get 27b-parallel session)"') || return 1
-  [ "$out" = "30.44/3.00/3.60/2.85/17.22/" ] || return 1
+  # the EXP-007 references verbatim; the deleted solo 27b and qwen3.8-27b — not taken ('')
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(ref_get 27b session)/$(ref_get 27b followup)/$(ref_get 27b docq)/$(ref_get 27b restore)/$(ref_get flash session)/$(ref_get qwen3.8-27b session)"') || return 1
+  [ "$out" = "////17.22/" ] || return 1
   # the pin sums: the flash main roles = 111 334 654 778 B (SPEC §5, OQ-3 —
   # catches a pin carry typo); with mmproj+dflash2-draft = 112 604 322 426; the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
@@ -127,25 +128,23 @@ scen_g0_check_types() {
   return 0
 }
 
-# G1-serve_args: the 27b canon byte-for-byte (task 3.1 §1.3);
-#     parallel/flash — the role tokens and the cache tiers; purity; a
+# G1-serve_args: the qwen3.8-27b canon byte-for-byte (task 3.1 §1.3);
+#     flash — the role tokens and the cache tiers; purity; a
 #     foreign token → die
 scen_g1_serve_args() {
   local a1 a2 r out
-  a1=$(LCTL_TEST_ENGINE=gufo hf 'serve_args 27b 1 262144') || return 1
-  [ "$a1" = "gufo serve llm --host 0.0.0.0 --port 11435 --model /models/qwen3.8-27b-IQ4_XS-pure.gguf --speculative dflash2 --dflash-model /models/Qwen3.8-27B-DFlash2-Q4_K_M.gguf --mmproj /models/mmproj-BF16.gguf --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts --sessions 1 --context 262144 --cache-ram-bytes 12884901888 --cache-disk /cache --cache-disk-bytes 68719476736" ] || return 1
-  a2=$(LCTL_TEST_ENGINE=gufo hf 'serve_args 27b 1 262144') || return 1
+  a1=$(LCTL_TEST_ENGINE=gufo hf 'serve_args qwen3.8-27b 2 196608') || return 1
+  [ "$a1" = "gufo serve llm --host 0.0.0.0 --port 11435 --model /models/qwen3.8-27b-IQ4_XS-pure.gguf --speculative dflash2 --dflash-model /models/Qwen3.8-27B-DFlash2-Q4_K_M.gguf --mmproj /models/mmproj-BF16.gguf --log-progress --served-model-name qwen3.8-27b --served-model-name Qwen3.8-27B --served-model-name qwen3.8:27b-mq4-xts --sessions 2 --context 196608 --cache-ram-bytes 12884901888 --cache-disk /cache --cache-disk-bytes 68719476736" ] || return 1
+  a2=$(LCTL_TEST_ENGINE=gufo hf 'serve_args qwen3.8-27b 2 196608') || return 1
   [ "$a1" = "$a2" ] || return 1   # clean (two calls — an identical output)
-  a1=$(LCTL_TEST_ENGINE=gufo hf 'serve_args 27b-parallel 2 196608') || return 1
-  grep -q -- '--sessions 2 --context 196608 --cache-ram-bytes 12884901888' <<<"$a1" || return 1
   a1=$(LCTL_TEST_ENGINE=gufo hf 'serve_args flash 2 131072') || return 1
   grep -q -- '--model /models/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf' <<<"$a1" || return 1
   grep -q -- '--dflash-model /models/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf' <<<"$a1" || return 1
   grep -q -- '--mmproj /models/mmproj-flash-next-BF16.gguf' <<<"$a1" || return 1
   # a foreign token → die (v2: the registry is file-based, the former
-  #     profile_bad="..." variable is not read; the temp profile = a 27b
+  #     profile_bad="..." variable is not read; the temp profile = a qwen3.8-27b
   #     copy with @BOGUS@ in the serve flags)
-  { grep -v '^P_SERVE_ARGS=' "$ROOT/engines/gufo/profiles/27b.env"; printf 'P_SERVE_ARGS="--speculative x --foo @BOGUS@"\n'; } > "$ROOT/engines/gufo/profiles/bad.env"
+  { grep -v '^P_SERVE_ARGS=' "$ROOT/engines/gufo/profiles/qwen3.8-27b.env"; printf 'P_SERVE_ARGS="--speculative x --foo @BOGUS@"\n'; } > "$ROOT/engines/gufo/profiles/bad.env"
   out=$(LCTL_TEST_ENGINE=gufo hf 'serve_args bad 1 1024' 2>&1); r=$?
   rm -f "$ROOT/engines/gufo/profiles/bad.env"
   [ "$r" = 1 ] && grep -q 'unknown token' <<<"$out" || return 1
@@ -158,16 +157,16 @@ scen_g1_serve_args() {
 scen_g1_canon() {
   new_stack g1canon
   local c f
-  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon 27b-parallel 196608' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon qwen3.8-27b 196608' >/dev/null 2>&1 || return 1
   f="$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
-  [ "$(cat "$f")" = "GUFO_CONTEXT_27b_parallel=196608" ] || return 1
-  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon 27b 262144' >/dev/null 2>&1 || return 1
-  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon 27b-parallel 163840' >/dev/null 2>&1 || return 1
+  [ "$(cat "$f")" = "GUFO_CONTEXT_qwen3.8_27b=196608" ] || return 1
+  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon flash 262144' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'gufo_write_canon qwen3.8-27b 163840' >/dev/null 2>&1 || return 1
   [ "$(grep -c '=' "$f")" = 2 ] || return 1                       # no key duplicates
-  grep -q '^GUFO_CONTEXT_27b_parallel=163840$' "$f" || return 1   # an upsert by value
-  grep -q '^GUFO_CONTEXT_27b=262144$' "$f" || return 1
-  c=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(gufo_canon_context 27b-parallel)/$(gufo_canon_context 27b)/$(gufo_canon_context flash)"') || return 1
-  [ "$c" = "163840/262144/" ] || return 1
+  grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$f" || return 1   # an upsert by value
+  grep -q '^GUFO_CONTEXT_flash=262144$' "$f" || return 1
+  c=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(gufo_canon_context qwen3.8-27b)/$(gufo_canon_context flash)"') || return 1
+  [ "$c" = "163840/262144" ] || return 1
   return 0
 }
 
@@ -178,7 +177,7 @@ scen_g1_canon() {
 scen_g1_compose() {
   new_stack g1comp
   local y="$LCTL_TEST_STACK/compose.yml" c="$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
-  LCTL_TEST_ENGINE=gufo hf 'set_models_dir 27b-parallel; write_env 27b-parallel "$(profile_field 27b-parallel 1)"; write_stack_files' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"; write_stack_files' >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$y" || return 1
   grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:0.40' "$y" || return 1
   grep -q '^    logging:$' "$y" && grep -q '^      driver: journald' "$y" || return 1   # fix:log-pin (EXP-018/F48)
@@ -189,14 +188,14 @@ scen_g1_compose() {
   grep -q 'keep-id:uid=1000,gid=1000' "$y" || return 1
   grep -qF '"0.0.0.0:11435:11435"' "$y" || return 1
   grep -qF '".data/gufo/models/27b:/models:ro"' "$y" || return 1
-  grep -qF '".data/gufo/profiles/27b-parallel:/cache"' "$y" || return 1
+  grep -qF '".data/gufo/profiles/qwen3.8-27b:/cache"' "$y" || return 1
   grep -qF -e '--sessions 2 --context 210000' "$y" || return 1       # the field-7 fallback (no canon.env)
   # the canon.env context beats field 7 on a re-render
-  printf 'GUFO_CONTEXT_27b_parallel=196608\n' > "$c"
-  LCTL_TEST_ENGINE=gufo hf 'set_models_dir 27b-parallel; engine_write_compose' >/dev/null 2>&1 || return 1
+  printf 'GUFO_CONTEXT_qwen3.8_27b=196608\n' > "$c"
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; engine_write_compose' >/dev/null 2>&1 || return 1
   grep -qF -e '--sessions 2 --context 196608' "$y" || return 1
   # LCTL_SESSIONS — an adapter env override (OQ-1), zero core surface
-  LCTL_SESSIONS=4 LCTL_TEST_ENGINE=gufo hf 'gufo_render_compose 27b-parallel 163840' >/dev/null 2>&1 || return 1
+  LCTL_SESSIONS=4 LCTL_TEST_ENGINE=gufo hf 'gufo_render_compose qwen3.8-27b 163840' >/dev/null 2>&1 || return 1
   grep -qF -- '--sessions 4 --context 163840' "$y" || return 1
   # the stage-8 contract: the hook with a target dir renders compose.yml
   # THERE (the inputs — the tpl + the stack's canon.env, the canon left
@@ -206,23 +205,23 @@ scen_g1_compose() {
   LCTL_TEST_ENGINE=gufo hf "engine_write_compose '$d'" >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$d/compose.yml" || return 1
   grep -qF -e '--sessions 2 --context 196608' "$d/compose.yml" || return 1
-  grep -qF '".data/gufo/profiles/27b-parallel:/cache"' "$d/compose.yml" || return 1
+  grep -qF '".data/gufo/profiles/qwen3.8-27b:/cache"' "$d/compose.yml" || return 1
   return 0
 }
 
-# G1-probe ok: 27b-parallel without a canon — the 210000 step (load_failed) →
+# G1-probe ok: qwen3.8-27b without a canon — the 210000 step (load_failed) →
 #     196608 (the engine raised the 163840 fact — accepted, the ladder
 #     STOPS): EXACTLY 2 ups, the 163840 canon, a journal with two
 #     verdicts, the third steps (163840/131072) not reached
 scen_g1_probe_ok() {
   new_stack g1probe1; fresh_log
-  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-27b-parallel-2.log"
+  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-qwen3.8-27b-2.log"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOGFAIL:$GLOG1638" \
-    hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
+    hf 'engine_apply_profile qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] || { echo "DBG-probe-ok rc=$rc: $(tail -3 <<<"$out")" >&2; return 1; }
-  grep -q 'no pair canon (27b-parallel × 2) — probing the ladder: 210000 196608 163840 131072' <<<"$out" || return 1
+  grep -q 'no pair canon (qwen3.8-27b × 2) — probing the ladder: 210000 196608 163840 131072' <<<"$out" || return 1
   [ "$(ups_count)" = 2 ] || return 1
-  grep -q '^GUFO_CONTEXT_27b_parallel=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   grep -q 'step 210000: a load attempt (sessions 2)' "$j" && \
     grep -q 'step 210000: REFUSED — load_failed (admission/load refusal)' "$j" && \
     grep -q 'step 196608: the engine came up with the actual 163840 — accepting the fact' "$j" || return 1
@@ -235,14 +234,14 @@ scen_g1_probe_ok() {
 #     STOPS (exactly 1 up)
 scen_g1_probe_fact() {
   new_stack g1probe2; fresh_log
-  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-27b-parallel-2.log"
+  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-qwen3.8-27b-2.log"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOG1638" \
-    hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
+    hf 'engine_apply_profile qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] || return 1
   grep -q 'step 210000: the engine came up with the actual 163840 — accepting the fact' <<<"$out" || return 1
   grep -q 'WARN: probe: requested context 210000, the server came up at 163840' <<<"$out" || return 1
   grep -qF 'F21' <<<"$out" || return 1                            # the WARN does not blame the engine
-  grep -q '^GUFO_CONTEXT_27b_parallel=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   [ "$(ups_count)" = 1 ] || return 1                              # the ladder STOPS
   ! grep -q 'step 196608: a load attempt' "$j" || return 1            # no smaller steps were made
   return 0
@@ -253,9 +252,9 @@ scen_g1_probe_fact() {
 #     journal with 4 refusals
 scen_g1_probe_die() {
   new_stack g1probe3; fresh_log
-  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-27b-parallel-2.log"
+  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-qwen3.8-27b-2.log"
   out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOGFAIL" \
-    hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
+    hf 'engine_apply_profile qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" != 0 ] || return 1
   grep -q 'this too is a result' <<<"$out" || return 1
   grep -q 'FATAL: probe: all the ladder steps refused' <<<"$out" || return 1
@@ -269,10 +268,13 @@ scen_g1_probe_die() {
 scen_g1_probe_single() {
   new_stack g1probe4; fresh_log
   local out rc
-  out=$(LCTL_TEST_ENGINE=gufo hf 'engine_apply_profile 27b' 2>&1); rc=$?
+  # a ladder-less profile (the solo 27b is deleted — a temp qwen3.8-27b copy without a ladder)
+  { grep -v '^P_PROBE_LADDER=' "$ROOT/engines/gufo/profiles/qwen3.8-27b.env"; printf "P_PROBE_LADDER='-'\n"; } > "$ROOT/engines/gufo/profiles/probe.env" || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'engine_apply_profile probe' 2>&1); rc=$?
+  rm -f "$ROOT/engines/gufo/profiles/probe.env"
   [ "$rc" = 0 ] && [ "$(ups_count)" = 0 ] || return 1
-  grep -q '^GUFO_CONTEXT_27b=262144$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
-  grep -qF -e '--context 262144' "$LCTL_TEST_STACK/compose.yml" || return 1
+  grep -q '^GUFO_CONTEXT_probe=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -qF -e '--context 210000' "$LCTL_TEST_STACK/compose.yml" || return 1
   return 0
 }
 
@@ -295,8 +297,8 @@ scen_g2_health_path_gufo() {
 scen_g2_health() {
   local out rc n
   # parse_route: a name with spaces in full (EXP-005 live — the GLOGSP fixture)
-  LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" hf 'engine_check_route 27b' >/dev/null 2>&1 || return 1
-  out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_check_route 27b' 2>&1) || return 1
+  LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" hf 'engine_check_route qwen3.8-27b' >/dev/null 2>&1 || return 1
+  out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$GLOGSP" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" hf 'engine_check_route qwen3.8-27b' 2>&1) || return 1
   printf '%s' "$out" | grep -qF 'route: mtp, sessions 2, ctx 262144 (model: Qwen3.8 Flash Next)' || return 1
   # engine_health_ok: any /ready body — healthy (curl -f filtered the 5xx)
   LCTL_TEST_ENGINE=gufo hf 'printf "OK" | engine_health_ok' >/dev/null 2>&1 || return 1
@@ -322,20 +324,20 @@ scen_g2_health() {
   [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'health not done' || return 1
   # the status lines: the hline ("health/profile/route/cache") and the JSON (valid, route/autostart)
   cat "$GLOGOK" "$GLOGCONF" > "$TMP/glog-full"
-  mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles/27b"
-  truncate -s 104857600 "$LCTL_TEST_STACK/.data/gufo/profiles/27b/cache.bin"   # 0.1 GiB of cache for the JSON assert
+  mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles/qwen3.8-27b"
+  truncate -s 104857600 "$LCTL_TEST_STACK/.data/gufo/profiles/qwen3.8-27b/cache.bin"   # 0.1 GiB of cache for the JSON assert
   echo 1 > "$FAUXCNT.upok"   # faux inspect: the container running (the status gate reads .State.Status, fix:route-cache)
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_status_health' 2>&1) || return 1
-  printf '%s' "$out" | grep -q 'health: ok | profile: 27b | route: dflash2, sessions 1, ctx 262144' || return 1
-  printf '%s' "$out" | grep -q 'cache: .*/27b (' || return 1
+  printf '%s' "$out" | grep -q 'health: ok | profile: qwen3.8-27b | route: dflash2, sessions 1, ctx 262144' || return 1
+  printf '%s' "$out" | grep -q 'cache: .*/qwen3.8-27b (' || return 1
   out=$(LCTL_TEST_ENGINE=gufo LCTL_FAUX_PODMAN_LOGS="$TMP/glog-full" LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
-    PROFILE="27b" AUTO="enabled" WDOG="disabled" hf 'engine_status_json' 2>&1) || return 1
+    PROFILE="qwen3.8-27b" AUTO="enabled" WDOG="disabled" hf 'engine_status_json' 2>&1) || return 1
   printf '%s' "$out" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 assert d["engine"] == "gufo", d
-assert d["profile"] == "27b", d
+assert d["profile"] == "qwen3.8-27b", d
 assert d["health"] == "ok", d
 assert d["route"] == {"speculative": "dflash2", "sessions": 1, "context": 262144,
                       "model": "qwen3.8-27b-IQ4_XS-pure"}, d
@@ -410,11 +412,11 @@ scen_g3_agent_happy() {
     LCTL_FAUX_PORTOPEN=1 LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 0 ] || { printf '%s\n' "$out" | tail -25 >&2; return 1; }
-  printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=0' || return 1
-  printf '%s' "$out" | grep -q 'PASS: the 15-turn session' && \
-    printf '%s' "$out" | grep -q 'PASS: follow-up 25k' && \
-    printf '%s' "$out" | grep -q 'PASS: \[doc 25k\] q2' && \
-    printf '%s' "$out" | grep -q 'PASS: restart-restore' || return 1
+  printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=0 WARN=4 FAIL=0' || return 1
+  printf '%s' "$out" | grep -q 'WARN: the 15-turn session' && \
+    printf '%s' "$out" | grep -q 'WARN: follow-up 25k' && \
+    printf '%s' "$out" | grep -q 'WARN: \[doc 25k\] q2' && \
+    printf '%s' "$out" | grep -q 'WARN: restart-restore' || return 1
   printf '%s' "$out" | grep -q 'restore: reuse=live — the disk-restore works' || return 1
   printf '%s' "$out" | grep -q 'restart-restore RESTARTS the container' || return 1
   [ "$(grep -c 'chat/completions' "$FAUXLOG")" = 25 ] || return 1   # stage1 24 + stage2 1
@@ -422,11 +424,11 @@ scen_g3_agent_happy() {
   return 0
 }
 
-# G3-agent-check WARN references: the 27b-parallel profile — the references not taken →
+# G3-agent-check WARN references: the qwen3.8-27b profile — the references not taken →
 #     PASS=0 WARN=4 FAIL=0, rc 0 (WARN ≠ FAIL)
 scen_g3_agent_warn() {
   new_stack g3ac2; fresh_log
-  hf 'hf_up_locked; write_env 27b-parallel "$(profile_field 27b-parallel 1)"' >/dev/null 2>&1 || return 1
+  hf 'hf_up_locked; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   local out rc
   out=$(LCTL_TEST_ENGINE=gufo ROUTE_MODEL="qwen3.8-27b-IQ4_XS-pure" ROUTE_SPEC=dflash2 ROUTE_SESSIONS=2 ROUTE_CTX=163840 \
     LCTL_SMOKE_RETRY_S=0 LCTL_FAUX_PODMAN_LOGS="$GLOGOK" LCTL_FAUX_CURL_TIMINGS=1 LCTL_FAUX_CURL_REUSE=disk \
@@ -449,7 +451,7 @@ scen_g3_agent_fail() {
     LCTL_FAUX_PORTOPEN=1 LCTL_TEST_PATH="$FAUX_GUFO:$PATH" \
     hf 'engine_agent_check' 2>&1); rc=$?
   [ "$rc" = 1 ] || return 1
-  printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=4 WARN=0 FAIL=1' || return 1
+  printf '%s' "$out" | grep -q 'AGENT-CHECK: PASS=0 WARN=4 FAIL=1' || return 1
   printf '%s' "$out" | grep -q 'FAIL: the disk-restore did not work (reuse=none)' || return 1
   return 0
 }
@@ -466,7 +468,7 @@ scen_g3_switch() {
   rm -rf "$tree"; mkdir -p "$tree"
   cp -a "$ROOT/lctl" "$ROOT/core" "$ROOT/engines" "$tree/" || return 1
   # the canon: hipfire deployed (a former window), the units active
-  printf 'LCTL_ENGINE=hipfire\nLCTL_PROFILE=27b\nLCTL_MODEL=qwen3.8:27b-mq4-xts\nLCTL_PORT=11435\nLCTL_BIND=0.0.0.0\n' > "$LCTL_TEST_STACK/.env"
+  printf 'LCTL_ENGINE=hipfire\nLCTL_PROFILE=qwen3.8-27b\nLCTL_MODEL=qwen3.8:27b-mq4-xts\nLCTL_PORT=11435\nLCTL_BIND=0.0.0.0\n' > "$LCTL_TEST_STACK/.env"
   # the weights in place (sparse fixtures of the pin sizes: a fetch = a SKIP without the network)
   local m="$LCTL_TEST_STACK/.data/gufo/models"
   mkdir -p "$m/27b" "$m/flash"
@@ -657,30 +659,30 @@ scen_g2_route_cache() {
   new_stack g2rc
   fresh_log
   local T1="2026-11-29T09:00:00.000000000Z" T2="2026-11-29T10:00:00.000000000Z" out
-  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b '$T1|dflash2|2|210000|model-cached'" >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_qwen3.8_27b '$T1|dflash2|2|210000|model-cached'" >/dev/null 2>&1 || return 1
   out=$(LCTL_FAUX_STARTED_AT="$T1" LCTL_TEST_ENGINE=gufo \
-    hf 'gufo_route_fresh 27b; printf "%s|%s" "$ROUTE_MODEL" "$ROUTE_CTX"') || return 1
+    hf 'gufo_route_fresh qwen3.8-27b; printf "%s|%s" "$ROUTE_MODEL" "$ROUTE_CTX"') || return 1
   [ "$out" = "model-cached|210000" ] || return 1
   grep -q 'podman logs' "$FAUXLOG" && return 1                        # the hit — ZERO log reads
   fresh_log
   LCTL_FAUX_PODMAN_LOGS="$GLOGOK" LCTL_FAUX_STARTED_AT="$T2" LCTL_TEST_ENGINE=gufo \
-    hf 'gufo_route_fresh 27b' >/dev/null 2>&1 || return 1
+    hf 'gufo_route_fresh qwen3.8-27b' >/dev/null 2>&1 || return 1
   [ "$(grep -c 'podman logs' "$FAUXLOG")" = 1 ] || return 1           # exactly one read
   grep -q "podman logs --since $T2" "$FAUXLOG" || return 1            # the WINDOW, not a full scan
-  grep -q "GUFO_ROUTE_27b=$T2|dflash2|1|262144|qwen3.8-27b-IQ4_XS-pure" \
+  grep -q "GUFO_ROUTE_qwen3.8_27b=$T2|dflash2|1|262144|qwen3.8-27b-IQ4_XS-pure" \
     "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1      # re-stored under the new stamp
   fresh_log
-  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b sentinel" >/dev/null 2>&1 || return 1
-  LCTL_TEST_ENGINE=gufo hf 'gufo_route_fresh 27b' >/dev/null 2>&1 || true
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_qwen3.8_27b sentinel" >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'gufo_route_fresh qwen3.8-27b' >/dev/null 2>&1 || true
   grep -q 'podman logs --since' "$FAUXLOG" && return 1                # a non-stamp — no window (the full parse only)
-  grep -q '^GUFO_ROUTE_27b=sentinel$' \
+  grep -q '^GUFO_ROUTE_qwen3.8_27b=sentinel$' \
     "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1      # and no store over the sentinel
   # the podman 5.7 HUMAN stamp form (2026-11-30 live find): normalized to
   # RFC3339 → the same cache, a hit (the seam sends the raw human form)
   fresh_log
-  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_27b '2026-11-30T06:00:00Z|dflash2|2|210000|model-human'" >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf "gufo_canon_set GUFO_ROUTE_qwen3.8_27b '2026-11-30T06:00:00Z|dflash2|2|210000|model-human'" >/dev/null 2>&1 || return 1
   out=$(LCTL_FAUX_STARTED_AT="2026-11-30 09:00:00.123456789 +0300 MSK" LCTL_TEST_ENGINE=gufo \
-    hf 'gufo_route_fresh 27b; printf "%s" "$ROUTE_MODEL"') || return 1
+    hf 'gufo_route_fresh qwen3.8-27b; printf "%s" "$ROUTE_MODEL"') || return 1
   [ "$out" = "model-human" ] || return 1
   grep -q 'podman logs' "$FAUXLOG" && return 1                        # normalized → the cache hit, ZERO reads
   return 0
@@ -695,7 +697,7 @@ scen_g_stubs() {
   local out
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_LIST"') || return 1
   case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(engine_model_set inkling2-mini)|$(profile_field inkling2-mini 4)"') || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason qwen3.8-27b)|$(engine_model_set inkling2-mini)|$(profile_field inkling2-mini 4)"') || return 1
   [ "$out" = "qwen4-35b/inkling2-mini/|inkling2_mini|50" ] || return 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason qwen4-35b') || return 1
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile — no reason
@@ -709,7 +711,7 @@ gufo_scenarios() {
   if scen_g0_registry; then ok "G1: the gufo registry — 9 fields × 3 profiles by the task 3.1 literals, the R1+legacy aliases, the ladders, the EXP-007 ref, the pin sums (flash=111334654778)"; else bad "G1 registry/pins"; fi
   if scen_g0_pins_download; then ok "G2: the pins/delivery — file:// PASS sha, a SKIP without the network, a SHA-MISMATCH with removal, a 'low disk' preflight before the traffic, a pull by name (unknown → die)"; else bad "G2 pins/delivery"; fi
   if scen_g0_check_types; then ok "G3: check_types on the gguf fixtures — green/RED/'nothing to check'"; else bad "G3 check_types"; fi
-  if scen_g1_serve_args; then ok "G4: serve_args — the 27b canon byte-for-byte (with --mmproj, fix:w43), the parallel/flash role tokens + the cache tiers, the cleanliness, a foreign token → die"; else bad "G4 serve_args"; fi
+  if scen_g1_serve_args; then ok "G4: serve_args — the qwen3.8-27b canon byte-for-byte (with --mmproj, fix:w43), the parallel/flash role tokens + the cache tiers, the cleanliness, a foreign token → die"; else bad "G4 serve_args"; fi
   if scen_g1_canon; then ok "G5: canon.env — an upsert without duplicates, foreign keys intact, a read, unknown → ''"; else bad "G5 canon.env"; fi
   if scen_g1_compose; then ok "G6: the compose golden — name: gufo, the journald log pin (fix:log-pin), the F9 flags, the mounts/port, the field-7 fallback, the canon.env context wins, the LCTL_SESSIONS override; the stage-8 contract: a target directory gets compose.yml (the tpl+canon.env inputs), without an argument — \$STACK_DIR"; else bad "G6 compose render"; fi
   if scen_g1_probe_ok; then ok "G7: the probe ladder ok — 196608(load_failed)→163840(ok): exactly 2 ups, the canon 163840, the journal with verdicts, 131072 not reached"; else bad "G7 probe ok"; fi
@@ -722,8 +724,8 @@ gufo_scenarios() {
   if scen_g2_doctor; then ok "G13: the gufo doctor — the inventory+types green, the configured line, the best-effort /metrics, an empty set without die, the gpu-lock"; else bad "G13 doctor"; fi
   if scen_g_smoke_vision; then ok "G2v: the smoke vision — an mmproj in the set → the 6th request with an image_url, SMOKE: OK, exactly 6 calls (fix:w43)"; else bad "G2v smoke-vision"; fi
   if scen_g3_cmp_ref; then ok "G14: cmp_ref — not taken → a WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G14 cmp_ref"; fi
-  if scen_g3_agent_happy; then ok "G15: the agent-check happy — 25 chat POSTs, the summary PASS=4 WARN=0 FAIL=0, the state removed, the restart-restore reuse=live"; else bad "G15 agent-check happy"; fi
-  if scen_g3_agent_warn; then ok "G16: the agent-check 27b-parallel — the references not taken: PASS=0 WARN=4 FAIL=0 rc 0, reuse=disk"; else bad "G16 agent-check WARN"; fi
+  if scen_g3_agent_happy; then ok "G15: the agent-check happy — 25 chat POSTs, the summary PASS=0 WARN=4 FAIL=0 (the qwen3.8-27b refs are not taken — EXP-007), the state removed, the restart-restore reuse=live"; else bad "G15 agent-check happy"; fi
+  if scen_g3_agent_warn; then ok "G16: the agent-check qwen3.8-27b — the references not taken: PASS=0 WARN=4 FAIL=0 rc 0, reuse=disk"; else bad "G16 agent-check WARN"; fi
   if scen_g3_agent_fail; then ok "G17: the agent-check reuse=none — FAIL=1 rc 1 (the disk-restore did not work)"; else bad "G17 agent-check FAIL"; fi
   if scen_g3_switch; then ok "G18: the switch hipfire↔gufo — the hipfire off BEFORE the first up, the gufo flash bootstrap (the pins SKIP, the canon pre-seeded → the probe skipped), the gufo-compose units, the gufo canon"; else bad "G18 switch"; fi
   if scen_w1_plain; then ok "W1: the gufo panel plain W3.2 — 3 ticks over the metrics fixtures: [engine] (the uptime from the -t stamp presence, dflash2 K=7, f16 (16 bit), the 12/64 GiB budgets, lost 0; no Status row — D4), [metrics] the shared block (the last 21.4/98.7 gauge, cache 990.0k of 1.0M (99.0 %), accepted 60.0 % · τ — (tick1 — the session base, v2), queue 0 of 1 requests (fix:queue-deferred-gufo), ttft -, generated 50.0k), the row-2 specificity removed, the live pulse +300/+512, the done pulse drafts +60 cycles/tick (ΔK_ROUNDS), the logs with -t (the stamp cut off), no \"?\""; else bad "W1 plain stream"; fi

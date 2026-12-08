@@ -5,17 +5,18 @@
 # registry's skeleton: the list, the default, the alias normalization and
 # the P_*-file readers (ref_get / profile_ladder). The values and their
 # comments live in the profile files themselves.
-# The canon names are R1 (agnostic): 27b-single→27b,
-# 27b-multi→27b-parallel, flash-multi→flash. The values are the legacy
+# The canon names are R1 (agnostic): flash-multi→flash; the 27b profile is
+# ONE since 2026-12-08 — qwen3.8-27b (renamed from 27b-parallel; the solo
+# 27b profile deleted, the owner's call). The values are the legacy
 # lib/profiles.sh lineage (AGENT-CONFIGS pp.3–4; a divergence
 # without a new window is forbidden).
 #
-# @typedef profile_id: '27b' | '27b-parallel' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
+# @typedef profile_id: 'qwen3.8-27b' | 'flash' | 'qwen4-35b' | 'inkling2-mini'
 # @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini'
 
-PROFILE_LIST="27b 27b-parallel flash qwen4-35b inkling2-mini"
-# @type profile_id PROFILE_DEFAULT=27b
-PROFILE_DEFAULT=27b
+PROFILE_LIST="qwen3.8-27b flash qwen4-35b inkling2-mini"
+# @type profile_id PROFILE_DEFAULT=qwen3.8-27b
+PROFILE_DEFAULT=qwen3.8-27b
 # qwen4-35b and inkling2-mini are REAL on gufo (the weights pinned in
 # models.sh); the stub ids remain on halogen/hipfire only (their adapters'
 # profile files carry P_UNSUPPORTED).
@@ -50,9 +51,9 @@ profile_ladder() {
   )
 }
 
-# Purpose: normalize a profile alias to the canonical id (R1): 27b and the
-#   legacy names (27b-single/single) → 27b; 27b-parallel and legacy
-#   (27b-multi/multi) → 27b-parallel; flash and legacy flash-multi → flash;
+# Purpose: normalize a profile alias to the canonical id (R1): every 27b
+#   name (canon qwen3.8-27b, legacy 27b/27b-parallel/27b-single/27b-multi/
+#   single/multi) → qwen3.8-27b; flash and legacy flash-multi → flash;
 #   a canon passes as is.
 #
 # @param 1: string          # an alias (incl. legacy) or a canonical id
@@ -60,8 +61,7 @@ profile_ladder() {
 # @returns integer          # 0 — the canon printed; 1 — an unknown value
 resolve_profile() {
   case "$1" in
-    27b|27b-single|single)         echo 27b ;;
-    27b-parallel|27b-multi|multi)  echo 27b-parallel ;;
+    27b|27b-single|single|27b-parallel|27b-multi|multi|qwen3.8-27b) echo qwen3.8-27b ;;
     flash|flash-multi)             echo flash ;;
     qwen4-35b|inkling2-mini)       echo "$1" ;;   # pass-through: the qwen4-35b and inkling2-mini profiles resolve by name
     *) return 1 ;;

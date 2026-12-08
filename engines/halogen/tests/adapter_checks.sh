@@ -22,32 +22,28 @@ scen_h1_registry() {
   [ "$out" = "flash/flash/flash" ] || return 1
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_DEFAULT|$PROFILE_LIST"') || return 1
-  [ "$out" = "flash|flash 27b 27b-parallel qwen4-35b inkling2-mini" ] || return 1   # 27b + 27b-parallel added 2026-11-28 (27b-ht4); the stubs listed (fix:stub-gate)
-  # 27b-parallel: the fields (draft '-', the gate 56 = the 55.4 ledger EXP-015,
+  [ "$out" = "flash|flash qwen3.8-27b qwen4-35b inkling2-mini" ] || return 1   # qwen3.8-27b = the renamed 27b-parallel, the solo 27b deleted (12-08); the stubs listed (fix:stub-gate)
+  # qwen3.8-27b: the fields (draft '-', the gate 56 = the 55.4 ledger EXP-015,
   # 2 slots, ctx 210000), the halogen_27b set, the refs not taken, the model
   # canon, the pool force FIT=0
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile 27b-parallel)|$(profile_field 27b-parallel 1)|$(profile_field 27b-parallel 3)|$(profile_field 27b-parallel 4)|$(profile_field 27b-parallel 6)|$(profile_field 27b-parallel 7)|$(profile_field 27b-parallel 9)"') || return 1
-  [ "$out" = "27b-parallel|qwen38-27b-ht4.hgn|-|56|2|210000|-" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(profile_field 27b-parallel 2 | wc -w)|$(engine_model_set 27b-parallel)|$(ref_get 27b-parallel session)|$(model_id_canon 27b-parallel)"') || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile qwen3.8-27b)|$(profile_field qwen3.8-27b 1)|$(profile_field qwen3.8-27b 3)|$(profile_field qwen3.8-27b 4)|$(profile_field qwen3.8-27b 6)|$(profile_field qwen3.8-27b 7)|$(profile_field qwen3.8-27b 9)"') || return 1
+  [ "$out" = "qwen3.8-27b|qwen38-27b-ht4.hgn|-|56|2|210000|-" ] || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(profile_field qwen3.8-27b 2 | wc -w)|$(engine_model_set qwen3.8-27b)|$(ref_get qwen3.8-27b session)|$(model_id_canon qwen3.8-27b)"') || return 1
   [ "$out" = "8|halogen_27b||halogen-qwen3.8-27b" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src 27b-parallel; printf %s "${P_KV_POOL_FIT:-1}"') || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src qwen3.8-27b; printf %s "${P_KV_POOL_FIT:-1}"') || return 1
   [ "$out" = "0" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src 27b-parallel; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-0}"') || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src qwen3.8-27b; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-0}"') || return 1
   [ "$out" = "16384/0" ] || return 1   # F45 (MAX_TOK) + F47 (ADMIT 0: an explicit value breaks the write-behind)
-  # 27b: the alias, the fields 1–9 (draft '-', the gate 85 — an estimate
-  # before the first calibration), the halogen_27b set (8 files,
-  # 14 730 644 964 B), the roles (main ht4, mmproj vision, NO draft),
-  # the model canon from P_MODEL_ID
+  # the solo 27b profile is deleted (12-08): the legacy alias resolves to
+  # qwen3.8-27b, the profile file is gone (the ladder reads '-')
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope2' >/dev/null 2>&1 && return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile 27b)|$(profile_field 27b 1)|$(profile_field 27b 3)|$(profile_field 27b 4)|$(profile_field 27b 6)|$(profile_field 27b 7)|$(profile_field 27b 9)"') || return 1
-  [ "$out" = "27b|qwen38-27b-ht4.hgn|-|90|4|262144|-" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(profile_field 27b 2 | wc -w)|$(profile_ladder 27b)|$(ref_get 27b session)|$(engine_model_set 27b)"') || return 1
-  [ "$out" = "8|-||halogen_27b" ] || return 1   # the ref not taken — empty (the agent-check WARN is honest)
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile 27b)/$(profile_ladder 27b)"') || return 1
+  [ "$out" = "qwen3.8-27b/-" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'weights_for halogen_27b | awk -F"|" "{s+=\$2} END{printf \"%.0f\", s+0}"') || return 1
   [ "$out" = "14730644964" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(set_file_role halogen_27b main)|$(set_file_role halogen_27b draft 2>/dev/null)|$(set_file_role halogen_27b mmproj)"') || return 1
   [ "$out" = "qwen38-27b-ht4.hgn||qwen38-27b-vision.hgn" ] || return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(model_id_canon 27b)|$(model_id_canon flash)"') || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(model_id_canon qwen3.8-27b)|$(model_id_canon flash)"') || return 1
   [ "$out" = "halogen-qwen3.8-27b|qwen3.8-flash-next" ] || return 1
   # the sets are disjoint by file name — the cross-profile pull
   # (engine_pull_model scans halogen_flash + halogen_27b) relies on it
@@ -161,8 +157,8 @@ scen_h3_compose() {
   mkdir -p "$TMP/h3-target"
   out=$(LCTL_TEST_ENGINE=halogen LCTL_FAUX_TMP="$TMP" hf 'set_models_dir flash; : > "$MODELS_DIR/qwen38-flash-next-vision.hgn"; engine_write_compose "$LCTL_FAUX_TMP/h3-target"; cat "$LCTL_FAUX_TMP/h3-target/compose.yml"' 2>&1) || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_VISION_TOWER: "1"' || return 1
-  # 27b-parallel: the pool force — ctx 210000, a 2×CTX pool, FIT=0 (EXP-015/F41)
-  out=$(LCTL_TEST_ENGINE=halogen hf 'set_models_dir 27b-parallel; halogen_render_compose 27b-parallel; cat "$STACK_DIR/compose.yml"' 2>&1) || return 1
+  # qwen3.8-27b: the pool force — ctx 210000, a 2×CTX pool, FIT=0 (EXP-015/F41)
+  out=$(LCTL_TEST_ENGINE=halogen hf 'set_models_dir qwen3.8-27b; halogen_render_compose qwen3.8-27b; cat "$STACK_DIR/compose.yml"' 2>&1) || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_SLOTS: "2"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_CTX: "210000"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_POSITIONS: "420000"' || return 1
@@ -469,7 +465,7 @@ ADAPTER_FUNCS+=" halogen_scenarios"
 halogen_scenarios() {
   # on LCTL_HDBG=1 a failed scenario is re-run with an output tail (stderr)
   local _d=${LCTL_HDBG:-}
-  if scen_h1_registry; then ok "H1: the halogen registry — the flash+27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/27b model_id_canon), the image pin = 0.22.4"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
+  if scen_h1_registry; then ok "H1: the halogen registry — the flash+qwen3.8-27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/qwen3.8-27b model_id_canon), the image pin = 0.22.4"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
   if scen_h2_pins_download; then ok "H2: the delivery — file:// PASS sha, a SKIP by size, the tokenizer/ dirname by the pre-flight, a SHA-MISMATCH with removal, a pull by name (unknown → die), a cross-profile pull (fix:pull-set-resolution — the MODELS_DIR set wins over cur_profile: the qwen4 tokenizer is not the flash bytes)"; else bad "H2 delivery"; [ -n "$_d" ] && scen_h2_pins_download 2>&1 | tail -15 >&2; fi
   if scen_h3_compose; then ok "H3: the compose golden — name: halogen, the journald log pin (fix:log-pin), the env literals (CHECKPOINT/MODEL_ID/KV_SLOTS), the port 11435:11435, /models:ro, vision off→empty/on→\"1\" (a file on disk), the determinism, a target directory (stage 8)"; else bad "H3 compose render"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
   if scen_h4_env; then ok "H4: the env render — the LCTL_* canon + the HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi

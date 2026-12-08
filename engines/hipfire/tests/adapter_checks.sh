@@ -26,12 +26,12 @@ chmod +x "$FAUX_FULL/curl"
 # A-registry: the resolve_profile aliases, the default, the format fields (the core contract §2.2)
 scen_a_registry() {
   local out
-  out=$(hf 'echo "$(resolve_profile 27b-parallel)/$(resolve_profile slots)/$(resolve_profile flash-multi)/$(resolve_profile 27b-single)"') || return 1
-  [ "$out" = "27b-parallel/27b-parallel/flash/27b" ] || return 1
+  out=$(hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile slots)/$(resolve_profile flash-multi)/$(resolve_profile 27b-single)"') || return 1
+  [ "$out" = "qwen3.8-27b/qwen3.8-27b/flash/qwen3.8-27b" ] || return 1
   hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(hf 'echo "$PROFILE_DEFAULT"') || return 1
-  [ "$out" = "27b" ] || return 1
-  out=$(hf 'echo "$(profile_field 27b 1) $(profile_field 27b 3) $(profile_field flash 4)"') || return 1
+  [ "$out" = "qwen3.8-27b" ] || return 1
+  out=$(hf 'echo "$(profile_field qwen3.8-27b 1) $(profile_field qwen3.8-27b 3) $(profile_field flash 4)"') || return 1
   [ "$out" = "qwen3.8:27b-mq4-xts qwen3.8:27b-draft-mq4 80" ] || return 1
 }
 
@@ -74,13 +74,13 @@ scen_a_smoke_novision() {
     && ! grep -q 'image_url' "$FAUXLOG"
 }
 
-# A-apply_profile: the 27b-parallel branch's cfgset keys in the podman
+# A-apply_profile: the qwen3.8-27b branch's cfgset keys in the podman
 # journal (dflash on, the slots from SLOTS, the ctx from MAX_SEQ), rc 0
 scen_a_apply_profile() {
   new_stack a-apply; fresh_log
   local out rc cat
   cat="$LCTL_TEST_STACK/$(grep '^HIPFIRE_STATE_DIR' "$LCTL_TEST_STACK/.env" | cut -d= -f2)/config/models.toml"
-  out=$(hf 'engine_apply_profile 27b-parallel' 2>&1); rc=$?
+  out=$(hf 'engine_apply_profile qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] \
     && grep -qF 'config set speculation.dflash on' "$FAUXLOG" \
     && grep -qF 'config set serve.multi_slot_slots 2' "$FAUXLOG" \
@@ -90,10 +90,10 @@ scen_a_apply_profile() {
     && grep -qF 'registry_tag = "qwen3.8:27b-mq4-xts"' "$cat"
 }
 
-# A-route: engine_check_route 27b-parallel — the multi_slot line (faux /health)
+# A-route: engine_check_route qwen3.8-27b — the multi_slot line (faux /health)
 scen_a_route() {
   local out rc
-  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'engine_check_route 27b-parallel' 2>&1); rc=$?
+  out=$(LCTL_TEST_PATH="$FAUX_FULL:$PATH" hf 'engine_check_route qwen3.8-27b' 2>&1); rc=$?
   [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'route: multi_slot'
 }
 
@@ -105,9 +105,9 @@ scen_a_status_lines() {
     && printf '%s' "$out" | grep -q 'health: ok' \
     && printf '%s' "$out" | grep -q 'model: m' \
     && printf '%s' "$out" | grep -q 'slots: 2' || return 1
-  out=$(hf 'printf "%s" "{\"status\":\"ok\",\"model\":\"m\"}" | PROFILE="27b" AUTO="enabled" WDOG="enabled" engine_status_json' 2>&1); rc=$?
+  out=$(hf 'printf "%s" "{\"status\":\"ok\",\"model\":\"m\"}" | PROFILE="qwen3.8-27b" AUTO="enabled" WDOG="enabled" engine_status_json' 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q '"profile": "27b"' \
+    && printf '%s' "$out" | grep -q '"profile": "qwen3.8-27b"' \
     && printf '%s' "$out" | grep -q '"autostart": true'
 }
 
@@ -117,7 +117,7 @@ scen_a_status_lines() {
 #     is not read), without an argument — the former place
 scen_a_compose() {
   new_stack a-compose
-  hf 'set_models_dir 27b; write_stack_files; write_env 27b "$(profile_field 27b 1)"' >/dev/null 2>&1 || return 1
+  hf 'set_models_dir qwen3.8-27b; write_stack_files; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"' >/dev/null 2>&1 || return 1
   grep -qF 'name: hipfire' "$LCTL_TEST_STACK/compose.yml" || return 1
   grep -qF 'driver: journald' "$LCTL_TEST_STACK/compose.yml" || return 1   # fix:log-pin (EXP-018/F48) — the anchor: both services
   # OPS1 (W3.2.2): the ports line — the LCTL_BIND env-model canon (the
@@ -382,7 +382,7 @@ scen_a_stubs() {
   local out
   out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$PROFILE_LIST"') || return 1
   case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
-  out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason 27b)|$(profile_field inkling2-mini 4)"') || return 1
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason qwen3.8-27b)|$(profile_field inkling2-mini 4)"') || return 1
   [ "$out" = "qwen4-35b/inkling2-mini/|48" ] || return 1
   out=$(LCTL_TEST_ENGINE=hipfire hf 'profile_unsupported_reason qwen4-35b') || return 1
   printf '%s' "$out" | grep -q 'does not register Qwen4-35B-A3B' || return 1
@@ -397,8 +397,8 @@ hipfire_scenarios() {
   if scen_a_smoke; then ok "A3: engine_smoke — 5 core_smoke requests (3 texts + stream + tools, fix:w42) via the faux curl, SMOKE: OK"; else bad "A3 smoke"; fi
   if scen_a_smoke_vision; then ok "A3v: the smoke vision gate — a vision.hfq in the set → the 6th request with an image_url, SMOKE: OK (fix:w43)"; else bad "A3v smoke-vision"; fi
   if scen_a_smoke_novision; then ok "A3n: the smoke without the tower — NO image_url (a text profile is not made more expensive, fix:w43; the w43 mutation stands on this scenario)"; else bad "A3n smoke-novision"; fi
-  if scen_a_apply_profile; then ok "A4: engine_apply_profile 27b-parallel — the cfgset dflash/slots/ctx/vmm in the journal, rc 0"; else bad "A4 apply_profile"; fi
-  if scen_a_route; then ok "A5: engine_check_route 27b-parallel — the \"route: multi_slot\" line"; else bad "A5 route"; fi
+  if scen_a_apply_profile; then ok "A4: engine_apply_profile qwen3.8-27b — the cfgset dflash/slots/ctx/vmm in the journal, rc 0"; else bad "A4 apply_profile"; fi
+  if scen_a_route; then ok "A5: engine_check_route qwen3.8-27b — the \"route: multi_slot\" line"; else bad "A5 route"; fi
   if scen_a_status_lines; then ok "A6: the status lines — the hline (health/model/slots) and the JSON (profile/autostart)"; else bad "A6 status lines"; fi
   if scen_a_compose; then ok "A7: engine_write_compose — the goldens with name: hipfire, the journald log pin (fix:log-pin) + the DFlash wiring in compose.local.yml; the stage-8 contract: with a target directory the triple is written there, without an argument — the old place; OPS1: the ports line on the LCTL_BIND canon (the default 0.0.0.0, HIPFIRE_BIND removed), the .env carries LCTL_BIND"; else bad "A7 compose files"; fi
   if scen_a_bench_extras; then ok "A8: engine_bench_extras (stage 7) — the τ=13.18 from the logs into the JSON tau_s, ROUTE_SPEC, no tau → null"; else bad "A8 bench-extras"; fi

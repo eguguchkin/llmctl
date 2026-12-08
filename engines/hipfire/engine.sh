@@ -62,7 +62,7 @@ canon_catalog() {
   local prof="$1" id tag file
   case "$prof" in
     flash) id=qwen3.8-flash-next tag=$(profile_field flash 1) file=qwen3.8-flash-next-base.mq4-xts ;;
-    *)     id=qwen3.8-27b tag=$(profile_field 27b 1) file=qwen3.8-27b.mq4-xts ;;
+    *)     id=qwen3.8-27b tag=$(profile_field qwen3.8-27b 1) file=qwen3.8-27b.mq4-xts ;;
   esac
   mkdir -p "$STACK_DIR/$(env_val HIPFIRE_STATE_DIR)/config"
   printf 'schema_version = 1\n\n[models."%s"]\npath = "/home/hipfire/.hipfire/models/%s"\nregistry_tag = "%s"\n' \
@@ -102,7 +102,7 @@ engine_apply_profile() {
   if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi   # the sessions' 12 GiB RAM tier: without it the session-cache as a whole (the disk tier included) does not attach (carriers.rs:10100 — the session_budget>0 gate; it was 0 on 27b/parallel → «Cache RAM —», EXP-016 2026-11-24)
   if ! cfgset serve.idle_timeout_seconds 0; then failed="$failed serve.idle_timeout_seconds"; fi   # the model is resident: loaded at start (pre-warm), not unloaded on idle
   case "$prof" in
-    27b-parallel)
+    27b-parallel|qwen3.8-27b)
       if ! cfgset speculation.dflash on; then failed="$failed speculation.dflash"; fi
       if ! cfgset serve.multi_slot true; then failed="$failed serve.multi_slot"; fi
       if ! cfgset serve.multi_slot_slots "$SLOTS"; then failed="$failed serve.multi_slot_slots"; fi

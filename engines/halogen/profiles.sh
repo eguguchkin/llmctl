@@ -9,10 +9,10 @@
 # (ref_get / profile_ladder). The values and their «why» comments live in
 # the profile file itself.
 #
-# @typedef profile_id: 'flash' | '27b' | '27b-parallel' | 'qwen4-35b' | 'inkling2-mini'
+# @typedef profile_id: 'flash' | 'qwen3.8-27b' | 'qwen4-35b' | 'inkling2-mini'
 # @typedef weight_set: 'halogen_flash' | 'halogen_27b' | 'halogen_qwen4_35b'
 
-PROFILE_LIST="flash 27b 27b-parallel qwen4-35b inkling2-mini"
+PROFILE_LIST="flash qwen3.8-27b qwen4-35b inkling2-mini"
 # @type profile_id PROFILE_DEFAULT=flash
 PROFILE_DEFAULT=flash
 # inkling2-mini — the only STUB left (P_UNSUPPORTED in its profile file):
@@ -52,7 +52,9 @@ profile_ladder() {
 }
 
 # Purpose: normalize a profile alias to the canonical id: flash and the
-#   legacy halogen names (flash-single/solo) → flash; a canon passes as is.
+#   legacy halogen names (flash-single/solo) → flash; every 27b name
+#   (canon qwen3.8-27b, legacy 27b/27b-parallel) → qwen3.8-27b; a canon
+#   passes as is.
 #
 # @param 1: string          # an alias or a canonical id
 # @stdout profile_id        # the canonical id (only on rc 0)
@@ -60,8 +62,7 @@ profile_ladder() {
 resolve_profile() {
   case "$1" in
     flash|flash-single|solo) echo flash ;;
-    27b) echo 27b ;;
-    27b-parallel) echo 27b-parallel ;;
+    27b|27b-parallel|qwen3.8-27b) echo qwen3.8-27b ;;
     qwen4-35b|inkling2-mini) echo "$1" ;;   # the stubs — resolvable so the start gate refuses them by name
     *) return 1 ;;
   esac
