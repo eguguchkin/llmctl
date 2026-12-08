@@ -25,7 +25,7 @@
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 115.43 | 53.12 | - | - | 15.05 → 1 799 tok/s | 0.82 | 68.47 | 108.46 |
-| halogen 0.22.3 | 125.31 | 66.53 | 7.37 | 5.04 | 12.99 → 2 084 tok/s | 0.33 | 81.62 | 113.30 |
+| halogen 0.22.4 | 125.40 | 66.33 | 7.43 | 5.01 | 13.01 → 2 081 tok/s | 0.33 | 81.08 | 112.86 |
 | hipfire 0.4.8 | 75.91 | 45.41 | - | - | 15.19 → 1 652 tok/s | 1.24 | 53.80 | 56.86 |
 
 ## profile inkling2-mini
@@ -34,12 +34,18 @@
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 108.13 | 66.98 | - | - | 17.01 → 1 591 tok/s | 2.22 | 96.20 | 117.77 |
 
+## profile qwen3.8-27b
+
+| engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
+|---|---|---|---|---|---|---|---|---|
+| halogen 0.22.4 | 79.45 | 31.27 | 15.04 | 8.15 | 50.69 → 534 tok/s | 2.12 | 43.20 | 52.33 |
+
 ## profile qwen4-35b
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.40 | 103.71 | 77.67 | - | - | 11.29 → 2 399 tok/s | 0.55 | 97.55 | 152.24 |
-| halogen 0.22.3 | 166.22 | 111.06 | 4.72 | 3.43 | 9.54 → 2 840 tok/s | 0.49 | 133.87 | 190.24 |
+| halogen 0.22.4 | 199.69 | 107.42 | 4.46 | 3.15 | 9.80 → 2 763 tok/s | 0.43 | 136.37 | 202.24 |
 
 ## How to read
 
