@@ -29,7 +29,7 @@ scen_h1_registry() {
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile qwen3.8-27b)|$(profile_field qwen3.8-27b 1)|$(profile_field qwen3.8-27b 3)|$(profile_field qwen3.8-27b 4)|$(profile_field qwen3.8-27b 6)|$(profile_field qwen3.8-27b 7)|$(profile_field qwen3.8-27b 9)"') || return 1
   [ "$out" = "qwen3.8-27b|qwen38-27b-ht4.hgn|-|56|2|210000|-" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(profile_field qwen3.8-27b 2 | wc -w)|$(engine_model_set qwen3.8-27b)|$(ref_get qwen3.8-27b session)|$(model_id_canon qwen3.8-27b)"') || return 1
-  [ "$out" = "8|halogen_27b||halogen-qwen3.8-27b" ] || return 1
+  [ "$out" = "8|halogen_27b||qwen3.8-27b" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src qwen3.8-27b; printf %s "${P_KV_POOL_FIT:-1}"') || return 1
   [ "$out" = "0" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src qwen3.8-27b; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-0}"') || return 1
@@ -44,7 +44,7 @@ scen_h1_registry() {
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(set_file_role halogen_27b main)|$(set_file_role halogen_27b draft 2>/dev/null)|$(set_file_role halogen_27b mmproj)"') || return 1
   [ "$out" = "qwen38-27b-ht4.hgn||qwen38-27b-vision.hgn" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(model_id_canon qwen3.8-27b)|$(model_id_canon flash)"') || return 1
-  [ "$out" = "halogen-qwen3.8-27b|qwen3.8-flash-next" ] || return 1
+  [ "$out" = "qwen3.8-27b|qwen3.8-flash-next" ] || return 1
   # the sets are disjoint by file name — the cross-profile pull
   # (engine_pull_model scans halogen_flash + halogen_27b) relies on it
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(weights_for halogen_flash | grep -c "^qwen38-27b-ht4")|$(weights_for halogen_27b | grep -c "^qwen38-flash-next-v2")"') || return 1
@@ -165,7 +165,7 @@ scen_h3_compose() {
   printf '%s' "$out" | grep -qF 'HALOGEN_KV_POOL_FIT: "0"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_MAX_TOK: "16384"' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_ADMIT_CHUNK: "0"' || return 1            # F47: 0 = the disk write-behind lives
-  printf '%s' "$out" | grep -qF 'HALOGEN_MODEL_ID: "halogen-qwen3.8-27b"' || return 1
+  printf '%s' "$out" | grep -qF 'HALOGEN_MODEL_ID: "qwen3.8-27b"' || return 1
   return 0
 }
 
