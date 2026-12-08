@@ -76,7 +76,7 @@ scen_h1_registry() {
   [ "$out" = "qwen38-flash-next-v2.hgn|qwen38-flash-next-drafter-r2-ht4.hgn|qwen38-flash-next-vision.hgn" ] || return 1
   # the contract globals: the image pin = the version (not latest), a fail-pattern set
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$ENGINE_VERSION|$ENGINE_IMAGE|$ENGINE_HEALTH_PATH|$ENGINE_FAIL_PATTERN"') || return 1
-  [ "$out" = "0.22.3|ghcr.io/peonist-ai/halogen-flash-server:0.22.3|/health|fatal|refusing" ] || return 1
+  [ "$out" = "0.22.4|ghcr.io/peonist-ai/halogen-flash-server:0.22.4|/health|fatal|refusing" ] || return 1
   return 0
 }
 
@@ -137,7 +137,7 @@ scen_h3_compose() {
   # vision off: the sidecar not downloaded → an empty VISION_TOWER (a text-only raise)
   out=$(LCTL_TEST_ENGINE=halogen hf 'set_models_dir flash; halogen_render_compose flash; cat "$STACK_DIR/compose.yml"' 2>&1) || return 1
   printf '%s' "$out" | grep -qF 'name: halogen' || return 1
-  printf '%s' "$out" | grep -qF 'ghcr.io/peonist-ai/halogen-flash-server:0.22.3' || return 1
+  printf '%s' "$out" | grep -qF 'ghcr.io/peonist-ai/halogen-flash-server:0.22.4' || return 1
   printf '%s' "$out" | grep -qF 'driver: journald' || return 1   # fix:log-pin (EXP-018/F48)
   printf '%s' "$out" | grep -qF 'HALOGEN_API_PORT: "11435"' || return 1   # fix:halogen-api-port — the inner front = the outer one (otherwise the health leads nowhere)
   printf '%s' "$out" | grep -qF 'HALOGEN_CHECKPOINT: "/models/qwen38-flash-next-v2.hgn"' || return 1
@@ -182,7 +182,7 @@ scen_h4_env() {
   printf '%s' "$out" | grep -qF 'LCTL_PROFILE=flash' || return 1
   printf '%s' "$out" | grep -qF 'LCTL_MODEL=qwen38-flash-next-v2.hgn' || return 1
   printf '%s' "$out" | grep -qF 'HALOGEN_MODELS=' || return 1
-  printf '%s' "$out" | grep -qF 'HALOGEN_IMAGE=ghcr.io/peonist-ai/halogen-flash-server:0.22.3' || return 1
+  printf '%s' "$out" | grep -qF 'HALOGEN_IMAGE=ghcr.io/peonist-ai/halogen-flash-server:0.22.4' || return 1
   return 0
 }
 
@@ -194,16 +194,16 @@ scen_h5_health() {
   LCTL_TEST_ENGINE=halogen hf 'printf "" | engine_health_ok' >/dev/null 2>&1 && return 1
   # route-info: the JSON /health + /v1/models + /slots → a line with the version/slots/ctx/vision
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'halogen_route_info' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'route: halogen 0.22.3, slots 2, ctx 262144, vision on, input: text,image' || return 1
-  # a nested version (the live /health 0.22.3: version.engine) — not a dict-repr in the line
-  printf '{"status":"ok","version":{"api":"0.22.3","engine":"0.22.3"},"vision":{"enabled":true}}' > "$TMP/hal-health-nested.json"
+  printf '%s' "$out" | grep -qF 'route: halogen 0.22.4, slots 2, ctx 262144, vision on, input: text,image' || return 1
+  # a nested version (the live /health 0.22.4: version.engine) — not a dict-repr in the line
+  printf '{"status":"ok","version":{"api":"0.22.4","engine":"0.22.4"},"vision":{"enabled":true}}' > "$TMP/hal-health-nested.json"
   LCTL_FAUX_HAL_HEALTH_BODY="$TMP/hal-health-nested.json" \
     out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'halogen_route_info' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'route: halogen 0.22.3,' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.22.4,' || return 1
   printf '%s' "$out" | grep -qF "'api'" && return 1   # the dict-repr did not leak
   # engine_check_route: printing without die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_check_route flash' 2>&1) || return 1
-  printf '%s' "$out" | grep -qF 'route: halogen 0.22.3' || return 1
+  printf '%s' "$out" | grep -qF 'route: halogen 0.22.4' || return 1
   # the server not answering → a warn, not die
   out=$(LCTL_TEST_ENGINE=halogen LCTL_FAUX_CURL_FAILALL=1 LCTL_TEST_PATH="$FAUX_HAL:$PATH" hf 'engine_check_route flash' 2>&1); rc=$?
   [ "$rc" = 0 ] && printf '%s' "$out" | grep -qF 'route unreachable' || return 1
@@ -266,7 +266,7 @@ scen_h7_bench() {
   printf '%s\n' "$out" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-assert d["route_spec"] == "halogen 0.22.3", d
+assert d["route_spec"] == "halogen 0.22.4", d
 assert d["slots"] == 2 and d["context"] == 262144, d
 assert d["requests_total"] == 42, d
 assert d["cache_hits_total"] == 30 and d["cache_misses_total"] == 10, d
@@ -469,7 +469,7 @@ ADAPTER_FUNCS+=" halogen_scenarios"
 halogen_scenarios() {
   # on LCTL_HDBG=1 a failed scenario is re-run with an output tail (stderr)
   local _d=${LCTL_HDBG:-}
-  if scen_h1_registry; then ok "H1: the halogen registry — the flash+27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/27b model_id_canon), the image pin = 0.22.3"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
+  if scen_h1_registry; then ok "H1: the halogen registry — the flash+27b profiles (the aliases, the fields 1-9 of both, the 110/90 gates, the 120297030276/14730644964 sets, the roles, the flash/27b model_id_canon), the image pin = 0.22.4"; else bad "H1 registry/pins"; [ -n "$_d" ] && scen_h1_registry 2>&1 | tail -20 >&2; fi
   if scen_h2_pins_download; then ok "H2: the delivery — file:// PASS sha, a SKIP by size, the tokenizer/ dirname by the pre-flight, a SHA-MISMATCH with removal, a pull by name (unknown → die), a cross-profile pull (fix:pull-set-resolution — the MODELS_DIR set wins over cur_profile: the qwen4 tokenizer is not the flash bytes)"; else bad "H2 delivery"; [ -n "$_d" ] && scen_h2_pins_download 2>&1 | tail -15 >&2; fi
   if scen_h3_compose; then ok "H3: the compose golden — name: halogen, the journald log pin (fix:log-pin), the env literals (CHECKPOINT/MODEL_ID/KV_SLOTS), the port 11435:11435, /models:ro, vision off→empty/on→\"1\" (a file on disk), the determinism, a target directory (stage 8)"; else bad "H3 compose render"; [ -n "$_d" ] && scen_h3_compose 2>&1 | tail -15 >&2; fi
   if scen_h4_env; then ok "H4: the env render — the LCTL_* canon + the HALOGEN_* display (MODELS/IMAGE)"; else bad "H4 env"; fi

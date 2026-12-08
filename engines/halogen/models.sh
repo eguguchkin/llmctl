@@ -33,7 +33,8 @@
 # The halogen-qwen4-35b set (peonist-ai/halogen-qwen4-35b-a3b-ht4 — the
 # 0.22.0+ checkpoint line, the server picks the qwen4 engine from the
 # checkpoint): ht4.hgn 18.4G + ngram.hgn 20.5G (the lookup table the model
-# reads at layer 1) + drafter-v1.hgn 56M (the draft head) + vision.hgn
+# reads at layer 1) + drafter-v2.hgn 510M (the draft head, 0.22.4+; the
+# 0.22.0–0.22.3 images draft with v1) + vision.hgn
 # 0.89G (the tower, 0.22.2+ — HALOGEN_VISION_TOWER=1 when on disk) +
 # tokenizer/ 6 files ~24M (Qwen4's OWN tokenizer — not Flash-Next's, the
 # docs are explicit; tokenizer.json is LFS in this repo — the pin is the
@@ -43,7 +44,7 @@
 
 set_halogen_qwen4_35b="qwen4-35b-a3b-ht4.hgn|18395858880|77fe2562e9003e52ec0029a947a90f110a2f6f758ff49c0d8d30be1b2827bab4|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-ht4.hgn|main
 qwen4-35b-a3b-ht4-ngram.hgn|20480459136|a26a3cbd62b7fcf0c2a0ce612c73485d309ba390118e48eee01bdc6549f84ec0|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-ht4-ngram.hgn|ngram
-qwen4-35b-a3b-drafter-v1.hgn|55716032|d599ff0012f21ab9bb04b54cc30a82a6101034f0e8e7c8977dc15b03206e0d40|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-drafter-v1.hgn|draft
+qwen4-35b-a3b-drafter-v2.hgn|510166272|db6da154237b1f6e4b33234ac9cbc62bc2052389c6d99ce3b0fdbefbc42b5d2c|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-drafter-v2.hgn|draft
 qwen4-35b-a3b-vision.hgn|893196800|25891f2862587630a4ff259676589ecbad9d6678ca11c231860dcb9157cd5101|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/qwen4-35b-a3b-vision.hgn|mmproj
 tokenizer/chat_template.jinja|11897|33d8fe1cbc49b3320af4afe54b00b9cb14dbf26745e2284fa601bbf46eb958e0|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/chat_template.jinja|tokenizer
 tokenizer/generation_config.json|201|fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc|https://huggingface.co/peonist-ai/halogen-qwen4-35b-a3b-ht4/resolve/main/tokenizer/generation_config.json|tokenizer
