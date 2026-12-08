@@ -1,24 +1,7 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28, 2026-12-05, 2026-12-08
-- WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
+- snapshot dates: 2026-12-08
 - methodology and caveats: bench/README.md
-
-## profile 27b
-
-| engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
-|---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 73.55 | 27.90 | - | - | 50.47 → 537 tok/s | 1.45 | 34.08 | 34.52 |
-| halogen 0.21.0 | 71.11 | 30.92 | - | - | 40.17 → 625 tok/s | 3.15 | 44.04 | 65.86 |
-| hipfire 0.4.8 | 100.61 | 19.65 | - | - | 26.98 → 930 tok/s | 1.62 | 26.89 | 26.83 |
-
-## profile 27b-parallel
-
-| engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
-|---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 72.87 | 27.90 | - | - | 50.64 → 535 tok/s | 1.36 | 36.18 | 46.66 |
-| halogen 0.22.3 | 78.91 | 31.22 | 15.03 | 8.15 | 50.26 → 539 tok/s | 1.47 | 42.78 | 59.75 |
-| hipfire 0.4.8 | 92.86 | 15.41 | - | - | 34.55 → 726 tok/s | 3.00 | 20.02 | 26.32 |
 
 ## profile flash
 
