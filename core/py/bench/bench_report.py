@@ -165,27 +165,45 @@ def reuse_of(timings):
 
 
 def scen_session(runs_dir, brief_parts):
-    # Section 3: the session (a line per turn, prompt_ms/reuse — from the
-    # timings verbatim) + the follow-up cache (turn1/turn2/reuse).
-    head = "## 3. Agent session (15 turns) + follow-up cache\n"
+    # Section 3: the session — two passes over the same memo (bench_pass
+    # 1 = a nonce'd memo, turn-1 MISS; 2 = the same memo, turn-1 HIT; a
+    # line per turn, prompt_ms/reuse — from the timings verbatim) + the
+    # follow-up cache (turn1 miss / turn2 hit). Legacy rows (no
+    # bench_pass — the pre-12-08 single warm session) render as one
+    # "legacy" table.
+    head = "## 3. Agent session (15 turns ×2: miss → hit) + follow-up cache\n"
     rows, _ = run_rows(load("session", runs_dir))
     if not file_exists("session", runs_dir):
         body = "not run\n"
     elif not rows:
         body = "not run (no successful runs)\n"
     else:
-        t = [md_table(
-            ["turn", "wall,s", "prompt", "completion", "tok/s", "prompt_ms*", "reuse*"],
-            [[r.get("turn"), f2(r.get("wall_s")), r.get("prompt_tokens"),
-              r.get("completion_tokens"), f2(r.get("tok_s")),
-              (r.get("timings") or {}).get("prompt_ms", "-"),
-              reuse_of(r.get("timings"))] for r in rows])]
-        t.append("")
+        legacy = [r for r in rows if r.get("bench_pass") is None]
+        t = []
+        specs = [("pass 1 — the nonce'd memo (turn-1 miss)",
+                  [r for r in rows if r.get("bench_pass") == 1]),
+                 ("pass 2 — the same memo (turn-1 hit)",
+                  [r for r in rows if r.get("bench_pass") == 2])]
+        if legacy:
+            specs.append(("legacy — a single warm session (no nonce, pre-12-08)", legacy))
+        for title, pr in specs:
+            if not pr:
+                continue
+            t.append("**%s**\n" % title)
+            t.append(md_table(
+                ["turn", "wall,s", "prompt", "completion", "tok/s", "prompt_ms*", "reuse*"],
+                [[r.get("turn"), f2(r.get("wall_s")), r.get("prompt_tokens"),
+                  r.get("completion_tokens"), f2(r.get("tok_s")),
+                  (r.get("timings") or {}).get("prompt_ms", "-"),
+                  reuse_of(r.get("timings"))] for r in pr]))
+            total = sum(r["wall_s"] for r in pr if r.get("wall_s") is not None)
+            t.append("")
+            t.append("total: %d turn(s), wall summed %ss" % (len(pr), f2(total)))
+            t.append("")
+            bp = pr[0].get("bench_pass")
+            brief_parts.append("session %s %.2fs"
+                               % (("pass%d" % bp) if bp else "legacy", total))
         t.append("* from the engine timings; \"-\" — the engine sent no timings")
-        total = sum(r["wall_s"] for r in rows if r.get("wall_s") is not None)
-        t.append("session total: %d turn(s), wall summed %ss"
-                 % (len(rows), f2(total)))
-        brief_parts.append("session %d turns %.2fs" % (len(rows), total))
         body = "\n".join(t) + "\n"
     fu_rows = [r for r in load("followup", runs_dir)
                if r.get("error") is None and isinstance(r.get("completion_tokens"), int)]
@@ -196,8 +214,9 @@ def scen_session(runs_dir, brief_parts):
     elif fu1 is None:
         fu = "follow-up 25k: not run (no successful runs)\n"
     else:
-        fu = ("follow-up 25k (turn 1 = a guaranteed cache miss, the "
-              "per-run nonce prefix): turn1=%ss turn2=%ss reuse=%s\n" % (
+        fu = ("follow-up 25k: prefill miss (turn 1, the per-run nonce "
+              "prefix)=%ss | the same prefix again (turn 2, cache "
+              "hit)=%ss | reuse=%s\n" % (
             f2(fu1.get("wall_s")), f2(fu2.get("wall_s")) if fu2 else "-",
             reuse_of(fu2.get("timings")) if fu2 else "-"))
     return head + "\n" + body + "\n" + fu

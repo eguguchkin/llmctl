@@ -55,24 +55,29 @@ throughput on a trivial context — the "typewriter" rate without prefill
 weight. Compared with scenario 1 it shows how much a real prompt context
 costs the decoder.
 
-### 3. Agent session — 15 turns + follow-up cache
+### 3. Agent session — 15 turns ×2 (miss → hit) + follow-up cache
 
-The agent-workload emulation: 15 consecutive turns where each turn's
-prompt grows by the previous answer (6.4k → 7.2k prompt tokens), then a
-25k-token document follow-up in two turns (turn 1 = the 25k prefill,
-turn 2 = the warm re-read). Per turn the report prints wall time, tokens,
-decode tok/s and — when the engine supplies timings — `prompt_ms`, the
-engine's own prompt-processing time. The aggregate session wall is the
-headline; the follow-up turn 1 is the prefill data source (see Prefill).
+The agent-workload emulation: **two passes** of 15 consecutive turns where
+each turn's prompt grows by the previous answer, then a 25k-token document
+follow-up in two turns (turn 1 = the 25k prefill, turn 2 = the warm
+re-read). Per turn the report prints wall time, tokens, decode tok/s and —
+when the engine supplies timings — `prompt_ms`, the engine's own
+prompt-processing time. Each pass's total wall is the headline; the
+follow-up turn 1 is the prefill data source (see Prefill), turn 2 is the
+cache-hit latency.
 
-**The follow-up turn 1 is a guaranteed cache miss**: since 2026-11-27 the
-runner prefixes the document with a per-run nonce (`time_ns`), invalidating
-the whole prompt's prefix cache — the disk tier can no longer remember the
-byte-identical document from a previous run. The length stays constant, so
-cross-engine comparison is by tok/s. The 15-turn session document is NOT
-nonce'd (its canon is byte-identity across engines), so session walls are
-warm-cache numbers whenever the same fixture was prefilled earlier — see
-the matrix caveat below.
+**Pass 1 is a guaranteed cache miss**: the runner prefixes the session memo
+with a per-run nonce (`time_ns`), invalidating the whole prompt's prefix
+cache — the disk tier can no longer remember the byte-identical document
+from a previous run. **Pass 2 repeats the same memo bytes**: turn 1 rides
+the prefix cache pass 1 built (the warm session), turns 2-15 are warm in
+both passes. The rows carry `bench_pass: 1|2`; the report and the matrix
+render the pair as miss/hit. Snapshots taken before 2026-12-08 have a
+single non-nonce'd session (the pre-12-08 warm-cache numbers) — the matrix
+shows `-` in both session columns for them until re-run. The follow-up
+turn 1 has been nonce'd since 2026-11-27 (the same `time_ns` mechanism),
+so the prefill column is unaffected; its length stays constant, so
+cross-engine comparison is by tok/s.
 
 ### 4. Parallel load
 

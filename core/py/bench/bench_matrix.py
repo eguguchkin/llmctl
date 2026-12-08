@@ -7,9 +7,13 @@
 #   (solo/prose/session/prefill/parallel) to stdout → cmd_bench writes
 #   bench/MATRIX.md after EVERY run — the matrix is always from the latest
 #   local measurements. The metrics — the same definitions as in the report
-#   (import bench_report): the median tok_s of solo/prose, the session Σwall,
-#   the follow-up turn 1 (a guaranteed cache miss — the nonce) → s → tok/s by
-#   prompt_tokens/wall, parallel — the batch line's agg_tok_s.
+#   (import bench_report): the median tok_s of solo/prose, the session
+#   Σwall per pass (bench_pass 1 = the nonce'd memo, a guaranteed turn-1
+#   miss; 2 = the same memo, a turn-1 hit; a legacy snapshot without
+#   bench_pass → "-" until re-run), the follow-up turn 1 (a guaranteed
+#   cache miss — the nonce) → s → tok/s by prompt_tokens/wall, the
+#   follow-up turn 2 (the same prefix — the cache-hit latency), parallel —
+#   the batch line's agg_tok_s.
 #   Deterministic: dates only from meta (not clocks/mtimes), all the samples
 #   sorted. The host is absent from the snapshots — it never reaches the
 #   matrix.
@@ -40,25 +44,38 @@ import bench_report as br   # the same directory: run_rows/solo_median_toks/f2/m
 def metrics(data):
     # The metrics of a combination — the same definitions as in the report.
     # @param 1: dict  # a snapshot (meta + the scenario lines)
-    # @returns dict   # {solo, prose, session, prefill_s, prefill_tps, par}
+    # @returns dict   # {solo, prose, sess_miss, sess_hit, prefill_s,
+    #                   prefill_tps, hit_s, par}
     solo_rows, _ = br.run_rows(data.get("solo") or [])
     prose_rows, _ = br.run_rows(data.get("prose") or [])
     sess_rows, _ = br.run_rows(data.get("session") or [])
     fu = [r for r in (data.get("followup") or [])
           if r.get("error") is None and isinstance(r.get("completion_tokens"), int)]
     fu1 = next((r for r in fu if r.get("turn") == 1), None)
+    fu2 = next((r for r in fu if r.get("turn") == 2), None)
     par = {r.get("n"): r.get("agg_tok_s") for r in (data.get("parallel") or [])
            if r.get("error") is None and r.get("agg_tok_s") is not None}
     tps = None
     if fu1 and fu1.get("wall_s") and fu1.get("prompt_tokens"):
         tps = fu1["prompt_tokens"] / fu1["wall_s"]   # tok/s of an honest cache miss
+
+    def sess_sum(bench_pass):
+        # Σwall of one pass (bench_pass=1 miss / 2 hit); a legacy snapshot
+        # (no bench_pass — the pre-12-08 single warm session) → None: the
+        # warm rows are neither a guaranteed miss nor a guaranteed hit.
+        rows = [r for r in sess_rows if r.get("bench_pass") == bench_pass]
+        if not rows:
+            return None
+        return sum(r["wall_s"] for r in rows if r.get("wall_s") is not None)
+
     return {
         "solo": br.solo_median_toks(solo_rows),
         "prose": br.solo_median_toks(prose_rows),
-        "session": (sum(r["wall_s"] for r in sess_rows if r.get("wall_s") is not None)
-                    if sess_rows else None),
+        "sess_miss": sess_sum(1),
+        "sess_hit": sess_sum(2),
         "prefill_s": fu1.get("wall_s") if fu1 else None,
         "prefill_tps": tps,
+        "hit_s": fu2.get("wall_s") if fu2 else None,   # the 25k prefix again — the cache-hit latency
         "par": par,
     }
 
@@ -102,8 +119,9 @@ def main(argv):
         keys = sorted(k for k in combos if k[1] == prof)
         par_ns = sorted({n for _, d in (combos[k] for k in keys)
                          for n in metrics(d)["par"]})
-        head = (["engine", "solo tok/s", "prose tok/s", "session 15, s",
-                 "25k prefill (miss), s → tok/s"] +
+        head = (["engine", "solo tok/s", "prose tok/s",
+                 "session miss, s", "session hit, s",
+                 "25k prefill (miss), s → tok/s", "25k cache hit, s"] +
                 ["par-%d tok/s" % n for n in par_ns])
         rows = []
         for eng, _ in keys:
@@ -111,17 +129,24 @@ def main(argv):
             m = metrics(data)
             rows.append(["%s %s%s" % (eng, data["meta"].get("version", "?"),
                                       " (CUT OFF)" if data["meta"].get("truncated") else ""),
-                         br.f2(m["solo"]), br.f2(m["prose"]), br.f2(m["session"]),
-                         prefill_cell(m)] +
+                         br.f2(m["solo"]), br.f2(m["prose"]),
+                         br.f2(m["sess_miss"]), br.f2(m["sess_hit"]),
+                         prefill_cell(m), br.f2(m["hit_s"])] +
                         [br.f2(m["par"].get(n)) for n in par_ns])
         out += ["## profile %s" % prof, "", br.md_table(head, rows), ""]
     # reading the numbers — the standing caveats next to the tables (a
     # deterministic footer; the methodology — bench/README.md)
     out += ["## How to read", "",
-            "- the 15-turn session is **warm-cache** (the session document is "
-            "not nonce'd): compare sessions within one matrix session "
-            "only; the prefill column is not affected (the nonce = a "
-            "guaranteed miss)",
+            "- the session runs TWICE over the same memo: **miss** = a "
+            "nonce'd document (turn-1 is a guaranteed cache miss), "
+            "**hit** = the same memo again (turn-1 rides the prefix cache "
+            "pass 1 built); turns 2-15 are warm in both. A legacy snapshot "
+            "(pre-12-08, no nonce) shows \"-\" in both session columns "
+            "until re-run",
+            "- the 25k prefill column is a guaranteed miss (the nonce); "
+            "**25k cache hit, s** is the same prefix re-sent (the "
+            "follow-up turn 2) — the prompt-cache latency, not a decode "
+            "metric",
             "- multi-slot profiles do not beat the solo profiles at parallel-2 — "
             "the multi-slot win appears at parallel-4",
             "- engines that emit no reuse marker (\"-\") are still measured "

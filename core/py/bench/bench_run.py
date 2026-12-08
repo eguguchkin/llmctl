@@ -253,25 +253,41 @@ def scen_prose(port, model, runs, deadline, out):
 
 
 def scen_session(port, model, deadline, out):
-    # 15 turns: the facts document ×11 (~35k chars ≈ 6.6k tok) + system + the
-    # growing history. A failed turn — a warn + the scenario stops (a history
-    # without an answer is not reproducible; the turns up to the failure are
-    # honest in the report).
+    # 15 turns × 2 passes over the SAME memo document (the facts ×11,
+    # ~35k chars ≈ 6.6k tok, + system + the growing history):
+    #   pass 1 — the memo carries a per-run NONCE: turn-1 is a guaranteed
+    #            cache miss (the cold session);
+    #   pass 2 — the same memo bytes again: turn-1 hits the prefix cache
+    #            built by pass 1 (the warm session); turns 2-15 are warm
+    #            in both passes (the growing history reuses the prefix).
+    # The rows carry bench_pass=1|2 — the report/matrix render miss/hit.
+    # A failed turn — a warn + the pass stops (a history without an answer
+    # is not reproducible; the turns up to the failure are honest in the
+    # report); pass 2 runs only if pass 1 completed (a hit on a partial
+    # prefix is not the metric).
     jl = Journal(out)
     doc = "\n".join("Fact %d: %s" % (i + 1, f) for i, f in enumerate(FACTS)) * 11
-    msgs = [{"role": "system", "content": SESSION_SYS},
-            {"role": "user", "content":
-             "Here is the working memo:\n%s\n\nAnswer the questions only from it." % doc}]
-    for i, q in enumerate(SESSION_QUESTIONS, 1):
-        if deadline_hit(deadline, jl):
+    nonce = "lctl-bench session run %d" % time.time_ns()
+    memo = "session memo %s\n%s" % (nonce, doc)
+    for pass_no in (1, 2):
+        msgs = [{"role": "system", "content": SESSION_SYS},
+                {"role": "user", "content":
+                 "Here is the working memo:\n%s\n\nAnswer the questions only from it." % memo}]
+        stopped = False
+        for i, q in enumerate(SESSION_QUESTIONS, 1):
+            if deadline_hit(deadline, jl):
+                return
+            full = msgs + [{"role": "user", "content": q}]
+            ok, ans = measure_line(port, model, full, 128, TIMEOUTS["session"], jl,
+                                   scenario="session", turn=i, bench_pass=pass_no)
+            if not ok:
+                warn("session: pass %d turn %d failed — the pass stopped (partial)"
+                     % (pass_no, i))
+                stopped = True
+                break
+            msgs = full + [{"role": "assistant", "content": ans}]
+        if stopped:
             return
-        full = msgs + [{"role": "user", "content": q}]
-        ok, ans = measure_line(port, model, full, 128, TIMEOUTS["session"], jl,
-                               scenario="session", turn=i)
-        if not ok:
-            warn("session: turn %d failed — the session stopped (partial)" % i)
-            return
-        msgs = full + [{"role": "assistant", "content": ans}]
 
 
 def scen_followup(port, model, deadline, out):

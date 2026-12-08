@@ -1,15 +1,30 @@
-{"scenario": "session", "turn": 1, "wall_s": 2.1, "prompt_tokens": 6750, "completion_tokens": 128, "tok_s": 60.95, "timings": {"prompt_ms": 4500, "predicted_ms": 2000, "component_cache": {"reuse": "none", "prefilled_tokens": 0}}, "error": null}
-{"scenario": "session", "turn": 2, "wall_s": 2.2, "prompt_tokens": 6900, "completion_tokens": 128, "tok_s": 58.18, "timings": {"prompt_ms": 300, "predicted_ms": 2000, "component_cache": {"reuse": "live", "prefilled_tokens": 6750}}, "error": null}
-{"scenario": "session", "turn": 3, "wall_s": 2.3, "prompt_tokens": 7050, "completion_tokens": 128, "tok_s": 55.65, "timings": {"prompt_ms": 300, "predicted_ms": 2000, "component_cache": {"reuse": "disk", "prefilled_tokens": 6900}}, "error": null}
-{"scenario": "session", "turn": 4, "wall_s": 2.4, "prompt_tokens": 7200, "completion_tokens": 128, "tok_s": 53.33, "timings": null, "error": null}
-{"scenario": "session", "turn": 5, "wall_s": 2.5, "prompt_tokens": 7350, "completion_tokens": 128, "tok_s": 51.2, "timings": null, "error": null}
-{"scenario": "session", "turn": 6, "wall_s": 2.6, "prompt_tokens": 7500, "completion_tokens": 128, "tok_s": 49.23, "timings": null, "error": null}
-{"scenario": "session", "turn": 7, "wall_s": 2.7, "prompt_tokens": 7650, "completion_tokens": 128, "tok_s": 47.41, "timings": null, "error": null}
-{"scenario": "session", "turn": 8, "wall_s": 2.8, "prompt_tokens": 7800, "completion_tokens": 128, "tok_s": 45.71, "timings": null, "error": null}
-{"scenario": "session", "turn": 9, "wall_s": 2.9, "prompt_tokens": 7950, "completion_tokens": 128, "tok_s": 44.14, "timings": null, "error": null}
-{"scenario": "session", "turn": 10, "wall_s": 3.0, "prompt_tokens": 8100, "completion_tokens": 128, "tok_s": 42.67, "timings": null, "error": null}
-{"scenario": "session", "turn": 11, "wall_s": 3.1, "prompt_tokens": 8250, "completion_tokens": 128, "tok_s": 41.29, "timings": null, "error": null}
-{"scenario": "session", "turn": 12, "wall_s": 3.2, "prompt_tokens": 8400, "completion_tokens": 128, "tok_s": 40.0, "timings": null, "error": null}
-{"scenario": "session", "turn": 13, "wall_s": 3.3, "prompt_tokens": 8550, "completion_tokens": 128, "tok_s": 38.79, "timings": null, "error": null}
-{"scenario": "session", "turn": 14, "wall_s": 3.4, "prompt_tokens": 8700, "completion_tokens": 128, "tok_s": 37.65, "timings": null, "error": null}
-{"scenario": "session", "turn": 15, "wall_s": 3.5, "prompt_tokens": 8850, "completion_tokens": 128, "tok_s": 36.57, "timings": null, "error": null}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 6750, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 0, "reuse": "none"}, "predicted_ms": 2000, "prompt_ms": 120}, "tok_s": 60.95, "turn": 1, "wall_s": 2.1}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 6900, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 6750, "reuse": "live"}, "predicted_ms": 2000, "prompt_ms": 300}, "tok_s": 58.18, "turn": 2, "wall_s": 2.21}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7050, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 6900, "reuse": "disk"}, "predicted_ms": 2000, "prompt_ms": 300}, "tok_s": 55.65, "turn": 3, "wall_s": 2.31}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7200, "scenario": "session", "timings": null, "tok_s": 53.33, "turn": 4, "wall_s": 2.41}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7350, "scenario": "session", "timings": null, "tok_s": 51.2, "turn": 5, "wall_s": 2.51}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7500, "scenario": "session", "timings": null, "tok_s": 49.23, "turn": 6, "wall_s": 2.61}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7650, "scenario": "session", "timings": null, "tok_s": 47.41, "turn": 7, "wall_s": 2.71}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7800, "scenario": "session", "timings": null, "tok_s": 45.71, "turn": 8, "wall_s": 2.81}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 7950, "scenario": "session", "timings": null, "tok_s": 44.14, "turn": 9, "wall_s": 2.91}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8100, "scenario": "session", "timings": null, "tok_s": 42.67, "turn": 10, "wall_s": 3.01}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8250, "scenario": "session", "timings": null, "tok_s": 41.29, "turn": 11, "wall_s": 3.11}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8400, "scenario": "session", "timings": null, "tok_s": 40.0, "turn": 12, "wall_s": 3.21}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8550, "scenario": "session", "timings": null, "tok_s": 38.79, "turn": 13, "wall_s": 3.31}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8700, "scenario": "session", "timings": null, "tok_s": 37.65, "turn": 14, "wall_s": 3.41}
+{"bench_pass": 1, "completion_tokens": 128, "error": null, "prompt_tokens": 8850, "scenario": "session", "timings": null, "tok_s": 36.57, "turn": 15, "wall_s": 3.51}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 6750, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 0, "reuse": "none"}, "predicted_ms": 2000, "prompt_ms": 120}, "tok_s": 60.95, "turn": 1, "wall_s": 0.4}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 6900, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 6750, "reuse": "live"}, "predicted_ms": 2000, "prompt_ms": 300}, "tok_s": 58.18, "turn": 2, "wall_s": 2.22}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7050, "scenario": "session", "timings": {"component_cache": {"prefilled_tokens": 6900, "reuse": "disk"}, "predicted_ms": 2000, "prompt_ms": 300}, "tok_s": 55.65, "turn": 3, "wall_s": 2.32}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7200, "scenario": "session", "timings": null, "tok_s": 53.33, "turn": 4, "wall_s": 2.42}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7350, "scenario": "session", "timings": null, "tok_s": 51.2, "turn": 5, "wall_s": 2.52}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7500, "scenario": "session", "timings": null, "tok_s": 49.23, "turn": 6, "wall_s": 2.62}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7650, "scenario": "session", "timings": null, "tok_s": 47.41, "turn": 7, "wall_s": 2.72}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7800, "scenario": "session", "timings": null, "tok_s": 45.71, "turn": 8, "wall_s": 2.82}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 7950, "scenario": "session", "timings": null, "tok_s": 44.14, "turn": 9, "wall_s": 2.92}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8100, "scenario": "session", "timings": null, "tok_s": 42.67, "turn": 10, "wall_s": 3.02}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8250, "scenario": "session", "timings": null, "tok_s": 41.29, "turn": 11, "wall_s": 3.12}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8400, "scenario": "session", "timings": null, "tok_s": 40.0, "turn": 12, "wall_s": 3.22}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8550, "scenario": "session", "timings": null, "tok_s": 38.79, "turn": 13, "wall_s": 3.32}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8700, "scenario": "session", "timings": null, "tok_s": 37.65, "turn": 14, "wall_s": 3.42}
+{"bench_pass": 2, "completion_tokens": 128, "error": null, "prompt_tokens": 8850, "scenario": "session", "timings": null, "tok_s": 36.57, "turn": 15, "wall_s": 3.52}

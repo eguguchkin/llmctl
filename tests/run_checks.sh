@@ -1982,14 +1982,19 @@ scen_b_json_snapshot() {
 scen_b_matrix() {
   mkdir -p "$TMP/mx"
   printf '%s\n' '{"meta": {"date": "2026-11-26T00:00:00+00", "engine": "engine-a", "version": "0.9", "profile": "prof-x", "model": "m", "fixture_md5": "x", "params": "p", "truncated": false}, "solo": [{"run": 1, "wall_s": 1.0, "prompt_tokens": 140, "completion_tokens": 40, "tok_s": 99.99, "timings": null, "error": null}], "prose": [], "session": [], "followup": [], "parallel": [], "extras": null}' > "$TMP/mx/engine-a-0.9-prof-x.json"
-  printf '%s\n' '{"meta": {"date": "2026-11-27T10:00:00+00", "engine": "engine-a", "version": "1.0", "profile": "prof-x", "model": "m", "fixture_md5": "x", "params": "p", "truncated": false}, "solo": [{"run": 1, "wall_s": 1.0, "prompt_tokens": 140, "completion_tokens": 40, "tok_s": 111.11, "timings": null, "error": null}], "prose": [], "session": [], "followup": [{"turn": 1, "wall_s": 10.0, "prompt_tokens": 25000, "completion_tokens": 128, "tok_s": 5.12, "timings": null, "error": null}], "parallel": [{"n": 2, "wall_s": 4.0, "agg_tok_s": 42.0, "error": null}], "extras": null}' > "$TMP/mx/engine-a-1.0-prof-x.json"
+  printf '%s\n' '{"meta": {"date": "2026-11-27T10:00:00+00", "engine": "engine-a", "version": "1.0", "profile": "prof-x", "model": "m", "fixture_md5": "x", "params": "p", "truncated": false}, "solo": [{"run": 1, "wall_s": 1.0, "prompt_tokens": 140, "completion_tokens": 40, "tok_s": 111.11, "timings": null, "error": null}], "prose": [], "session": [{"turn": 1, "bench_pass": 1, "wall_s": 3.0, "prompt_tokens": 5000, "completion_tokens": 100, "tok_s": 33.3, "timings": null, "error": null}, {"turn": 2, "bench_pass": 1, "wall_s": 0.5, "prompt_tokens": 5100, "completion_tokens": 100, "tok_s": 200.0, "timings": null, "error": null}, {"turn": 1, "bench_pass": 2, "wall_s": 0.4, "prompt_tokens": 5000, "completion_tokens": 100, "tok_s": 250.0, "timings": null, "error": null}, {"turn": 2, "bench_pass": 2, "wall_s": 0.5, "prompt_tokens": 5100, "completion_tokens": 100, "tok_s": 200.0, "timings": null, "error": null}], "followup": [{"turn": 1, "wall_s": 10.0, "prompt_tokens": 25000, "completion_tokens": 128, "tok_s": 5.12, "timings": null, "error": null}, {"turn": 2, "wall_s": 0.25, "prompt_tokens": 25100, "completion_tokens": 128, "tok_s": 512.0, "timings": null, "error": null}], "parallel": [{"n": 2, "wall_s": 4.0, "agg_tok_s": 42.0, "error": null}], "extras": null}' > "$TMP/mx/engine-a-1.0-prof-x.json"
   printf '%s\n' '{"meta": {"date": "2026-11-26T09:00:00+00", "engine": "engine-b", "version": "2.0", "profile": "prof-x", "model": "m", "fixture_md5": "x", "params": "p", "truncated": false}, "solo": [{"run": 1, "wall_s": 1.0, "prompt_tokens": 140, "completion_tokens": 40, "tok_s": 55.0, "timings": null, "error": null}], "prose": [], "session": [], "followup": [], "parallel": [], "extras": null}' > "$TMP/mx/engine-b-2.0-prof-x.json"
   printf 'not json\n' > "$TMP/mx/broken.json"
   python3 "$ROOT/core/py/bench/bench_matrix.py" "$TMP/mx" > "$TMP/mx1.md" 2> "$TMP/mx1.err" || return 1
   grep -q '111.11' "$TMP/mx1.md" || return 1                 # latest by date won
   grep -q 'engine-a 0.9\|99.99' "$TMP/mx1.md" && return 1    # the stale snapshot lost
+  grep -q 'session miss, s' "$TMP/mx1.md" || return 1
+  grep -q 'session hit, s' "$TMP/mx1.md" || return 1
+  grep -q '| 3.50 | 0.90 |' "$TMP/mx1.md" || return 1        # miss = Σ pass 1 (3.0+0.5), hit = Σ pass 2 (0.4+0.5)
   grep -q '25k prefill (miss), s → tok/s' "$TMP/mx1.md" || return 1
   grep -q '10.00 → 2 500 tok/s' "$TMP/mx1.md" || return 1    # prompt_tokens/wall of follow-up turn 1
+  grep -q '25k cache hit, s' "$TMP/mx1.md" || return 1
+  grep -q '| 0.25 |' "$TMP/mx1.md" || return 1               # the follow-up turn 2 wall (the cache-hit latency)
   grep -q '| 42.00 |' "$TMP/mx1.md" || return 1              # the par-2 column
   grep -q 'snapshot dates span several days' "$TMP/mx1.md" || return 1
   grep -q 'broken.json — non-JSON/broken, skipped' "$TMP/mx1.err" || return 1

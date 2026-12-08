@@ -17,7 +17,8 @@ assert m["params"] == "runs=2, parallel=2,4", m
 assert m["truncated"] is False, m
 assert len(data["solo"]) == 3, len(data["solo"])
 assert len(data["prose"]) == 1, len(data["prose"])
-assert len(data["session"]) == 15, len(data["session"])
+assert len(data["session"]) == 30, len(data["session"])   # 2 passes × 15 turns
+assert sorted({r.get("bench_pass") for r in data["session"]}) == [1, 2], "the pass markers"
 assert len(data["followup"]) == 2 and data["followup"][0]["turn"] == 1, data["followup"]
 assert len(data["parallel"]) == 2, len(data["parallel"])
 assert data["solo"][0]["timings"]["component_cache"]["reuse"] == "none"   # verbatim rows
