@@ -80,7 +80,7 @@ canon_catalog() {
 #
 # Limitations/assumptions: prof — a canonical id (the resolve_profile
 #   normalization is the caller's conscience); an UNKNOWN id is NOT refused
-#   — the 27b-single branch is applied silently (the case default) and the
+#   — the default (singleton) branch is applied silently and the
 #   log description stays empty. Requires the MAX_SEQ and SLOTS globals
 #   (adapter.sh), compose/STACK_DIR and the profile table; called between
 #   `compose up -d` and `--force-recreate` (cmd_bootstrap/cmd_use) and on
@@ -91,7 +91,7 @@ canon_catalog() {
 #   kill on/use: the callers invoke via `|| true`, here — a warn with the
 #   list of refused keys and rc 1 (a partial apply beats death).
 #
-# @param 1: string   # the canonical profile id (unknown → the 27b-single branch)
+# @param 1: string   # the canonical profile id (unknown → the default branch)
 # @returns integer  # 0 — all keys written; 1 — at least one cfgset refused (a warn with the list)
 engine_apply_profile() {
   local prof="$1" failed=""
@@ -124,10 +124,9 @@ engine_apply_profile() {
       if ! cfgset serve.batch_sampled true; then failed="$failed serve.batch_sampled"; fi
       if ! cfgset serve.batch_nonexact false; then failed="$failed serve.batch_nonexact"; fi      # IMPORTANT: qwen4 lanes live ONLY on the
       # Exact route (batch_staging.rs:569: Nonexact → refuse 'only the exact
-      # lane route'). The key is inherited from 27b-single (true there) — if
-      # not reset explicitly, flash silently loses lanes → serial. The root
-      # of the 2026-11-09 «lanes mystery»: not a moving tag but a leftover
-      # nonexact=true
+      # lane route'). A leftover nonexact=true makes flash silently lose
+      # lanes → serial (the 2026-11-09 «lanes mystery»: not a moving tag
+      # but a leftover nonexact=true)
       if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi  # 12 GiB: a full 262K snapshot is 8.78 GiB + a margin (E-3 §4.2)
       ;;
     *)  # flash (the default: singleton)

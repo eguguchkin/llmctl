@@ -429,8 +429,8 @@ class HipfireEng:
         #     capabilities, http.rs:1021), NOT slots>1: the slots = the
         #     queue capacity (queue_capacity), >1 on all profiles
         #     (flash=2/27b=4) — the former predicate broke the rows on
-        #     solo profiles (the user's regression, 27b-single with slots
-        #     4). multi-slot → the histograms = the wall fallback
+        #     solo profiles (the user's regression: a standard route at
+        #     slots 4). multi-slot → the histograms = the wall fallback
         #     (metrics.rs:319-321) / empty → the rows «—» without
         #     fallbacks; the ttft (per-attempt) is alive
         caps = self.health.get('capabilities') or {}
@@ -975,9 +975,8 @@ def selfcheck_engine():
        and s7['prefill_avg'] is None and s7['prefill_last'] is None
        and s7['ttft_win'] == 0.48 and s7['tau'] is None)
 
-    # fix 2: a regression pin on the user's caught case — 27b-single
-    #     (a standard route, slots 4 — the queue capacity!) → ALL the rows
-    #     alive
+    # fix 2: a regression pin on the user's caught case — a standard
+    #     route at slots 4 (the queue capacity!) → ALL the rows alive
     eng5 = HipfireEng()
     eng5.apply_tick({'engine_ok': True, 'metrics': fx_m,
                      'stats_json': fx_s})  # the hd bases' warm-up
@@ -987,7 +986,7 @@ def selfcheck_engine():
                'prefill_last': 1000.0, 'ttft_win': 0.48, 'tau': 5.0})
     eng5.apply_tick({'engine_ok': True, 'metrics': hm2, 'stats_json': fx_s,
                      'scheme': s8})
-    ck('the 27b-single regression (fix 2): a standard-route at slots 4 — all '
+    ck('the standard-route slots-4 regression (fix 2): a standard-route at slots 4 — all '
        'rows alive (gen-avg/last, prefill, τ, ttft; the old slots>1 predicate '
        'validated them on the single profiles)',
        s8['gen_avg'] == 50.0 and s8['gen_last'] == 55.6

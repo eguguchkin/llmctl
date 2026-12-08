@@ -141,7 +141,8 @@ machine.
 ## Debt / notes (live)
 
 - Investigate: on a switch, apply_profile silently skipped writing
-  session_cache_bytes into the 27b config (parallel wrote it; a manual run
+  session_cache_bytes into the singleton-branch config (the parallel
+  profile wrote it; a manual run
   of the same command worked; 2026-11-24, deploy 4.2) — re-verify the
   config on future deploys.
 - GOTCHAS: the panel's env (the cache budgets via engine_watch_env) is
