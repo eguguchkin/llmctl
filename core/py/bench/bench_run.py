@@ -32,8 +32,10 @@
 # A measurement line (the key order is the report contract):
 #   {"scenario","run"|"turn"|"n","wall_s","prompt_tokens","completion_tokens",
 #    "tok_s","timings","error"} — timings = the response's timings body
-#   VERBATIM (the engine has none → null); no usage / empty content → an
-#   error line + a warn to stderr, the run skipped (medians over the
+#   VERBATIM (the engine has none → null); empty content with a non-empty
+#   reasoning_content (a thinking model ended its turn in the thought)
+#   measures with answer_source=reasoning in the row; no usage / both empty
+#   → an error line + a warn to stderr, the run skipped (medians over the
 #   successful ones).
 #
 # Side effects: http generation requests to 127.0.0.1:<port>; an append to
@@ -140,7 +142,7 @@ class Journal:
                     "completion_tokens": kw.get("completion_tokens"),
                     "tok_s": kw.get("tok_s"), "timings": kw.get("timings"),
                     "error": kw.get("error")})
-        for key in ("sum_completion_tokens", "agg_tok_s", "walls_s", "fails"):
+        for key in ("sum_completion_tokens", "agg_tok_s", "walls_s", "fails", "answer_source"):
             if key in kw:
                 row[key] = kw[key]
         self.fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -166,9 +168,12 @@ def post(port, model, messages, max_tokens, timeout):
     # One request: a curl subprocess (-m by the scenario class), the
     # temperature 0 + reasoning_effort none envelope.
     #
-    # @returns (ok, wall_s, ptok, ctok, timings, content, err)
+    # @returns (ok, wall_s, ptok, ctok, timings, content, err, answer_source)
     #   ok=False → ptok/ctok/timings/content = None, err — the reason (the
-    #   warn and the error line are the caller's)
+    #   warn and the error line are the caller's); answer_source is
+    #   "reasoning" when the content span stayed empty and the model's
+    #   reasoning span carried the turn (the wall and the usage stay valid),
+    #   else None
     body = json.dumps({"model": model, "messages": messages, "max_tokens": max_tokens,
                        "temperature": 0, "reasoning_effort": "none"}).encode()
     t0 = time.time()
@@ -178,44 +183,54 @@ def post(port, model, messages, max_tokens, timeout):
              "--data-binary", "@-", "http://127.0.0.1:%s/v1/chat/completions" % port],
             input=body, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError as e:
-        return False, time.time() - t0, None, None, None, None, "curl did not start: %s" % e
+        return False, time.time() - t0, None, None, None, None, "curl did not start: %s" % e, None
     wall = time.time() - t0
     if p.returncode != 0 or not p.stdout.strip():
-        return False, wall, None, None, None, None, "curl rc=%s (no answer)" % p.returncode
+        return False, wall, None, None, None, None, "curl rc=%s (no answer)" % p.returncode, None
     try:
         d = json.loads(p.stdout.decode("utf-8", "replace"))
     except ValueError:
-        return False, wall, None, None, None, None, "the answer is not JSON (broken body)"
+        return False, wall, None, None, None, None, "the answer is not JSON (broken body)", None
     usage = d.get("usage") or {}
     ctok = usage.get("completion_tokens")
     if not isinstance(ctok, int):
-        return False, wall, None, None, None, None, "usage.completion_tokens missing from the answer"
+        return False, wall, None, None, None, None, "usage.completion_tokens missing from the answer", None
     ptok = usage.get("prompt_tokens")
     if not isinstance(ptok, int):
         ptok = 0
     try:
-        content = d["choices"][0]["message"]["content"]
+        message = d["choices"][0]["message"]
     except (KeyError, IndexError, TypeError):
-        content = None
-    if not (content or "").strip():
-        return False, wall, ptok, ctok, None, None, "empty content in the answer"
+        message = None
+    content = message.get("content") if isinstance(message, dict) else None
     timings = d.get("timings") if isinstance(d.get("timings"), dict) else None
-    return True, wall, ptok, ctok, timings, content, None
+    if not (content or "").strip():
+        reasoning = message.get("reasoning_content") if isinstance(message, dict) else None
+        if (reasoning or "").strip():
+            return True, wall, ptok, ctok, timings, reasoning, None, "reasoning"
+        return False, wall, ptok, ctok, None, None, "empty content in the answer", None
+    return True, wall, ptok, ctok, timings, content, None, None
 
 
 def measure_line(port, model, messages, max_tokens, timeout, jl, **kw):
     # One measurement + a journal line. @returns (ok, content) — ok=False:
     # the run skipped (the error line + the warn written).
     scenario = kw.pop("scenario")
-    ok, wall, ptok, ctok, timings, content, err = post(port, model, messages, max_tokens, timeout)
-    jl.measure(scenario=scenario, wall_s=round(wall, 3),
+    ok, wall, ptok, ctok, timings, content, err, src = post(port, model, messages, max_tokens, timeout)
+    row = dict(scenario=scenario, wall_s=round(wall, 3),
                prompt_tokens=ptok if ok else None,
                completion_tokens=ctok if ok else None,
                tok_s=round(ctok / wall, 2) if ok and wall > 0 else None,
                timings=timings if ok else None,
-               error=err, **kw)
+               error=err)
+    if src == "reasoning":
+        row["answer_source"] = "reasoning"
+    jl.measure(**row, **kw)
     if not ok:
         warn("%s: the run failed (%s) — skipped" % (scenario, err))
+    elif src == "reasoning":
+        warn("%s: the turn ended in the reasoning span (no content) — "
+             "measured with answer_source=reasoning" % scenario)
     return ok, content
 
 
@@ -224,7 +239,7 @@ def scen_solo(port, model, runs, deadline, out, fixture_path):
     if deadline_hit(deadline, jl):
         return
     # warm-up: 1 unmeasured request (the line is not written; a failure — a warn)
-    _, _, _, _, _, _, err = post(port, model, [{"role": "user", "content": WARM_PROMPT}],
+    _, _, _, _, _, _, err, _ = post(port, model, [{"role": "user", "content": WARM_PROMPT}],
                                  16, TIMEOUTS["warm"])
     if err:
         warn("the warm-up failed (%s) — the first scenario's numbers may be understated" % err)

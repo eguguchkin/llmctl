@@ -15,7 +15,7 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 116.57 | 68.98 | 21.14 | 16.99 | - | - | 102.96 | 112.14 |
+| gufo 0.40 | 115.47 | 70.66 | 20.91 | 17.05 | 15.64 → 1 731 tok/s | 2.10 | 105.48 | 104.16 |
 
 ## profile qwen3.8-27b
 

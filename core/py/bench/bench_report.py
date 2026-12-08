@@ -199,6 +199,11 @@ def scen_session(runs_dir, brief_parts):
             total = sum(r["wall_s"] for r in pr if r.get("wall_s") is not None)
             t.append("")
             t.append("total: %d turn(s), wall summed %ss" % (len(pr), f2(total)))
+            thought = [str(r.get("turn")) for r in pr if r.get("answer_source") == "reasoning"]
+            if thought:
+                t.append("turn(s) %s ended in the reasoning span (answer_source=reasoning): "
+                         "the wall and the usage are the turn's, the carried answer is "
+                         "the thought" % ", ".join(thought))
             t.append("")
             bp = pr[0].get("bench_pass")
             brief_parts.append("session %s %.2fs"
@@ -214,11 +219,14 @@ def scen_session(runs_dir, brief_parts):
     elif fu1 is None:
         fu = "follow-up 25k: not run (no successful runs)\n"
     else:
+        mark = ",".join(t for t, r in (("1", fu1), ("2", fu2))
+                        if r is not None and r.get("answer_source") == "reasoning")
         fu = ("follow-up 25k: prefill miss (turn 1, the per-run nonce "
               "prefix)=%ss | the same prefix again (turn 2, cache "
-              "hit)=%ss | reuse=%s\n" % (
+              "hit)=%ss | reuse=%s%s\n" % (
             f2(fu1.get("wall_s")), f2(fu2.get("wall_s")) if fu2 else "-",
-            reuse_of(fu2.get("timings")) if fu2 else "-"))
+            reuse_of(fu2.get("timings")) if fu2 else "-",
+            " — turn %s answered in the reasoning span" % mark if mark else ""))
     return head + "\n" + body + "\n" + fu
 
 
