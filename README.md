@@ -106,9 +106,13 @@ any download if the machine has less memory.
 |---|---|---|---|---|
 | `flash` | Qwen3.8 Flash-Next | 262144 | 2–4 | 2–4 clients |
 | `qwen3.8-27b` | Qwen3.8 27B | 210000+ | 2 | 2–4 clients |
+| `qwen4-35b` | Qwen4 35B-A3B | 262144–300000 | 4 | 2–4 clients |
+| `inkling2-mini` | Inkling-2 Mini (26B MoE) | 262144 | 2 | 2 clients |
 
-The `qwen3.8-27b` profile is calibrated for a **60–64 GB** machine; the
-`flash` profile expects **128 GB**. A profile that would not fit the
+The `qwen3.8-27b` and `inkling2-mini` profiles are calibrated for a
+**60–64 GB** machine; the `flash` profile expects **128 GB**;
+`qwen4-35b` spans both classes (gufo's UD-Q4 — 60 GiB, halogen's ht4 set
+— 128 GB). A profile that would not fit the
 machine's memory pool is refused before any download; `--force` bypasses
 with a warning. Sessions vary slightly per engine (2–4) and the exact
 weights, draft models, cache budgets and probe ladders live in the
