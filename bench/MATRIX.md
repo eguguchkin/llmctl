@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-11-28; 2026-12-05/06; 2026-12-07/08 (evo: qwen4-35b — канон 300000×4, inkling2-mini — 2×262144, окна 12-05/06; FAEX: 27b/27b-parallel/flash — flash и 27b-parallel обновлены до halogen 0.22.3, 12-07/08; evo-строки 27b вставлены вручную — их json-ы проиграли ключ даты)
+- snapshot dates: 2026-11-28; 2026-12-05/06; 2026-12-07/08 (evo: qwen4-35b — канон 300000×4, inkling2-mini — 2×262144, окна 12-05/06; FAEX: 27b/27b-parallel/flash/qwen4-35b — flash и 27b-parallel на halogen 0.22.3 (12-07/08), qwen4-35b — новый профиль halogen 12-08; evo-строки 27b вставлены вручную — их json-ы проиграли ключ даты)
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -41,6 +41,7 @@
 | engine | solo tok/s | prose tok/s | session 15, s | 25k prefill (miss), s → tok/s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|
 | gufo 0.40 evo | 103.71 | 77.67 | 11.57 | 11.29 → 2 399 tok/s | 97.55 | 152.24 |
+| halogen 0.22.3 FAEX | 166.11 | 110.74 | 3.61 | 10.02 → 2 704 tok/s | 136.03 | 193.46 |
 
 ## How to read
 
