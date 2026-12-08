@@ -2,7 +2,7 @@
 # adapter_checks.sh — llmctl battery's hipfire section (sourced by the
 # tests/run_checks.sh runner). The engine faux curl (the hipfire answer
 # dialect of /health, /v1/chat/completions) and the §2.3 adapter-contract
-# scenarios: registry/aliases, the health dialect, the smoke,
+# scenarios: registry/ids, the health dialect, the smoke,
 # apply_profile (cfgset), the route, the status lines, the compose files
 # (goldens + the DFlash wiring).
 
@@ -23,11 +23,12 @@ chmod +x "$FAUX_FULL/curl"
 
 # ── the adapter scenarios (return 0 = all the asserts hold) ─────────────────
 
-# A-registry: the resolve_profile aliases, the default, the format fields (the core contract §2.2)
+# A-registry: the resolve_profile ids, the default, the format fields (the core contract §2.2)
 scen_a_registry() {
   local out
-  out=$(hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile slots)/$(resolve_profile flash-multi)/$(resolve_profile 27b-single)"') || return 1
-  [ "$out" = "qwen3.8-27b/qwen3.8-27b/flash/qwen3.8-27b" ] || return 1
+  out=$(hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
+  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini" ] || return 1
+  hf 'resolve_profile slots' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(hf 'echo "$PROFILE_DEFAULT"') || return 1
   [ "$out" = "qwen3.8-27b" ] || return 1
@@ -392,7 +393,7 @@ scen_a_stubs() {
 
 ADAPTER_FUNCS+=" hipfire_scenarios"
 hipfire_scenarios() {
-  if scen_a_registry; then ok "A1: the registry/aliases — resolve_profile canon+refusal, PROFILE_DEFAULT, the format fields"; else bad "A1 registry/aliases"; fi
+  if scen_a_registry; then ok "A1: the registry/ids — resolve_profile canon+refusal, PROFILE_DEFAULT, the format fields"; else bad "A1 registry/ids"; fi
   if scen_a_health; then ok "A2: the health dialect — ok→healthy, loading_model→not healthy, garbage→1"; else bad "A2 health dialect"; fi
   if scen_a_smoke; then ok "A3: engine_smoke — 5 core_smoke requests (3 texts + stream + tools, fix:w42) via the faux curl, SMOKE: OK"; else bad "A3 smoke"; fi
   if scen_a_smoke_vision; then ok "A3v: the smoke vision gate — a vision.hfq in the set → the 6th request with an image_url, SMOKE: OK (fix:w43)"; else bad "A3v smoke-vision"; fi

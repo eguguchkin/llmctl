@@ -36,9 +36,10 @@ The command surface with the full flags and semantics is documented in
 [README.md](README.md#usage) — start/stop/pull/status/logs/doctor/models/
 agent-check/watch/bench/uninstall. The contract points here:
 
-- profiles are engine-agnostic names (`flash / 27b / 27b-parallel`) plus
-  per-engine stub ids — halogen/hipfire keep `qwen4-35b` and
-  `inkling2-mini` (gufo serves both for real) — refused by the core stub
+- profiles are engine-agnostic names (`flash / qwen3.8-27b / qwen4-35b /
+  inkling2-mini`) plus per-engine stub ids — halogen keeps `inkling2-mini`
+  and hipfire keeps `qwen4-35b` + `inkling2-mini` (gufo serves both for
+  real; halogen serves qwen4-35b for real) — refused by the core stub
   gate until the adapter wires the weights; the model is an adapter detail;
 - `start` is exclusive (the foreign-engine off → bootstrap / a no-op
   "already running" on a matching render / a re-create on a canon or render
@@ -46,7 +47,7 @@ agent-check/watch/bench/uninstall. The contract points here:
   rc 0);
 - the legacy verbs `on|off|use|switch|install` are hidden transitional
   aliases (only the new names in usage/docs); the canon in `.env` stores
-  the new profile name, legacy names are mapped on read;
+  the canonical profile name, only the canonical ids resolve;
 - `bench` is read-only over the RUNNING engine — it never starts, stops or
   re-configures anything.
 
@@ -132,9 +133,10 @@ machine.
 - **The curl faux with hipfire answers** lives in
   `engines/hipfire/tests/adapter_checks.sh` (the engine dialect); the rest
   of the faux substitutes — in the battery skeleton.
-- **The legacy profile names** (27b-single / 27b-slots / flash-multi) are
-  the resolve_profile aliases; the `.env` canon stores the new name,
-  cur_profile maps on read.
+- **Only the canonical profile ids resolve** (qwen3.8-27b / flash /
+  qwen4-35b / inkling2-mini); a legacy name in the `.env` canon is
+  reported verbatim by `cur_profile` and errors at the first
+  `profile_field` — the fix is one `lctl start <engine> <profile>`.
 
 ## Debt / notes (live)
 

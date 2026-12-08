@@ -50,13 +50,13 @@ cfgset() {
 #   config/models.toml (a bind of the config dir — the container sees it
 #   immediately).
 #
-# Limitations/assumptions: prof — a canonical id (unknown → the 27b
+# Limitations/assumptions: prof — a canonical id (unknown → the default
 #   branch); requires the STACK_DIR, env_val globals (the core); the
-#   file-name map is handwritten (27b: qwen3.8-27b.mq4-xts — the registry
-#   monolith; flash: …-base.mq4-xts — the PLE-split base), the tag — the
-#   profile registry's field 1.
+#   file-name map is handwritten (qwen3.8-27b: qwen3.8-27b.mq4-xts — the
+#   registry monolith; flash: …-base.mq4-xts — the PLE-split base), the
+#   tag — the profile registry's field 1.
 #
-# @param 1: string   # the canonical profile id (unknown → the 27b branch)
+# @param 1: string   # the canonical profile id (unknown → the default branch)
 # @returns integer # 0 — the write succeeded (printf/redirect errors die by set -e)
 canon_catalog() {
   local prof="$1" id tag file
@@ -102,7 +102,7 @@ engine_apply_profile() {
   if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi   # the sessions' 12 GiB RAM tier: without it the session-cache as a whole (the disk tier included) does not attach (carriers.rs:10100 — the session_budget>0 gate; it was 0 on 27b/parallel → «Cache RAM —», EXP-016 2026-11-24)
   if ! cfgset serve.idle_timeout_seconds 0; then failed="$failed serve.idle_timeout_seconds"; fi   # the model is resident: loaded at start (pre-warm), not unloaded on idle
   case "$prof" in
-    27b-parallel|qwen3.8-27b)
+    qwen3.8-27b)
       if ! cfgset speculation.dflash on; then failed="$failed speculation.dflash"; fi
       if ! cfgset serve.multi_slot true; then failed="$failed serve.multi_slot"; fi
       if ! cfgset serve.multi_slot_slots "$SLOTS"; then failed="$failed serve.multi_slot_slots"; fi
@@ -127,10 +127,10 @@ engine_apply_profile() {
       # lane route'). The key is inherited from 27b-single (true there) — if
       # not reset explicitly, flash silently loses lanes → serial. The root
       # of the 2026-11-09 «lanes mystery»: not a moving tag but a leftover
-      # nonexact=true from 27b-single.
+      # nonexact=true
       if ! cfgset memory.session_cache_bytes 12884901888; then failed="$failed memory.session_cache_bytes"; fi  # 12 GiB: a full 262K snapshot is 8.78 GiB + a margin (E-3 §4.2)
       ;;
-    *)  # 27b (default)
+    *)  # flash (the default: singleton)
       if ! cfgset speculation.dflash on; then failed="$failed speculation.dflash"; fi
       if ! cfgset serve.multi_slot false; then failed="$failed serve.multi_slot"; fi
       if ! cfgset serve.multi_slot_slots 4; then failed="$failed serve.multi_slot_slots"; fi

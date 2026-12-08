@@ -15,14 +15,15 @@ for b in "$FAUX_FULL"/*; do ln -sf "$b" "$FAUX_HAL/$(basename "$b")" 2>/dev/null
 cp "$ROOT/engines/halogen/tests/shims/curl" "$FAUX_HAL/curl"
 chmod +x "$FAUX_HAL/curl"
 
-# ── H1: the registry/pins — one profile, the aliases, the fields 1-9, the ladder, the pin sums ──
+# ── H1: the registry/pins — the ids, the fields 1-9, the ladder, the pin sums ──
 scen_h1_registry() {
   local out
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile flash-single)/$(resolve_profile solo)/$(resolve_profile flash)"') || return 1
-  [ "$out" = "flash/flash/flash" ] || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile flash)/$(resolve_profile qwen3.8-27b)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
+  [ "$out" = "flash/qwen3.8-27b/qwen4-35b/inkling2-mini" ] || return 1
+  LCTL_TEST_ENGINE=halogen hf 'resolve_profile 27b' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_DEFAULT|$PROFILE_LIST"') || return 1
-  [ "$out" = "flash|flash qwen3.8-27b qwen4-35b inkling2-mini" ] || return 1   # qwen3.8-27b = the renamed 27b-parallel, the solo 27b deleted (12-08); the stubs listed (fix:stub-gate)
+  [ "$out" = "flash|flash qwen3.8-27b qwen4-35b inkling2-mini" ] || return 1   # the stub listed (fix:stub-gate)
   # qwen3.8-27b: the fields (draft '-', the gate 56 = the 55.4 ledger EXP-015,
   # 2 slots, ctx 210000), the halogen_27b set, the refs not taken, the model
   # canon, the pool force FIT=0
@@ -34,11 +35,11 @@ scen_h1_registry() {
   [ "$out" = "0" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_src qwen3.8-27b; printf %s "${P_MAX_TOK:-32768}/${P_ADMIT_CHUNK:-0}"') || return 1
   [ "$out" = "16384/0" ] || return 1   # F45 (MAX_TOK) + F47 (ADMIT 0: an explicit value breaks the write-behind)
-  # the solo 27b profile is deleted (12-08): the legacy alias resolves to
-  # qwen3.8-27b, the profile file is gone (the ladder reads '-')
+  # the solo 27b id is not resolvable (only the canonical ids resolve);
+  # profile_ladder of a nonexistent file reads '-'
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope2' >/dev/null 2>&1 && return 1
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile 27b)/$(profile_ladder 27b)"') || return 1
-  [ "$out" = "qwen3.8-27b/-" ] || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'profile_ladder 27b') || return 1
+  [ "$out" = "-" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'weights_for halogen_27b | awk -F"|" "{s+=\$2} END{printf \"%.0f\", s+0}"') || return 1
   [ "$out" = "14730644964" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(set_file_role halogen_27b main)|$(set_file_role halogen_27b draft 2>/dev/null)|$(set_file_role halogen_27b mmproj)"') || return 1

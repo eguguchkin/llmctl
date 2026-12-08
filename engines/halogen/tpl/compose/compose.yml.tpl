@@ -31,8 +31,8 @@ services:
       HALOGEN_KV_SLOTS: "__KV_SLOTS__"
       HALOGEN_CTX: "__CTX__"                    # the image default — 262144; rendered explicitly: a profile ≠ the default must raise its own ctx
       HALOGEN_KV_POOL_POSITIONS: "__KV_POOL__"  # 2×CTX — matches the engine auto-choice; otherwise KV_POOL_FIT would shrink it to the floor (F41)
-      HALOGEN_KV_POOL_FIT: "__KV_POOL_FIT__"    # 1 = auto (the image default); 27b-parallel: 0 — the allocator refuses instead of shrinking the pool
-      HALOGEN_MAX_TOK: "__MAX_TOK__"            # the image default 32768; 27b-parallel: 16384 — the scratch -4.5 GiB, the evictions go away (F45)
+      HALOGEN_KV_POOL_FIT: "__KV_POOL_FIT__"    # 1 = auto (the image default); qwen3.8-27b: 0 — the allocator refuses instead of shrinking the pool
+      HALOGEN_MAX_TOK: "__MAX_TOK__"            # the image default 32768; qwen3.8-27b: 16384 — the scratch -4.5 GiB, the evictions go away (F45)
       HALOGEN_ADMIT_CHUNK: "__ADMIT_CHUNK__"    # always 0 (= the engine's own chunk = MAX_TOK): an explicit value breaks the disk cache write-behind (F47)
       HALOGEN_CACHE_DIR: /cache       # the prompt-cache disk tier (~27 KiB/tok, the 64G LRU default)
       HALOGEN_MODEL_ID: "__MODEL_ID__"  # the llmctl canon: /v1/models, /health and the answer echoes

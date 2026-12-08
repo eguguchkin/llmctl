@@ -194,13 +194,13 @@ core_smoke() {
 #   LCTL_MODEL — the default model on top of the profile; LCTL_FORCE=1 or
 #   --force — the RAM-gate bypass with a warn (inside bootstrap the flag
 #   sets LCTL_FORCE=1 — the only env channel); LCTL_YES=1 or --yes —
-#   non-interactive. Locals on one line: prof — the profile alias from
+#   non-interactive. Locals on one line: prof — the profile id from
 #   --profile ('' → PROFILE_DEFAULT); no_autostart — '0' | '1' (accepted
 #   for cmd_start, which installs the units itself; not read inside
 #   bootstrap); force — '0' | '1'; model — the default model for .env.
 #   exit 42 from preflight terminates the process before .env is written.
 #
-# @param 1..N: string[] # flags (all optional): --profile <alias> |
+# @param 1..N: string[] # flags (all optional): --profile <id> |
 #   --port <integer> | --bind <address> | --no-autostart | --force | --yes
 # @returns integer      # always 0 on return — refusals terminate the process:
 #   die/profile_gate (1), preflight (42), step failures (set -e)
@@ -280,12 +280,12 @@ EOF
 #   otherwise die); write_stack_files does NOT recreate stack files
 #   (unlike bootstrap). Env inputs: LCTL_MODEL — the default model;
 #   LCTL_FORCE=1 or --force — the RAM-gate bypass. Locals: p — the profile
-#   alias/canon (the adapter's resolve_profile); force — '0' | '1';
+#   id (the adapter's resolve_profile); force — '0' | '1';
 #   prev_prof/prev_model — the pre-switch snapshot (for rollback, verbatim
 #   cur_profile/cur_model); model — the default model for .env; v — a
 #   string from .env ('' — no key).
 #
-# @param 1..N: string[] # <profile alias|id> in any order with an optional
+# @param 1..N: string[] # <profile id> in any order with an optional
 #   --force (the RAM-gate bypass); any other flag → die
 # @returns integer      # 0 — the profile is active; 1 — rollback (the server did not come up, the .env canon restored)
 cmd_use() {
@@ -422,8 +422,8 @@ cmd_stop() {
 #   foreign canon is a reproducible document, not state — the §M lesson);
 #   rm -f of the marker in cmd_up/cmd_autostart.
 #
-# Limitations/assumptions: prof — an alias/canon (the adapter's
-#   resolve_profile); an empty prof (a switch alias / on without --profile)
+# Limitations/assumptions: prof — a profile id (the adapter's
+#   resolve_profile); an empty prof (on without --profile)
 #   = the canon or PROFILE_DEFAULT. --port/--bind on a deployed stack are
 #   mutators → die with a hint (the fix:bootstrap-guard marker; changing =
 #   stop + a repeated start); --no-autostart on a deployed stack → die
@@ -772,11 +772,11 @@ cmd_models() {
 #
 # Limitations/assumptions: .env is NOT required (a prefetch before the
 #   first start); the RAM gate is NOT applied — downloading ≠ running,
-#   capacity is assessed at start/use. Locals: p — the alias/id after the
+#   capacity is assessed at start/use. Locals: p — the id after the
 #   adapter's resolve_profile (empty or unknown → die); target — the
 #   destination set dir path.
 #
-# @param 1: string      # a profile alias (incl. legacy) or canonical id
+# @param 1: string      # a profile id
 # @returns integer      # always 0 on return — die (exit 1) and pull network failures terminate the process (set -e)
 cmd_pull() {
   local p="${1:-}"

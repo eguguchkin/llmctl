@@ -70,18 +70,16 @@ compose() { ( cd "$STACK_DIR" || exit
 env_val() { [ -f "$STACK_DIR/.env" ] && grep -E "^$1=" "$STACK_DIR/.env" 2>/dev/null | head -1 | cut -d= -f2- || true; }
 
 # Purpose: the profile id of the deployed stack — LCTL_PROFILE from
-#   $STACK_DIR/.env, normalized through the adapter's resolve_profile (the
-#   .env canon stores the new name; legacy transitional names are mapped at
-#   read time — 1.2); with an empty/missing key — the adapter's
-#   PROFILE_DEFAULT.
+#   $STACK_DIR/.env, normalized through the adapter's resolve_profile
+#   (only the canonical ids resolve); with an empty/missing key — the
+#   adapter's PROFILE_DEFAULT.
 #
 # Side effects: prints to stdout only; reads .env (via env_val) and the
 #   adapter's PROFILE_DEFAULT global; touches no files or globals.
 #
-# Limitations/assumptions: an unrecognized resolve_profile canon is printed
+# Limitations/assumptions: an unrecognized value is printed
 #   verbatim (profile_field will error with a clear "unknown profile");
-#   resolve_profile is called with stderr silenced (alias mapping is a
-#   normal branch, not an error).
+#   resolve_profile is called with stderr silenced.
 #
 # @stdout string    # active profile (canonical id)
 # @returns integer  # always 0 — final echo

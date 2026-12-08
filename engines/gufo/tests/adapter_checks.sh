@@ -38,14 +38,14 @@ printf '2026-11-18 07:27:02 [INFO] [cache] schema=component-cache-v1 event=confi
 # ── the adapter scenarios (return 0 = all the asserts hold) ─────────────────
 
 # G0-registry: the fields 1–9 = the task 3.1 §1.1 literals; the resolve
-# aliases (R1+legacy); the ladders; ref_get (EXP-007 verbatim); the
+# (canonical only); the ladders; ref_get (EXP-007 verbatim); the
 # default; the pin sums (OQ-3: flash = 111 334 654 778 B — catches a pin
 # carry typo)
 scen_g0_registry() {
   local out
-  hf 'echo "$(resolve_profile 27b-single)/$(resolve_profile single)/$(resolve_profile 27b)"' >/dev/null 2>&1 || return 1
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile 27b-single)/$(resolve_profile 27b-multi)/$(resolve_profile multi)/$(resolve_profile flash-multi)/$(resolve_profile flash)"') || return 1
-  [ "$out" = "qwen3.8-27b/qwen3.8-27b/qwen3.8-27b/flash/flash" ] || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
+  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini" ] || return 1
+  LCTL_TEST_ENGINE=gufo hf 'resolve_profile 27b-parallel' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   LCTL_TEST_ENGINE=gufo hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_DEFAULT"') || return 1
   [ "$out" = "qwen3.8-27b" ] || return 1

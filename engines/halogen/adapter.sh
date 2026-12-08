@@ -56,7 +56,7 @@ HALOGEN_MODEL_CANON="qwen3.8-flash-next"
 # @stdout weight_set      # the subdir name under $MODELS_BASE
 engine_model_set() {
   case "$1" in
-    27b|27b-parallel|qwen3.8-27b) echo halogen_27b ;;
+    qwen3.8-27b)      echo halogen_27b ;;
     qwen4-35b)        echo halogen_qwen4_35b ;;
     *)   echo halogen_flash ;;
   esac
@@ -78,7 +78,7 @@ model_id_canon() {
   printf '%s' "${c:-$HALOGEN_MODEL_CANON}"
 }
 
-source "$ADAPTER_DIR/profiles.sh"      # the 9-field table + aliases + ref_get + ladders
+source "$ADAPTER_DIR/profiles.sh"      # the 9-field table + resolve + ref_get + ladders
 source "$ADAPTER_DIR/models.sh"        # the pin tables + download_file + engine_pull_model
 source "$ADAPTER_DIR/stack_files.sh"   # engine_write_compose (the golden's env render)
 source "$ADAPTER_DIR/health.sh"        # engine_health_ok/engine_smoke/engine_check_route/engine_status_*

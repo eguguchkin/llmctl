@@ -255,7 +255,7 @@ engine_check_route() {
         echo "lanes: no data (neither staged nor refused in the logs) — check 'lctl logs'"
       fi
       ;;
-    27b-parallel|qwen3.8-27b) echo "route: multi_slot ($ROUTE_HEALTH)" ;;
+    qwen3.8-27b) echo "route: multi_slot ($ROUTE_HEALTH)" ;;
     *)          echo "route: singleton+DFlash ($ROUTE_SPEC)" ;;
   esac
 }

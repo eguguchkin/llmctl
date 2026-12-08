@@ -73,14 +73,15 @@ lctl uninstall [--purge]
 
 | adapter | engine | profiles | note |
 |---|---|---|---|
-| `engines/gufo/` | gufo 0.40 (llama.cpp lineage, DFlash2/MTP speculation) | `27b`, `27b-parallel`, `flash`, `qwen4-35b`, `inkling2-mini` | the 27B-class engine (the fullest adapter coverage) |
-| `engines/halogen/` | halogen-flash-server 0.21.0 (MTP draft + ngram lookup; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `27b`, `27b-parallel` | the flash-class engine; `27b-parallel` — the 60 GiB machine profile |
-| `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `27b`, `27b-parallel`, `flash` | the VMM-batching engine; the adapter is kept current |
+| `engines/gufo/` | gufo 0.40 (llama.cpp lineage, DFlash2/MTP speculation) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini` (all real) | the 27B-class engine (the fullest adapter coverage) |
+| `engines/halogen/` | halogen-flash-server 0.22.4 (MTP draft + ngram lookup; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini` stub | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
+| `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `qwen3.8-27b`, `flash` (real); `qwen4-35b`, `inkling2-mini` stubs | the VMM-batching engine; the adapter is kept current |
 
 Adapters that do not carry the weights yet list not-yet-runnable stub
-ids: halogen and hipfire keep the `qwen4-35b` and `inkling2-mini` stubs
-(gufo serves both for real — qwen4-35b needs engine 0.40, inkling2-mini
-the 0.37+ build and the 0.39 DFlash2 drafter). A stub resolves but is not
+ids: halogen keeps the `inkling2-mini` stub and hipfire the `qwen4-35b` +
+`inkling2-mini` stubs (gufo serves both for real — qwen4-35b needs engine
+0.40, inkling2-mini the 0.37+ build and the 0.39 DFlash2 drafter; halogen
+serves qwen4-35b for real since 0.22.x). A stub resolves but is not
 runnable — `start`/`use`/`pull` refuse it with the adapter's reason (which
 engine build supports the model, what is missing in llmctl), `--force`
 does not bypass, and `doctor`/`models` mark it STUB.
@@ -104,15 +105,14 @@ any download if the machine has less memory.
 | profile | model | context | sessions | parallel load |
 |---|---|---|---|---|
 | `flash` | Qwen3.8 Flash-Next | 262144 | 2–4 | 2–4 clients |
-| `27b` | Qwen3.8 27B | 262144 | 1 | solo |
-| `27b-parallel` | Qwen3.8 27B | 210000+ | 2 | 2–4 clients |
+| `qwen3.8-27b` | Qwen3.8 27B | 210000+ | 2 | 2–4 clients |
 
-The `27b` profiles are calibrated for a **64 GB** machine; the `flash`
-profile expects **128 GB**. A profile that would not fit the machine's
-memory pool is refused before any download; `--force` bypasses with a
-warning. Sessions vary slightly per engine (2–4) and the exact weights,
-draft models, cache budgets and probe ladders live in the profile files
-(`engines/<engine>/profiles/<id>.env`).
+The `qwen3.8-27b` profile is calibrated for a **60–64 GB** machine; the
+`flash` profile expects **128 GB**. A profile that would not fit the
+machine's memory pool is refused before any download; `--force` bypasses
+with a warning. Sessions vary slightly per engine (2–4) and the exact
+weights, draft models, cache budgets and probe ladders live in the
+profile files (`engines/<engine>/profiles/<id>.env`).
 
 ### Scenarios
 

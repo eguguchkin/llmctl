@@ -59,7 +59,7 @@ engine_watch_env() { PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$CORE_PY/watch"; exp
   export LCTL_WATCH_GUFO_CACHE_DIR="$STATE_BASE/$(cur_profile)"
 }
 
-source "$ADAPTER_DIR/profiles.sh"      # the 9-field table + aliases + ref_get + ladders
+source "$ADAPTER_DIR/profiles.sh"      # the 9-field table + resolve + ref_get + ladders
 source "$ADAPTER_DIR/models.sh"        # the pin tables + download_file + engine_pull_model
 source "$ADAPTER_DIR/stack_files.sh"   # engine_write_compose + serve_args (1:1)
 source "$ADAPTER_DIR/engine.sh"        # the canon.env reader/writer + probe + engine_apply_profile

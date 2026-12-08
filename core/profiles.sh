@@ -46,7 +46,7 @@ profile_src() {
 # Side effects: prints only the field to stdout; runs in a SUBSHELL — the
 #   caller's shell is not polluted with P_*.
 #
-# Limitations/assumptions: the id is taken AS IS — aliases are not resolved
+# Limitations/assumptions: the id is taken AS IS — no normalization
 #   (the adapter's resolve_profile normalization is the caller's duty).
 #   Requires the adapter's profiles/ dir (after engine_load). A number
 #   beyond the field count yields an empty string with rc 0 (the former
