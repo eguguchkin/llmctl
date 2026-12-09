@@ -70,10 +70,10 @@ scen_g0_registry() {
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
   [ "$out" = "111334654778|112604322426|16608537888" ] || return 1
   LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b inkling2_mini; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
-  # qwen4_35b: 2 shards + mmproj = 37 142 186 528 B; the serve line — mtp with
-  #     no --mtp-model (the head is built into the weights), 4 sessions
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative mtp|mtp-model")"') || return 1
-  [ "$out" = "37142186528|1" ] || return 1
+  # qwen4_35b: 2 shards + mmproj + draft = 37 382 543 136 B; the serve
+  #     line — dflash2 with --dflash-model, 4 sessions
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative dflash2|dflash-model")"') || return 1
+  [ "$out" = "37382543136|1" ] || return 1
   return 0
 }
 

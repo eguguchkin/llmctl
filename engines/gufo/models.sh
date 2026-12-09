@@ -15,13 +15,16 @@
 # excluded by the «SPEC §5 ban» — deliberately lifted when the vision was
 # enabled (the pins from live machines).
 #
-# qwen4-35b — unsloth UD-Q4_K_XL (two shards) + the BF16 mmproj; the MTP
-# head is built into the weights (blk.40), so no draft file is pinned and
-# the profile runs --speculative mtp with no --mtp-model. The set id is
-# 'qwen4_35b' (a bash-variable suffix; the profile id keeps the hyphen).
+# qwen4-35b — unsloth UD-Q4_K_XL (two shards) + the BF16 mmproj + the
+# gufo-org DFlash2 drafter (the RadixArk base, Q4_K_M 240e6 B, rev
+# 66d7eb473e4a26ce6331e7cf78a2551b439e341a). The MTP head stays built into
+# the weights (blk.40) as the no-file fallback (--speculative mtp). The set
+# id is 'qwen4_35b' (a bash-variable suffix; the profile id keeps the
+# hyphen).
 set_qwen4_35b="Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf|24719106144|c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf|main
 Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|11520258240|419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf|main
-mmproj-BF16.gguf|902822144|db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/mmproj-BF16.gguf|mmproj"
+mmproj-BF16.gguf|902822144|db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e|https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937/mmproj-BF16.gguf|mmproj
+Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf|240356608|a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac|https://huggingface.co/gufo-org/Qwen4-35B-A3B-DFlash2-GGUF/resolve/66d7eb473e4a26ce6331e7cf78a2551b439e341a/Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf|draft"
 
 # inkling2-mini — the Unsloth UD-Q4_K_XL trunk (the native NVFP4 experts
 # kept; the UD-IQ4_XS variant is refused upstream: decode +15%, pp2048
