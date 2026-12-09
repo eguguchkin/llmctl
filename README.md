@@ -73,14 +73,14 @@ lctl uninstall [--purge]
 
 | adapter | engine | profiles | note |
 |---|---|---|---|
-| `engines/gufo/` | gufo 0.40 (llama.cpp lineage, DFlash2/MTP speculation) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini` (all real) | the 27B-class engine (the fullest adapter coverage) |
+| `engines/gufo/` | gufo 0.41 (llama.cpp lineage, DFlash2/MTP speculation) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini` (all real) | the 27B-class engine (the fullest adapter coverage) |
 | `engines/halogen/` | halogen-flash-server 0.22.4 (MTP draft + ngram lookup; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini` stub | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
 | `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `qwen3.8-27b`, `flash` (real); `qwen4-35b`, `inkling2-mini` stubs | the VMM-batching engine; the adapter is kept current |
 
 Adapters that do not carry the weights yet list not-yet-runnable stub
 ids: halogen keeps the `inkling2-mini` stub and hipfire the `qwen4-35b` +
 `inkling2-mini` stubs (gufo serves both for real — qwen4-35b needs engine
-0.40, inkling2-mini the 0.37+ build and the 0.39 DFlash2 drafter; halogen
+0.40+, inkling2-mini the 0.37+ build and the 0.39 DFlash2 drafter; halogen
 serves qwen4-35b for real since 0.22.x). A stub resolves but is not
 runnable — `start`/`use`/`pull` refuse it with the adapter's reason (which
 engine build supports the model, what is missing in llmctl), `--force`

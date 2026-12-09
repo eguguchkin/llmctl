@@ -1908,9 +1908,9 @@ scen_b_model_hook() {
   [ "$rc" = 0 ] || return 1
   grep -q 'qwen3.8-27b-IQ4_XS-pure' "$TMP/bench-body.log" || return 1   # the name from load_completed
   ! grep -q '\.gguf' "$TMP/bench-body.log" || return 1                  # NOT a gguf name (LCTL_MODEL)
-  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1
-  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1
-  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.40-qwen3.8-27b.md" || return 1   # a full gufo run (the T1 class)
+  grep -q 'gen_avg: 20' "$LCTL_TEST_STACK/bench/reports/gufo-0.41-qwen3.8-27b.md" || return 1
+  grep -q 'route_spec: dflash2' "$LCTL_TEST_STACK/bench/reports/gufo-0.41-qwen3.8-27b.md" || return 1
+  ! grep -q 'not run' "$LCTL_TEST_STACK/bench/reports/gufo-0.41-qwen3.8-27b.md" || return 1   # a full gufo run (the T1 class)
   ! grep -q 'bench_run:' <<<"$out" || return 1
 }
 
@@ -2016,7 +2016,7 @@ if scen_b_gate_dead; then ok "B1: a health failure → die \"stack not up…\", 
 if scen_b_gate_loading; then ok "B1: loading_model → die \"the model is still loading\" (WITHOUT waiting — the bench does not hang silently)"; else bad "B1 the loading gate"; fi
 if scen_b_e2e_overwrite; then ok "B2: an e2e on the faux — the hipfire-0.4.8-qwen3.8-27b.md report (+ a .json snapshot + a bench/MATRIX.md with the combination), the header/4 sections/extras/no-host hygiene, the model=canon, a repeated run OVERWRITES"; else bad "B2 e2e+overwrite"; fi
 if scen_b_md5_warn; then ok "B3: a broken fixture (a tree copy) → a WARN \"comparability is in question\", the run reached the report"; else bad "B3 the md5 gate"; fi
-if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.40-qwen3.8-27b.md report"; else bad "B3 the gufo bench hooks"; fi
+if scen_b_model_hook; then ok "B3: the gufo hooks — the requests with the name from load_completed (NOT the gguf), the extras gen_avg/route_spec in the gufo-0.41-qwen3.8-27b.md report"; else bad "B3 the gufo bench hooks"; fi
 if scen_b_version_guard; then ok "B3: an ENGINE_VERSION outside ^[A-Za-z0-9._-]+$ → a die (the version goes into the report name)"; else bad "B3 the version guard"; fi
 if scen_b_deadline; then ok "B4: LCTL_BENCH_MAX_S=0 → rc 0, a report with \"RUN CUT OFF\", the sections \"not run\", no measurements"; else bad "B4 deadline"; fi
 if scen_b_golden_snapshot; then ok "B5: the bench_report.py golden snapshot — byte-for-byte (the date from env — the determinism)"; else bad "B5 the golden snapshot"; fi
