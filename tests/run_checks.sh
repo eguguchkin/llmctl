@@ -1011,6 +1011,7 @@ scen_s2a_render_converge() {
   [ "$(grep -c 'up -d --force-recreate' "$FAUXLOG")" = 1 ] || return 1
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 0 ] || return 1
   grep -qF 'config set memory.max_seq' "$FAUXLOG" || return 1   # the apply_profile passed
+  printf '%s' "$out" | grep -q 'pulling model' || return 1      # fix:pull-converge — the set delivered before the recreate
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1
   printf '%s' "$out" | grep -q 'autostart ON' || return 1
@@ -1066,6 +1067,7 @@ scen_s2c_cold_diff() {
   ! grep -q 'garbage' "$LCTL_TEST_STACK/.env" || return 1
   printf '%s' "$out" | grep -q 'render changed' || return 1
   printf '%s' "$out" | grep -q 'the stack will come up with the new render' || return 1
+  printf '%s' "$out" | grep -q 'pulling model' || return 1      # fix:pull-converge — the set delivered before the raise
   [ "$(grep -cE 'up -d$' "$FAUXLOG")" = 1 ] || return 1         # exactly 1 ordinary up
   [ "$(grep -c 'force-recreate' "$FAUXLOG")" = 0 ] || return 1
   printf '%s' "$out" | grep -q 'HEALTHY' || return 1

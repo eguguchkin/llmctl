@@ -552,6 +552,7 @@ cmd_start() {
         # recreate the live stack (stage 8); --no-recreate — a WARN instead
         [ "$norecreate" = 1 ] && warn "stack not recreated (--no-recreate): the change applies at the next recreate — reliable: 'lctl stop && lctl start' (with a live container 'up' may miss an env-only drift: the compose config did not change)"   # fix:no-recreate
         if [ "$norecreate" != 1 ]; then
+          pull_profile_models "$prof"   # fix:pull-converge — a same-profile render change may reference a set file the machine lacks (a set growth): deliver before the recreate
           engine_apply_profile "$prof" || true    # a key refusal — warn inside (rc 1), not death
           compose up -d --force-recreate 2>&1 | tail -2
           wait_health 600                          # rc≠0 → set -e, as in the cold cmd_up
@@ -559,6 +560,7 @@ cmd_start() {
       else
         if [ "$CONV_CHANGED" = 1 ]; then
           warn "render changed (${CONV_LIST% }) — the stack will come up with the new render"
+          pull_profile_models "$prof"   # fix:pull-converge — the new render references the set: deliver before the raise (the live branch above does the same)
         fi
         [ "$norecreate" = 1 ] && echo "--no-recreate: the start is cold — it comes up with the new render anyway"
         engine_apply_profile "$prof" || true    # the registry cfgset keys BEFORE the raise: a cold engine re-reads config.toml; fix 2026-11-25 — §A-3 did not re-apply (the render does not see config drift: registry key edits under the same profile never landed)
