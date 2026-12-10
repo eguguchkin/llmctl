@@ -1,13 +1,14 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-12-08
+- snapshot dates: 2026-12-08, 2026-12-10
+- WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
 ## profile flash
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 93.01 | 49.14 | 9.45 | 6.75 | 15.18 → 1 784 tok/s | 0.83 | 65.18 | 105.82 |
+| gufo edge | 107.98 | 50.60 | 10.04 | 17.99 | 15.88 → 1 705 tok/s | 0.69 | 57.43 | 70.55 |
 | halogen 0.22.4 | 125.40 | 66.33 | 7.43 | 5.01 | 13.01 → 2 081 tok/s | 0.33 | 81.08 | 112.86 |
 | hipfire 0.4.8 | 76.32 | 47.87 | 10.82 | 10.74 | 13.94 → 1 942 tok/s | 0.60 | 54.70 | 57.43 |
 
@@ -15,13 +16,13 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 115.47 | 70.66 | 20.91 | 17.05 | 15.64 → 1 731 tok/s | 2.10 | 105.48 | 104.16 |
+| gufo edge | 119.24 | 69.07 | 23.25 | 19.52 | 15.07 → 1 796 tok/s | 1.97 | 103.25 | 134.31 |
 
 ## profile qwen3.8-27b
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 72.03 | 27.92 | 19.66 | 6.82 | 54.09 → 501 tok/s | 1.49 | 36.27 | 50.64 |
+| gufo edge | 73.74 | 27.84 | 20.01 | 6.83 | 53.58 → 505 tok/s | 1.49 | 36.00 | 50.44 |
 | halogen 0.22.4 | 79.45 | 31.27 | 15.04 | 8.15 | 50.69 → 534 tok/s | 2.12 | 43.20 | 52.33 |
 | hipfire 0.4.8 | 103.31 | 27.01 | 17.87 | 17.83 | 53.21 → 509 tok/s | 3.69 | 31.55 | 31.02 |
 
@@ -29,7 +30,7 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.40 | 113.04 | 83.41 | 9.54 | 6.77 | 12.22 → 2 217 tok/s | 0.59 | 101.90 | 158.84 |
+| gufo edge | 220.56 | 85.28 | 9.10 | 6.70 | 10.35 → 2 617 tok/s | 0.40 | 112.14 | 157.16 |
 | halogen 0.22.4 | 199.69 | 107.42 | 4.46 | 3.15 | 9.80 → 2 763 tok/s | 0.43 | 136.37 | 202.24 |
 
 ## How to read
