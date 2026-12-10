@@ -180,7 +180,7 @@ scen_g1_compose() {
   local y="$LCTL_TEST_STACK/compose.yml" c="$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; write_env qwen3.8-27b "$(profile_field qwen3.8-27b 1)"; write_stack_files' >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$y" || return 1
-  grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:0.41' "$y" || return 1
+  grep -qF 'ghcr.io/gufo-org/toolboxes/gufo-runtime:edge' "$y" || return 1
   grep -q '^    logging:$' "$y" && grep -q '^      driver: journald' "$y" || return 1   # fix:log-pin (EXP-018/F48)
   grep -q '      - /dev/kfd' "$y" && grep -q '      - /dev/dri' "$y" || return 1
   grep -q '      - keep-groups' "$y" || return 1
