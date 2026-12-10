@@ -14,7 +14,7 @@ ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
 #   (not latest: the R-4 drift risk of task 3.1 is removed — the image changes
 #   only by an explicit bump)
-ENGINE_VERSION=edge                            # = the ghcr tag — the moving main build (2026-12-10: engine e0f46346, post-0.41.0 main minus one sched commit; the profile serve-flags verified against that source — the dflash2/mtp speculative values, --dflash-model/--mmproj/--log-progress/--served-model-name); re-pin to the next release tag when it lands; the bench report name, stage 7
+ENGINE_VERSION=0.41                            # = the ghcr tag (0.41.0, 2026-12-08: the qwen4 dflash2 drafter + HIP-graph propose; the profile serve-flags verified against the 0.41 CLI source — the dflash2/mtp speculative values, --dflash-model/--mmproj/--log-progress/--served-model-name); the bench report name, stage 7
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:${ENGINE_VERSION}}"
 ENGINE_PORT_DEFAULT=11435                      # the PORT default before reading the canon (D2); Round 6 "single port" — 11435 for BOTH engines (2026-11-24, was 8080): a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=gufo_gufo_1                  # the server container <project>_<service>_<n>
