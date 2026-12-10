@@ -8,7 +8,7 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo edge | 107.98 | 50.60 | 10.04 | 17.99 | 15.88 → 1 705 tok/s | 0.69 | 57.43 | 70.55 |
+| gufo 0.41 | 115.40 | 52.85 | 8.88 | 4.83 | 14.90 → 1 817 tok/s | 0.81 | 68.23 | 105.39 |
 | halogen 0.22.4 | 125.40 | 66.33 | 7.43 | 5.01 | 13.01 → 2 081 tok/s | 0.33 | 81.08 | 112.86 |
 | hipfire 0.4.8 | 76.32 | 47.87 | 10.82 | 10.74 | 13.94 → 1 942 tok/s | 0.60 | 54.70 | 57.43 |
 
@@ -30,7 +30,7 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo edge | 220.56 | 85.28 | 9.10 | 6.70 | 10.35 → 2 617 tok/s | 0.40 | 112.14 | 157.16 |
+| gufo 0.41 | 213.25 | 83.16 | 8.81 | 6.10 | 10.66 → 2 542 tok/s | 0.45 | 109.18 | 158.72 |
 | halogen 0.22.4 | 199.69 | 107.42 | 4.46 | 3.15 | 9.80 → 2 763 tok/s | 0.43 | 136.37 | 202.24 |
 
 ## How to read
