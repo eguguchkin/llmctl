@@ -30,7 +30,7 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.41 | 213.25 | 83.16 | 8.81 | 6.10 | 10.66 → 2 542 tok/s | 0.45 | 109.18 | 158.72 |
+| gufo 0.42.0 | 214.84 | 84.77 | 10.69 | 7.82 | 9.97 → 2 717 tok/s | 0.46 | 108.76 | 166.87 |
 | halogen 0.23.2 | 227.31 | 107.87 | 4.31 | 3.19 | 9.46 → 2 863 tok/s | 0.54 | 140.60 | 203.61 |
 
 ## How to read
