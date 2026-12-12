@@ -14,7 +14,7 @@
 ENGINE=halogen
 ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
-ENGINE_VERSION=0.22.4                          # the ghcr tag (bumped 0.22.3→0.22.4 on 2026-12-08; 0.22.4 = the faster qwen4 drafter-v2, flash/27b unchanged per the changelog); the bench report name
+ENGINE_VERSION=0.23.2                          # the ghcr tag (0.23.2: qwen4 drafts for up to 64 sessions — the HALOGEN_KV_SLOTS cap, live prompt counts on /metrics and /slots, Loom-package checkpoints; the profile env surface verified against the 0.23.2 FLAGS.md/compose — KV_SLOTS/CHECKPOINT/MODEL_ID/KV_POOL_POSITIONS/KV_POOL_FIT/VISION_TOWER/MAX_TOK/MODELS/CTX all read as before); the bench report name
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:${ENGINE_VERSION}}"
 ENGINE_PORT_DEFAULT=11435                       # the Round 6 "single port" — as gufo/hipfire: a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=halogen_halogen_1             # <project>_<service>_<n> podman-compose (the halogen project, the halogen service)
