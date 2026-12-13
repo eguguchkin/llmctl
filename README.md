@@ -74,7 +74,7 @@ lctl uninstall [--purge]
 | adapter | engine | profiles | note |
 |---|---|---|---|
 | `engines/gufo/` | gufo 0.42.0 (llama.cpp lineage, DFlash2/MTP speculation, per-request LoRA) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini` (all real) | the 27B-class engine (the fullest adapter coverage) |
-| `engines/halogen/` | halogen-flash-server 0.23.2 (MTP draft + ngram lookup; qwen4 drafts up to 64 sessions, live prompt metrics; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini` stub | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
+| `engines/halogen/` | halogen-flash-server 0.23.4 (MTP draft + ngram lookup; qwen4 drafts up to 64 sessions, live prompt metrics; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini` stub | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
 | `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `qwen3.8-27b`, `flash` (real); `qwen4-35b`, `inkling2-mini` stubs | the VMM-batching engine; the adapter is kept current |
 
 Adapters that do not carry the weights yet list not-yet-runnable stub
