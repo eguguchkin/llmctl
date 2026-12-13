@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-12-08, 2026-12-10, 2026-12-12
+- snapshot dates: 2026-12-08, 2026-12-10, 2026-12-12, 2026-12-13
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -31,7 +31,7 @@
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
 | gufo 0.42.0 | 214.84 | 84.77 | 10.69 | 7.82 | 9.97 → 2 717 tok/s | 0.46 | 108.76 | 166.87 |
-| halogen 0.23.2 | 227.31 | 107.87 | 4.31 | 3.19 | 9.46 → 2 863 tok/s | 0.54 | 140.60 | 203.61 |
+| halogen 0.23.4 | 228.54 | 108.17 | 4.31 | 3.16 | 8.94 → 3 032 tok/s | 0.55 | 138.78 | 207.52 |
 
 ## How to read
 
