@@ -35,6 +35,7 @@ services:
       HALOGEN_MAX_TOK: "__MAX_TOK__"            # the image default 32768; qwen3.8-27b: 16384 — the scratch -4.5 GiB, the evictions go away (F45)
       HALOGEN_ADMIT_CHUNK: "__ADMIT_CHUNK__"    # always 0 (= the engine's own chunk = MAX_TOK): an explicit value breaks the disk cache write-behind (F47)
       HALOGEN_CACHE_DIR: /cache       # the prompt-cache disk tier (~27 KiB/tok, the 64G LRU default)
+      HALOGEN_CACHE_PRUNE_OLD: "1"    # the startup sweep of the other builds' subtrees (the default keeps them "for a warm rollback")
       HALOGEN_MODEL_ID: "__MODEL_ID__"  # the llmctl canon: /v1/models, /health and the answer echoes
     volumes:
       - "__MODELS_DIR__:/models:ro"   # only the own set: a foreign model → 404
