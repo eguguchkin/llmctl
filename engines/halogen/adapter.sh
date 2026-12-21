@@ -14,7 +14,7 @@
 ENGINE=halogen
 ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
-ENGINE_VERSION=0.23.4                          # the ghcr tag (0.23.4: qwen4 shortest-first admission under load + longer conversations reach the first token sooner; 0.23.3: qwen4 prompt reads +4/7-8/9-10% at 2k/8k/32k, tool-search loaded tools reach the model per its chat template, /v1/responses keeps reasoning items, 8-slot default fixed — our profiles set KV_SLOTS explicitly; the env surface verified against the 0.23.4 FLAGS.md/compose — all our HALOGEN_* read as before); the bench report name
+ENGINE_VERSION=0.23.12                         # the ghcr tag (0.23.12: Loom-only — a shared-prompt dedup, streaming/disconnect/metrics fixes, /v1/messages/count_tokens; the native models unchanged since 0.23.11; 0.23.5–0.23.11: qwen4 prefill/drafting faster on long prompts + crash fixes under sampled-tool load, the block drafter lives in qwen4-35b-a3b-dflash2-mixed.hgn beside the checkpoint — not in our pin set, without it qwen4 drafts as in 0.23.5; the env surface verified against the 0.23.12 FLAGS.md — all our HALOGEN_* read as before, KV_SLOTS stays explicit in the profiles against the qwen4 8-slot image default); the bench report name
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/peonist-ai/halogen-flash-server:${ENGINE_VERSION}}"
 ENGINE_PORT_DEFAULT=11435                       # the Round 6 "single port" — as gufo/hipfire: a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=halogen_halogen_1             # <project>_<service>_<n> podman-compose (the halogen project, the halogen service)
