@@ -14,7 +14,7 @@ ADAPTER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @type /^[\w./:-]+$/ ENGINE_IMAGE — the version pin: the image tag = ENGINE_VERSION
 #   (not latest: the R-4 drift risk of task 3.1 is removed — the image changes
 #   only by an explicit bump)
-ENGINE_VERSION=0.42.0                          # = the ghcr tag (0.42.0, 2026-12-12: per-request LoRA on all four models, shortest-first prefill scheduling, matrix-core attention; the profile serve-flags verified against the 0.42.0 CLI source — the dflash2/mtp speculative values, --dflash-model/--mmproj/--log-progress/--served-model-name); the bench report name, stage 7
+ENGINE_VERSION=0.44.0                          # = the ghcr tag (0.44.0, 2026-12-20: the NemoChonk-Nano-95B-A7B native extension + the Pixtral vision encoder, asr timestamps/speaker turns, per-slot draft acceptance in /slots, TP control frames over RDMA by default — single-GPU profiles unaffected, the bench methodology v2 (gufo-benchmarks/2) — bench numbers are not comparable with pre-0.44 reports; the profile serve-flags verified against the 0.44.0 CLI source — --speculative dflash2/--dflash-model/--mmproj/--log-progress/--served-model-name all present in src/cli/dispatch); the bench report name, stage 7
 ENGINE_IMAGE="${LCTL_IMAGE:-ghcr.io/gufo-org/toolboxes/gufo-runtime:${ENGINE_VERSION}}"
 ENGINE_PORT_DEFAULT=11435                      # the PORT default before reading the canon (D2); Round 6 "single port" — 11435 for BOTH engines (2026-11-24, was 8080): a LAN client keeps one base_url across switch
 ENGINE_CONTAINER=gufo_gufo_1                  # the server container <project>_<service>_<n>
