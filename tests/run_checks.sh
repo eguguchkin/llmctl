@@ -1244,7 +1244,7 @@ scen_w0_cmd_watch() {
 scen_w0_selfcheck() {
   local out rc
   out=$(LCTL_WATCH_SELFCHECK=1 timeout 120 python3 "$ROOT/core/py/watch/watch_frame.py" 2>&1); rc=$?
-  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' || return 1
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'selfcheck: 109/109 ok' || return 1
   return 0
 }
 
@@ -1577,6 +1577,11 @@ if grep -q '# fix:w32-draft-agg' "$ROOT/engines/hipfire/py/watch_tui.py"; then
   check_mutation "w32-draft-agg" "$(mutant_sed w32-draft-agg engines/hipfire/py/watch_tui.py '/# fix:w32-draft-agg/d')" scen_w2_panel
 else
   bad "mutation w32-draft-agg: no marker in watch_tui.py (a drift)"
+fi
+if grep -q '# fix:watch-canon-switch' "$ROOT/core/py/watch/watch_frame.py"; then
+  check_mutation "watch-canon-switch" "$(mutant_sed watch-canon-switch core/py/watch/watch_frame.py '/if self.canon_engine_changed():/,+2d')" scen_w0_canon_switch
+else
+  bad "mutation watch-canon-switch: no marker in watch_frame.py (a drift)"
 fi
 # the A mutation: a cut of the canon_catalog call (the canon-ID not
 #     written into the hipfire local catalog's models.toml) → the catalog

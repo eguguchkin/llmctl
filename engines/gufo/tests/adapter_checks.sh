@@ -583,7 +583,7 @@ scen_w1_selfcheck() {
   out=$(LCTL_WATCH_SELFCHECK=1 PYTHONPATH="$troot/core/py/watch" \
     timeout 120 python3 "$troot/engines/gufo/py/watch.py" 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
+    && printf '%s' "$out" | grep -q 'selfcheck: 109/109 ok' \
     && printf '%s' "$out" | grep -q 'selfcheck engine: 63/63 ok' || return 1
   return 0
 }
@@ -731,7 +731,7 @@ gufo_scenarios() {
   if scen_g3_switch; then ok "G18: the switch hipfire↔gufo — the hipfire off BEFORE the first up, the gufo flash bootstrap (the pins SKIP, the canon pre-seeded → the probe skipped), the gufo-compose units, the gufo canon"; else bad "G18 switch"; fi
   if scen_w1_plain; then ok "W1: the gufo panel plain W3.2 — 3 ticks over the metrics fixtures: [engine] (the uptime from the -t stamp presence, dflash2 K=7, f16 (16 bit), the 12/64 GiB budgets, lost 0; no Status row — D4), [metrics] the shared block (the last 21.4/98.7 gauge, cache 990.0k of 1.0M (99.0 %), accepted 60.0 % · τ — (tick1 — the session base, v2), queue 0 of 1 requests (fix:queue-deferred-gufo), ttft -, generated 50.0k), the row-2 specificity removed, the live pulse +300/+512, the done pulse drafts +60 cycles/tick (ΔK_ROUNDS), the logs with -t (the stamp cut off), no \"?\""; else bad "W1 plain stream"; fi
   if scen_w1_dead; then ok "W1: a dead server — exactly 3 \"unreachable\" lines (one per tick), /metrics = the ticks, no traceback"; else bad "W1 dead-server"; fi
-  if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 104/104 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
+  if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 109/109 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch via the real dispatcher — exec python ENGINE_WATCH_TUI (engine_watch_env → the frame PYTHONPATH, LCTL_WATCH_ENGINE from the core), the stream rc 0"; else bad "W1 watch dispatcher"; fi
   if scen_g19_inpod; then ok "fix-r1: the adapter compose global — gufo: '--in-pod false' BEFORE -f on up/stop/down; hipfire: a call without the flag (EXP-002: the pod wrapper × --userns are incompatible)"; else bad "fix-r1 in-pod"; fi
   if scen_g_stubs; then ok "G21: the stub-gate data (fix:stub-gate) — the former stubs qwen4-35b/inkling2-mini are REAL on gufo (resolved as themselves, no reason, numeric RAM 50), the stubs remain on halogen (inkling2) /hipfire (qwen4+inkling2)"; else bad "G21 stubs"; fi

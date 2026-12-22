@@ -55,7 +55,12 @@
 #   sleeps), LCTL_WATCH_CONTAINER (required for logs: no engine default in
 #   the core — R6; empty = the streamer is silent, the "Logs" block prints
 #   the diagnostics), LCTL_WATCH_ENGINE (the engine name for the header;
-#   passed by the core, the frame does not interpret the value). MODEL is
+#   passed by the core, the frame does not interpret the value).
+#   LCTL_WATCH_CANON (the root .env path) + LCTL_SELF (the dispatcher) —
+#   the canon-engine switch (fix:watch-canon-switch): the canon's
+#   LCTL_ENGINE != LCTL_WATCH_ENGINE → the loop stops and main_loop
+#   re-execs `lctl watch` (the fresh dispatcher picks the new panel
+#   dialect); unset → the check is off. MODEL is
 #   not read by the frame (the model — from the log, the route_conf
 #   provider). TUI keys: q/Q — exit rc 0; +/= / -/_ — interval ±1 s
 #   (min 1); p — pause the live log.
@@ -963,6 +968,15 @@ class Watch:
         self.paused = False
         self.stop = False
         self.signum = None
+        # fix:watch-canon-switch — follow the canon: `lctl start` rewrites
+        #   the root .env (LCTL_ENGINE), a mismatch = the engine changed
+        #   under the watch → tick_done stops the loop, main_loop re-execs
+        #   `lctl watch` (the fresh dispatcher picks the new dialect). Both
+        #   envs come from cmd_watch; unset (an old dispatcher, the
+        #   battery) = the check is off.
+        self.canon_env = os.environ.get('LCTL_WATCH_CANON', '')
+        self.lctl_self = os.environ.get('LCTL_SELF', '')
+        self.switched = False
 
     def collect(self):
         # @returns dict  # the tick's snapshot: the frame's host fields
@@ -992,8 +1006,37 @@ class Watch:
         # the TZ conversion AT RENDER (the frame): the buffer keeps raw lines
         self.log_view = [log_line_local(l) for l in self.streamer.buf]
 
+    def canon_engine_changed(self):
+        # @returns bool  # the canon's LCTL_ENGINE != the watched engine.
+        #   No canon path / no lctl path / an empty watched engine (a
+        #   direct frame run) / a missing file / no LCTL_ENGINE line →
+        #   False (the check is off — the watch keeps the old engine).
+        if not self.canon_env or not self.lctl_self or not self.engine:
+            return False
+        try:
+            with open(self.canon_env) as f:
+                for line in f:
+                    if line.startswith('LCTL_ENGINE='):
+                        return line.strip().split('=', 1)[1] != self.engine
+        except OSError:
+            pass
+        return False
+
+    def reexec(self):
+        # fix:watch-canon-switch — a fresh `lctl watch`: the dispatcher
+        #   re-reads the canon and execs the new engine's panel; the tty
+        #   and the env are inherited, --interval is preserved. Never
+        #   returns.
+        print('watch: the engine changed in the canon — restarting lctl watch',
+              flush=True)
+        os.execvp(self.lctl_self, [self.lctl_self, 'watch',
+                                   '--interval', str(int(self.interval))])
+
     def tick_done(self):
         self.ticks += 1
+        if self.canon_engine_changed():     # fix:watch-canon-switch — the
+            self.switched = True            # engine changed under the watch:
+            self.stop = True                # stop; main_loop re-execs
         if self.max_ticks and self.ticks >= self.max_ticks:
             self.stop = True
 
@@ -1235,6 +1278,8 @@ def main_loop(w):
             win = None
         if win is not None:
             w.run_tui(win)
+            if w.switched:      # fix:watch-canon-switch — after endwin: the
+                w.reexec()      #   fresh dispatcher owns the tty now
             return 0
     try:
         w.run_plain()
@@ -1242,6 +1287,8 @@ def main_loop(w):
         w.streamer.stop()  # terminate the `podman logs -f` child (incl. on BrokenPipe at `| head`)
     if w.signum is not None:
         print('Quit: Ctrl-C', flush=True)
+    if w.switched:      # fix:watch-canon-switch — the streamer is already
+        w.reexec()      #   stopped here (the podman child does not leak)
     return 0
 
 
@@ -1314,6 +1361,30 @@ def selfcheck():
        and fmt_uptime(3600) == '1 h 0 min' and fmt_uptime(22320) == '6 h 12 min')
     ck('fmti/fmt1/fmt_c None→«—»', fmti(None) == '—' and fmt1(None) == '—'
        and fmt_c(None) == '—')
+
+    # ── the canon engine switch (fix:watch-canon-switch) ──────────────────
+    w4 = Watch.__new__(Watch)   # the method test: the attrs only
+    w4.canon_env = ''
+    w4.lctl_self = 'x'
+    w4.engine = 'engine-x'
+    w4.switched = False
+    w4.interval = 2
+    ck('canon switch: no canon env → the check is off',
+       w4.canon_engine_changed() is False)
+    w4.canon_env = tempfile.mkdtemp(prefix='watch_w0_canon_') + '/env'
+    ck('canon switch: the canon file missing → False (conservative)',
+       w4.canon_engine_changed() is False)
+    with open(w4.canon_env, 'w') as f:
+        f.write('LCTL_ENGINE=engine-x\nLCTL_PROFILE=flash\n')
+    ck('canon switch: the same engine → False',
+       w4.canon_engine_changed() is False)
+    with open(w4.canon_env, 'w') as f:
+        f.write('LCTL_ENGINE=engine-y\n')
+    ck('canon switch: another engine in the canon → True',
+       w4.canon_engine_changed() is True)
+    w4.engine = ''
+    ck('canon switch: an empty watched engine → the check is off',
+       w4.canon_engine_changed() is False)
 
     # ── dead-line + status-bar (incl. the engine name) ─────────────────────
     ck('plain dead line', 'unreachable' in dead_line('12:00:00', 8080)

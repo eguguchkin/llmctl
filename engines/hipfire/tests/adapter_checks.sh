@@ -230,7 +230,7 @@ scen_w2_panel() {
   out=$(PYTHONPATH="$troot/core/py/watch" timeout 120 \
     python3 "$troot/engines/hipfire/py/watch_tui.py" --selfcheck 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
+    && printf '%s' "$out" | grep -q 'selfcheck: 109/109 ok' \
     && printf '%s' "$out" | grep -q 'selfcheck engine: 72/72 ok' || return 1
   W2_CNT=$(printf '%s' "$out" | awk '/^selfcheck engine: /{print $3}')
   [ "${W2_CNT%%/*}" = "${W2_CNT##*/}" ] || return 1   # N/N with no failures

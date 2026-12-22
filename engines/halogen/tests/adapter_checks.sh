@@ -378,7 +378,7 @@ scen_w1h_selfcheck() {
   out=$(LCTL_WATCH_SELFCHECK=1 PYTHONPATH="$troot/core/py/watch" \
     timeout 120 python3 "$troot/engines/halogen/py/watch.py" 2>&1); rc=$?
   [ "$rc" = 0 ] \
-    && printf '%s' "$out" | grep -q 'selfcheck: 104/104 ok' \
+    && printf '%s' "$out" | grep -q 'selfcheck: 109/109 ok' \
     && printf '%s' "$out" | grep -q 'selfcheck engine: 46/46 ok' || return 1
   return 0
 }
@@ -463,6 +463,28 @@ scen_h_stubs() {
 }
 
 ADAPTER_FUNCS+=" halogen_scenarios"
+# ── H10: the canon engine switch — the panel re-execs `lctl watch` when the
+#    canon's LCTL_ENGINE changes (fix:watch-canon-switch; the frame stops in
+#    tick_done, main_loop re-execs LCTL_SELF after the streamer is stopped,
+#    --interval preserved) ──
+scen_w0_canon_switch() {
+  local d stub canon out rc troot="${LCTL_TREE:-$ROOT}"
+  d="$TMP/w0-canon"; rm -rf "$d"; mkdir -p "$d"
+  canon="$d/env"; stub="$d/stub-lctl"
+  printf 'LCTL_ENGINE=gufo\nLCTL_PROFILE=flash\n' > "$canon"
+  printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/exec.args"\n' "$d" > "$stub"
+  chmod +x "$stub"
+  out=$(PATH="$FAUX_HAL:$PATH" PYTHONPATH="$troot/core/py/watch" \
+    LCTL_WATCH_ENGINE=halogen LCTL_WATCH_CANON="$canon" LCTL_SELF="$stub" \
+    LCTL_WATCH_CONTAINER=halogen LCTL_WATCH_PORT=11435 LCTL_WATCH_INTERVAL=0.01 \
+    LCTL_WATCH_TICKS=1 timeout 60 python3 "$troot/engines/halogen/py/watch.py" 2>&1); rc=$?
+  [ "$rc" = 0 ] || { echo "rc=$rc"; printf '%s\n' "$out" | tail -3; return 1; }
+  printf '%s' "$out" | grep -q 'restarting lctl watch' || return 1
+  [ -f "$d/exec.args" ] || return 1   # the stub was exec'd (the process replacement)
+  grep -q 'watch' "$d/exec.args" && grep -q 'interval' "$d/exec.args" || return 1
+  return 0
+}
+
 halogen_scenarios() {
   # on LCTL_HDBG=1 a failed scenario is re-run with an output tail (stderr)
   local _d=${LCTL_HDBG:-}
@@ -476,10 +498,11 @@ halogen_scenarios() {
   if scen_h8_doctor; then ok "D1 (F3): the doctor — the sha inventory (PASS/MISSING), the honest .hgn types, the live prompt-cache (/metrics: entries/RAM/disk 1.0/64.0/hits), kv/queue, the gpu-lock, an empty set without die"; else bad "D1 doctor"; [ -n "$_d" ] && scen_h8_doctor 2>&1 | tail -20 >&2; fi
   if scen_w1h_plain; then ok "W1h (F3b, the calibration): the panel plain ×3 ticks — the engine (mtp+ngram K=7, the cache-ram N of 28 entries·a reserve from /cache once per session, the gauges from /metrics), the metrics tick1 (last) alive from the req line (gen 67.0/prefill 177.8/τ 2.3/cache 44.7 %/the ttft cumulative 1.00s), tick2 (avg) — the wall aggregate (fix:avg-wall) (80.0/3200.0/cache 46.4 %/the ttft window 8.00s/generated 400), the pulses decode+400/prefill+16000/drafts+400 (draft tok/tick), no \"?\""; else bad "W1h plain"; [ -n "$_d" ] && scen_w1h_plain 2>&1 | tail -20 >&2; fi
   if scen_w1h_dead; then ok "W1h dead — exactly 3 \"unreachable\" lines, no traceback"; else bad "W1h dead"; fi
-  if scen_w1h_selfcheck; then ok "W1h selfcheck — the frame 104/104 + the engine 46/46 (fix:queue-deferred + fix:avg-wall cks)"; else bad "W1h selfcheck"; fi
+  if scen_w1h_selfcheck; then ok "W1h selfcheck — the frame 109/109 + the engine 46/46 (fix:queue-deferred + fix:avg-wall cks)"; else bad "W1h selfcheck"; fi
   if scen_w1h_dispatcher; then ok "W1h dispatcher — lctl watch exec's the panel (ENGINE_WATCH_TUI, engine_watch_env → the frame PYTHONPATH), the stream rc 0"; else bad "W1h dispatcher"; [ -n "$_d" ] && scen_w1h_dispatcher 2>&1 | tail -12 >&2; fi
   if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — a reference not taken → WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h the agent-check happy — 25 chat POSTs (stage1 24 + stage2 1), the flash refs → PASS=4 WARN=0 FAIL=0 rc 0, the state file removed, the restore cache_n verdict"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi
   if scen_g3h_agent_fail; then ok "G3h the agent-check fail — cache_n=0 → a FAIL line, rc 1"; else bad "G3h agent-fail"; [ -n "$_d" ] && scen_g3h_agent_fail 2>&1 | tail -12 >&2; fi
   if scen_h_stubs; then ok "H9: the stub-gate data (fix:stub-gate) — qwen4-35b is REAL since 2026-12-08 (the halogen_qwen4_35b set, no reason, RAM 85), inkling2-mini stays the stub (the inkling preview tag), the real profiles without a reason"; else bad "H9 stubs"; fi
+  if scen_w0_canon_switch; then ok "H10: the canon switch — the watch panel re-execs lctl watch when the canon's LCTL_ENGINE changes (fix:watch-canon-switch: tick_done stops, main_loop execs LCTL_SELF with --interval after the streamer is stopped)"; else bad "H10 canon switch"; fi
 }
