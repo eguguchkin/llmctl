@@ -113,8 +113,10 @@ any download if the machine has less memory.
 
 The `qwen3.8-27b` and `inkling2-mini` profiles are calibrated for a
 **60–64 GB** machine; the `flash` profile expects **128 GB**;
-`qwen4-35b` spans both classes (gufo's UD-Q4 — 60 GiB, halogen's ht4 set
-— 128 GB); `glimmer` is a gufo profile of the 60 GiB class (a dense 30B:
+`qwen4-35b` fits both engines on the 60 GiB class (gufo's UD-Q4 at a
+40 GiB gate; halogen's ht4 set at 58 — the start ledger, the engine
+shrinking the pool to one full-length session; the full pool on 128 GB);
+`glimmer` is a gufo profile of the 60 GiB class (a dense 30B:
 ~41 GiB of GPU memory at load with 4 sessions × 262144 and the 12 GiB RAM
 cache — measured on a 60 GiB machine). A profile that would not fit the
 machine's memory pool is refused before any download; `--force` bypasses

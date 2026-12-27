@@ -453,9 +453,9 @@ scen_h_stubs() {
   local out
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_LIST"') || return 1
   case "$out" in *qwen4-35b*inkling2-mini*) ;; *) return 1 ;; esac
-  # qwen4-35b is REAL since 2026-12-08 (the halogen_qwen4_35b set) — no reason, RAM 85
+  # qwen4-35b is REAL since 2026-12-08 (the halogen_qwen4_35b set) — no reason, RAM 58 (the start ledger)
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(profile_unsupported_reason flash)|$(profile_field qwen4-35b 4)|$(engine_model_set qwen4-35b)"') || return 1
-  [ "$out" = "qwen4-35b/inkling2-mini/|85|halogen_qwen4_35b" ] || return 1
+  [ "$out" = "qwen4-35b/inkling2-mini/|58|halogen_qwen4_35b" ] || return 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_unsupported_reason qwen4-35b') || return 1
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile now — no reason
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_unsupported_reason inkling2-mini') || return 1
@@ -506,6 +506,6 @@ halogen_scenarios() {
   if scen_g3h_cmp_ref; then ok "G3h (F3c): cmp_ref halogen — a reference not taken → WARN, the ±25% window → PASS, a regression → WARN+hint"; else bad "G3h cmp_ref"; fi
   if scen_g3h_agent; then ok "G3h the agent-check happy — 25 chat POSTs (stage1 24 + stage2 1), the flash refs → PASS=4 WARN=0 FAIL=0 rc 0, the state file removed, the restore cache_n verdict"; else bad "G3h agent"; [ -n "$_d" ] && scen_g3h_agent 2>&1 | tail -20 >&2; fi
   if scen_g3h_agent_fail; then ok "G3h the agent-check fail — cache_n=0 → a FAIL line, rc 1"; else bad "G3h agent-fail"; [ -n "$_d" ] && scen_g3h_agent_fail 2>&1 | tail -12 >&2; fi
-  if scen_h_stubs; then ok "H9: the stub-gate data (fix:stub-gate) — qwen4-35b is REAL since 2026-12-08 (the halogen_qwen4_35b set, no reason, RAM 85), inkling2-mini stays the stub (the inkling preview tag), the real profiles without a reason"; else bad "H9 stubs"; fi
+  if scen_h_stubs; then ok "H9: the stub-gate data (fix:stub-gate) — qwen4-35b is REAL since 2026-12-08 (the halogen_qwen4_35b set, no reason, RAM 58 = the start ledger), inkling2-mini stays the stub (the inkling preview tag), the real profiles without a reason"; else bad "H9 stubs"; fi
   if scen_w0_canon_switch; then ok "H10: the canon switch — the watch panel re-execs lctl watch when the canon's LCTL_ENGINE changes (fix:watch-canon-switch: tick_done stops, main_loop execs LCTL_SELF with --interval after the streamer is stopped)"; else bad "H10 canon switch"; fi
 }
