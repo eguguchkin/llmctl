@@ -806,7 +806,7 @@ scen_g_extensions() {
   #     makes the module build (the ext-hook mutation stands on this)
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer; weights_for glimmer | while IFS="|" read -r f size _r; do truncate -s "$size" "$MODELS_DIR/$f"; done' >/dev/null 2>&1 || return 1
   fresh_log
-  LCTL_TEST_ENGINE=gufo hf 'pull_profile_models glimmer' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer; pull_profile_models glimmer' >/dev/null 2>&1 || return 1
   [ "$(grep -c 'podman run' "$FAUXLOG")" = 1 ] || return 1
   grep -q '^GUFO_EXT_MUSE_GLIMMER=0.45.0|' "$c" || return 1
   # the doctor's section now: built for this engine
