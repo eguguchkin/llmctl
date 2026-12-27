@@ -3,7 +3,9 @@
 # The engine_doctor hook (contract §2.3) — extra `lctl doctor` sections on
 # top of the core parts (system/profiles/install/environment — the core):
 # the set's sha inventory, the GGUF types (the numeric RED contract), the
-# cache summary (the configured from the log + du + a best-effort
+# extensions (the profiles that name one — the stamp/store state, the
+# store's size), the cache summary (the configured from the log + du + a
+# best-effort
  # /metrics), the gpu-lock (a non-empty podman ps → a WARN "switch engines
 # via lctl start/stop" — the §A-1 exclusive automat replaced the manual
 # D3-switch).
@@ -22,7 +24,7 @@
 #   files exist; a red verdict — its rc 1 is silenced (doctor is a report,
 #   not a gate).
 #
- # @stdout string   # the "weights"/"types"/"cache"/gpu-lock sections
+ # @stdout string   # the "weights"/"types"/"extensions"/"cache"/gpu-lock sections
 # @returns integer # always 0 — read failures silenced
 engine_doctor() {
   local prof set_name dir
@@ -37,6 +39,7 @@ engine_doctor() {
   else
     echo "(no weights — the type check skipped)"
   fi
+  gufo_extensions_report
   echo "── cache (profile $prof) ──"
   parse_configured < <(podman logs "$CONTAINER" 2>/dev/null)
   if [ -n "$CC_CAPACITY" ]; then

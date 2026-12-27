@@ -26,8 +26,8 @@ chmod +x "$FAUX_FULL/curl"
 # A-registry: the resolve_profile ids, the default, the format fields (the core contract §2.2)
 scen_a_registry() {
   local out
-  out=$(hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
-  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini" ] || return 1
+  out=$(hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(resolve_profile glimmer)"') || return 1
+  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini/glimmer" ] || return 1
   hf 'resolve_profile slots' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(hf 'echo "$PROFILE_DEFAULT"') || return 1
@@ -389,6 +389,9 @@ scen_a_stubs() {
   printf '%s' "$out" | grep -q 'does not register Qwen4-35B-A3B' || return 1
   out=$(LCTL_TEST_ENGINE=hipfire hf 'profile_unsupported_reason inkling2-mini') || return 1
   printf '%s' "$out" | grep -q 'no Inkling-2 carrier' || return 1
+  # glimmer — a stub with the hipfire reason (the 1.0 registry only), the RAM gate 40
+  out=$(LCTL_TEST_ENGINE=hipfire hf 'echo "$(resolve_profile glimmer)|$(profile_field glimmer 4)|$(profile_unsupported_reason glimmer)"') || return 1
+  [ "$out" = "glimmer|48|hipfire registers Muse Glimmer 1.0 only (muse-glimmer, arch 14); the 1.5 weights fail the Onyx chat-template rewrite at load (warpfront/hipfire#1392)" ] || return 1
 }
 
 ADAPTER_FUNCS+=" hipfire_scenarios"

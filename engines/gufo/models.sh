@@ -36,7 +36,17 @@ set_inkling2_mini="Inkling-2-Mini-UD-Q4_K_XL.gguf|17629760736|e64276656f072e9b21
 mmproj-BF16.gguf|641805760|2c165c78790e78a3f45a2d1e9e931083e52ee69d45ff2a0dc9c281fdf1a666e7|https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/mmproj-BF16.gguf|mmproj
 Inkling-2-Mini-DFlash2-Q4_K_M.gguf|300207584|cdc7f89ee6e257a3639ec2a2eec202931ad83ef5c757d7885f6f32b4173ed421|https://huggingface.co/gufo-org/Inkling-2-Mini-DFlash2-GGUF/resolve/96e03104870e60b3ac1220ed24150bba9c4eb5a6/Inkling-2-Mini-DFlash2-Q4_K_M.gguf|draft"
 
-# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini'
+# glimmer — Unsloth's UD-Q4_K_XL GGUF of Muse Glimmer 1.5 30B (one of the
+# two Unsloth builds the muse_glimmer extension measured and checked) + its
+# DFlash2 drafter + the BF16 mmproj (the vision encoder). The model is
+# served through the muse_glimmer source extension (profiles/glimmer.env
+# P_EXTENSION — the module is delivered by extensions.sh). The sha256 pins
+# are the LFS oids of the repository revision.
+set_glimmer="Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf|15686273120|638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa|https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/3fd47b689ebdc2e160b537717cae869a85e1811a/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf|main
+dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf|1883987232|06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9|https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/3fd47b689ebdc2e160b537717cae869a85e1811a/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf|draft
+mmproj-Muse-Glimmer-1.5-30B-BF16.gguf|3852786720|96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057|https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/3fd47b689ebdc2e160b537717cae869a85e1811a/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf|mmproj"
+
+# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer'
 
 set_27b="qwen3.8-27b-IQ4_XS-pure.gguf|14534384640|ea5a3c45d407f9b9e5d2c0d647f0ea600f486f6b86b92b56d0823ba073dae675|https://huggingface.co/jpetrina/Qwen3.8-27B-IQ4_XS-pure-GGUF/resolve/main/qwen3.8-27b-IQ4_XS-pure.gguf|main
 Qwen3.8-27B-DFlash2-Q4_K_M.gguf|1143006816|1a25c56858e1ebe93f2718ac1d49d1151f9323325c1bbfd6209370f4db131ebd|https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF/resolve/2d9571f8ce46e151f61c6499c99dee6079e1d610/Qwen3.8-27B-DFlash2-Q4_K_M.gguf|draft

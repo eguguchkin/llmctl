@@ -52,7 +52,7 @@ always go through a git clone (`git pull` to update) — never tar/cp copies.
 lctl start <engine> <profile> [--port N] [--bind A] [--no-autostart]
                               [--no-recreate] [--force] [--yes]
 lctl stop
-lctl pull <engine> <profile>               # prefetch the weights set, touch nothing else
+lctl pull <engine> <profile>               # prefetch the profile's weights and its engine extension, touch nothing else
 lctl status | logs [-f] | doctor | models  # diagnostics
 lctl agent-check                           # regression vs. the recorded references
 lctl watch [--interval N]                  # live dashboard (TUI in a terminal, plain stream in a pipe)
@@ -73,15 +73,16 @@ lctl uninstall [--purge]
 
 | adapter | engine | profiles | note |
 |---|---|---|---|
-| `engines/gufo/` | gufo 0.45.0 (llama.cpp lineage, DFlash2/MTP speculation, per-request LoRA) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini` (all real) | the 27B-class engine (the fullest adapter coverage) |
-| `engines/halogen/` | halogen-flash-server 0.25.0 (MTP draft + ngram lookup; qwen4 drafts up to 64 sessions, live prompt metrics; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini` stub | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
-| `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `qwen3.8-27b`, `flash` (real); `qwen4-35b`, `inkling2-mini` stubs | the VMM-batching engine; the adapter is kept current |
+| `engines/gufo/` | gufo 0.45.0 (llama.cpp lineage, DFlash2/MTP speculation, per-request LoRA, source extension modules) | `qwen3.8-27b`, `flash`, `qwen4-35b`, `inkling2-mini`, `glimmer` (all real; glimmer through a source extension) | the 27B-class engine (the fullest adapter coverage) |
+| `engines/halogen/` | halogen-flash-server 0.25.0 (MTP draft + ngram lookup; qwen4 drafts up to 64 sessions, live prompt metrics; 0.21.0+ also serves the 27b ht4 checkpoint) | `flash`, `qwen3.8-27b`, `qwen4-35b` (all real); `inkling2-mini`, `glimmer` stubs | the flash-class engine; `qwen3.8-27b` — the 60 GiB machine profile |
+| `engines/hipfire/` | hipfire 0.4.8 (VMM batching, mq4-xts quants) | `qwen3.8-27b`, `flash` (real); `qwen4-35b`, `inkling2-mini`, `glimmer` stubs | the VMM-batching engine; the adapter is kept current |
 
 Adapters that do not carry the weights yet list not-yet-runnable stub
-ids: halogen keeps the `inkling2-mini` stub and hipfire the `qwen4-35b` +
-`inkling2-mini` stubs (gufo serves both for real — qwen4-35b needs engine
-0.40+, inkling2-mini the 0.37+ build and the 0.39 DFlash2 drafter; halogen
-serves qwen4-35b for real since 0.22.x). A stub resolves but is not
+ids: halogen keeps the `inkling2-mini` and `glimmer` stubs, hipfire the
+`qwen4-35b` + `inkling2-mini` + `glimmer` stubs (gufo serves them all for
+real — qwen4-35b needs engine 0.40+, inkling2-mini the 0.37+ build and the
+0.39 DFlash2 drafter, glimmer a source extension module of engine 0.44.0+;
+halogen serves qwen4-35b for real since 0.22.x). A stub resolves but is not
 runnable — `start`/`use`/`pull` refuse it with the adapter's reason (which
 engine build supports the model, what is missing in llmctl), `--force`
 does not bypass, and `doctor`/`models` mark it STUB.
@@ -108,15 +109,35 @@ any download if the machine has less memory.
 | `qwen3.8-27b` | Qwen3.8 27B | 210000+ | 2 | 2–4 clients |
 | `qwen4-35b` | Qwen4 35B-A3B | 262144–300000 | 4 | 2–4 clients |
 | `inkling2-mini` | Inkling-2 Mini (26B MoE) | 262144 | 2 | 2 clients |
+| `glimmer` | Muse Glimmer 1.5 30B (dense, vision) | 262144 | 4 | 4 clients |
 
 The `qwen3.8-27b` and `inkling2-mini` profiles are calibrated for a
 **60–64 GB** machine; the `flash` profile expects **128 GB**;
 `qwen4-35b` spans both classes (gufo's UD-Q4 — 60 GiB, halogen's ht4 set
-— 128 GB). A profile that would not fit the
+— 128 GB); `glimmer` is a gufo profile of the 60 GiB class (a dense 30B:
+~41 GiB of GPU memory at load with 4 sessions × 262144 and the 12 GiB RAM
+cache — measured on a 60 GiB machine). A profile that would not fit the
 machine's memory pool is refused before any download; `--force` bypasses
 with a warning. Sessions vary slightly per engine (2–4) and the exact
 weights, draft models, cache budgets and probe ladders live in the
 profile files (`engines/<engine>/profiles/<id>.env`).
+
+### Engine extensions (gufo)
+
+A gufo profile may be served through a **source extension** — the model's
+code and HIP kernels live outside the engine image. The profile names it
+(`P_EXTENSION="name=<https-url>@<revision>"` in its profile file), and
+`lctl` delivers it automatically in the pull phase, with no command of
+its own: the first `start` or `pull` of such a profile builds the
+extension module **inside the pinned runtime image** (the image carries
+the SDK and the toolchain — nothing is built on the host) with the
+engine's documented `gufo extension install`, stores it under
+`.data/gufo/extensions` and mounts that store only into the profiles that
+name an extension. The build is stamped against the engine version in the
+gufo canon: a repeated `start`/`pull` skips it, an engine image bump
+means one rebuild (a module matches one engine build). The state is
+visible in `lctl doctor` (`── extensions ──`); `glimmer` is the first such
+profile.
 
 ### Scenarios
 
@@ -127,7 +148,8 @@ profile files (`engines/<engine>/profiles/<id>.env`).
 - **Engine A/B on one machine** — `lctl stop` (or just `start` the other
   engine), compare `bench` reports; both engines keep their own
   `.data/<engine>/` state and their own canon.
-- **Prefetch weights without touching the running stack** — `lctl pull`.
+- **Prefetch weights without touching the running stack** — `lctl pull`
+  (a profile with an engine extension builds the module in the same run).
 - **Is the engine healthy and sane** — `lctl status --json`, `lctl doctor`,
   `lctl logs -f`.
 - **Live monitoring** — `lctl watch`: throughput, cache tiers, prefill

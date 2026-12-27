@@ -768,9 +768,10 @@ cmd_models() {
 # Side effects: mkdir -p of the $MODELS_BASE base and the target set dir;
 #   pull_profile_models with a MODELS_DIR=target-set env prefix (the
 #   MODELS_DIR global is NOT shifted) — the image pull and downloading the
-#   missing models/draft over the network; log and two summary lines to
-#   stdout. .env, the engine config, containers and autostart are NOT
-#   touched.
+#   missing models/draft over the network, then the adapter's optional
+#   engine_pull_extras hook (a profile's engine extension); log and two
+#   summary lines to stdout. .env, the engine config, containers and
+#   autostart are NOT touched.
 #
 # Limitations/assumptions: .env is NOT required (a prefetch before the
 #   first start); the RAM gate is NOT applied — downloading ≠ running,
@@ -903,7 +904,7 @@ cmd_uninstall() {
   done
   echo "uninstall will remove: the autostart units+timer, linger,"
   echo "the project container and network (compose down), limits.d $LIMITS_FILE."
-  echo "KEEPS: the $STACK_DIR clone (the code and the board), .data/ — models, profiles, logs,"
+  echo "KEEPS: the $STACK_DIR clone (the code and the board), .data/ — models, profiles, logs, extensions,"
   echo "the ~/.local/bin/lctl symlink."
   echo "Models $MODELS_BASE: $([ "$purge_models" = 1 ] && echo 'DELETED (--purge-models)' || echo 'KEPT (--purge-models to delete)')"
   echo "Image $IMAGE: $([ "$purge_image" = 1 ] && echo 'DELETED (--purge-image)' || echo 'kept (--purge-image to delete)')"

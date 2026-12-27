@@ -4,21 +4,22 @@
 # The profiles: flash (Flash-Next, the 0.20.7+ lineage), qwen3.8-27b (the
 # ht4 4-bit 27B checkpoint — halogen 0.21.0+ serves it; 2 slots × 210000 —
 # the 60 GiB machine form), qwen4-35b (the halogen-qwen4-35b set, the
-# 0.22.0+ checkpoint line) and the inkling2-mini stub. This file keeps
+# 0.22.0+ checkpoint line), the inkling2-mini stub and the glimmer stub.
+# This file keeps
 # only the registry's skeleton: the list, the default, the id
 # normalization and the P_*-file readers (ref_get / profile_ladder). The
 # values and their «why» comments live in the profile file itself.
 #
-# @typedef profile_id: 'flash' | 'qwen3.8-27b' | 'qwen4-35b' | 'inkling2-mini'
+# @typedef profile_id: 'flash' | 'qwen3.8-27b' | 'qwen4-35b' | 'inkling2-mini' | 'glimmer'
 # @typedef weight_set: 'halogen_flash' | 'halogen_27b' | 'halogen_qwen4_35b'
 
-PROFILE_LIST="flash qwen3.8-27b qwen4-35b inkling2-mini"
+PROFILE_LIST="flash qwen3.8-27b qwen4-35b inkling2-mini glimmer"
 # @type profile_id PROFILE_DEFAULT=flash
 PROFILE_DEFAULT=flash
-# inkling2-mini — the only STUB (P_UNSUPPORTED in its profile file):
-# listed for every engine (R1), refused by start/use/pull (core
-# profile_stub_gate); the refusal is permanent until a separate-image
-# preview is wired.
+# inkling2-mini and glimmer — the STUBS (P_UNSUPPORTED in their profile
+# files): listed for every engine (R1), refused by start/use/pull (core
+# profile_stub_gate); the refusal stays until a separate-image preview is
+# wired (inkling2-mini) / halogen serves the model (glimmer).
 
 # Purpose: a profile's agent-check reference value — P_REF_<METRIC> from
 #   the profile file (metrics: session | followup | restore | docq). A 1:1
@@ -58,7 +59,7 @@ profile_ladder() {
 # @returns integer          # 0 — the canon printed; 1 — an unknown value
 resolve_profile() {
   case "$1" in
-    flash|qwen3.8-27b|qwen4-35b|inkling2-mini) echo "$1" ;;
+    flash|qwen3.8-27b|qwen4-35b|inkling2-mini|glimmer) echo "$1" ;;
     *) return 1 ;;
   esac
 }

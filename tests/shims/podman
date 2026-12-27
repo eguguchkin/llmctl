@@ -90,5 +90,10 @@ case "$1" in
     [ -n "${LCTL_FAUX_PODMAN_LOGS:-}" ] && cat "$LCTL_FAUX_PODMAN_LOGS"
     exit 0 ;;
   image) exit 0 ;;
+  run)
+    # (glimmer) a one-shot container — the extension module build: the
+    #     argv is journaled (the hook's assert); LCTL_FAUX_RUN_FAIL=1 → rc 1
+    [ "${LCTL_FAUX_RUN_FAIL:-0}" = 1 ] && { echo "Error: pretend extension build failure"; exit 1; }
+    exit 0 ;;
 esac
 exit 0

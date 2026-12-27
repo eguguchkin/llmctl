@@ -81,7 +81,12 @@ serve_args() {
 #   The (NAME=value) pairs in descending length order (the render_tpl
 #   contract). Locals on one line: prof/ctx/d/mrel/crel — d is the
 #   destination dir (NOT read — the inputs are globals), mrel/crel — the
-#   mounts' relative paths (strip of $STACK_DIR).
+#   mounts' relative paths (strip of $STACK_DIR). The extension store
+#   (ENGINE_EXTENSIONS_DIR → ENGINE_EXTENSIONS_MOUNT) is mounted ONLY for a
+#   profile that names an extension (profile_extension): a module built for
+#   another engine build must not reach the other profiles, and their
+#   render stays byte-identical (EXT_VOLUME empty — the placeholder sits at
+#   the end of the cache line).
 #
 # @param 1: profile_id      # the canonical profile id
 # @param 2: /^[0-9]+$/      # the context for the serve line
@@ -90,13 +95,17 @@ serve_args() {
 # @returns integer          # always 0 on return — render_tpl's die and
 #   failures terminate the process (set -e)
 gufo_render_compose() {
-  local prof="$1" ctx="$2" d="${3:-$STACK_DIR}" mrel crel
+  local prof="$1" ctx="$2" d="${3:-$STACK_DIR}" mrel crel erel ext_vol=""
   mrel="${MODELS_DIR#"$STACK_DIR"/}"
   crel="${STATE_BASE#"$STACK_DIR"/}/$prof"
   mkdir -p "$STATE_BASE/$prof"
+  if [ -n "$(profile_extension "$prof")" ]; then
+    erel="${ENGINE_EXTENSIONS_DIR#"$STACK_DIR"/}"
+    ext_vol="$(printf '\n      - "%s:%s"' "$erel" "$ENGINE_EXTENSIONS_MOUNT")"
+  fi
   render_tpl "$ADAPTER_DIR/tpl/compose/compose.yml.tpl" "$d/compose.yml" \
     SERVE_ARGS="$(serve_args "$prof" "${LCTL_SESSIONS:-$(profile_field "$prof" 6)}" "$ctx")" \
-    MODELS_DIR="$mrel" CACHE_DIR="$crel" IMAGE="$IMAGE" BIND="$BIND" PORT="$PORT"
+    MODELS_DIR="$mrel" CACHE_DIR="$crel" EXT_VOLUME="$ext_vol" IMAGE="$IMAGE" BIND="$BIND" PORT="$PORT"
 }
 
 # Purpose: the engine_write_compose hook (contract §2.3; called by the core

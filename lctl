@@ -24,8 +24,9 @@
 #   stop                        — stop the active engine (honest off: an
 #                                  explicit podman stop, the units, linger);
 #                                  nothing active — "not running", rc 0
-#   pull <engine> <profile>     — prefetch the set's weights without touching
-#                                  the running stack (no start/config/units)
+#   pull <engine> <profile>     — prefetch the profile's weights and its
+#                                  engine extension (if it names one) without
+#                                  touching the running stack (no start/config/units)
 #   status [--json] | logs [-f] [-n N] | doctor | models | watch [--interval N]
 #                                — the engine's live dashboard (a TUI in a
 #                                  terminal / a plain stream in a pipe; the

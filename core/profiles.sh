@@ -11,6 +11,8 @@
 #   P_SERVE_ARGS                                        # 9 (adapter)
 #   P_PROBE_LADDER                                      # the probe ladder ('-' = none)
 #   P_REF_<METRIC>  # session|followup|restore|docq — the agent-check references
+#   P_EXTENSION   # (adapter) a source engine extension the profile is served
+#                    #   through — delivered in the pull phase
 #   P_UNSUPPORTED   # the stub marker: set = the profile is listed by the
 #                    #   adapter but not runnable — start/use/pull refuse
 #                    #   with this reason (profile_stub_gate)

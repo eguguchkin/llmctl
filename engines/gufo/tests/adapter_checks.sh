@@ -43,8 +43,8 @@ printf '2026-11-18 07:27:02 [INFO] [cache] schema=component-cache-v1 event=confi
 # carry typo)
 scen_g0_registry() {
   local out
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
-  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini" ] || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile qwen3.8-27b)/$(resolve_profile flash)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(resolve_profile glimmer)"') || return 1
+  [ "$out" = "qwen3.8-27b/flash/qwen4-35b/inkling2-mini/glimmer" ] || return 1
   LCTL_TEST_ENGINE=gufo hf 'resolve_profile 27b-parallel' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   LCTL_TEST_ENGINE=gufo hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$PROFILE_DEFAULT"') || return 1
@@ -69,11 +69,15 @@ scen_g0_registry() {
   # catches a pin carry typo); with mmproj+dflash2-draft = 112 604 322 426; the full 27b = 15 677 391 456 + mmproj 931 146 432 = 16 608 537 888
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(weights_for flash | awk -F"|" "\$5==\"main\"{s+=\$2} END{printf \"%.0f\", s+0}")|$(set_total_bytes flash)|$(set_total_bytes 27b)"') || return 1
   [ "$out" = "111334654778|112604322426|16608537888" ] || return 1
-  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b inkling2_mini; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
+  LCTL_TEST_ENGINE=gufo hf 'for s in 27b flash qwen4_35b inkling2_mini glimmer; do weights_for "$s" | awk -F"|" "{ if (\$2 !~ /^[0-9]+\$/ || \$3 !~ /^[0-9a-f]{64}\$/ || \$5 !~ /^(main|draft|mtp|mmproj)\$/) exit 1 }" || exit 1; done' >/dev/null 2>&1 || return 1
   # qwen4_35b: 2 shards + mmproj + draft = 37 382 543 136 B; the serve
   #     line — dflash2 with --dflash-model, 4 sessions
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative dflash2|dflash-model")"') || return 1
   [ "$out" = "37382543136|1" ] || return 1
+  # glimmer: main + dflash2 draft + mmproj = 21 423 047 072 B (catches a
+  #     pin carry typo); the RAM gate 40, the glimmer set
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes glimmer)|$(profile_field glimmer 4)|$(engine_model_set glimmer)|$(profile_ladder glimmer)"') || return 1
+  [ "$out" = "21423047072|48|glimmer|262144 196608 163840" ] || return 1
   return 0
 }
 
@@ -704,6 +708,82 @@ scen_g_stubs() {
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile — no reason
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
   [ -z "$out" ] || return 1   # inkling2-mini is a real profile now — no reason
+  # glimmer is real on gufo (through its source extension) — no reason, the RAM gate 40
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "[$(profile_unsupported_reason glimmer)]|$(profile_field glimmer 4)|$(resolve_profile glimmer)"') || return 1
+  [ "$out" = "[]|48|glimmer" ] || return 1
+}
+
+# G22 the glimmer profile + its source extension: the declaration; the
+#     serve line (dflash2 + --mmproj, the model canon); the store mount
+#     ONLY in its compose render (a profile without an extension — no
+#     store line); engine_pull_extras: a profile without P_EXTENSION —
+#     nothing; the first build — ONE one-shot container (the documented
+#     install: keep-id, the store mounted, --yes, the pinned url@rev) +
+#     the stamp; the stamp + the store dir — a skip without a container;
+#     the store dir gone or another engine build — a rebuild, the stamp
+#     moves; a failed build — die before the stamp; a malformed
+#     declaration — die naming the profile
+scen_g_extensions() {
+  new_stack gext; fresh_log
+  local ext="$LCTL_TEST_STACK/.data/gufo/extensions" c="$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" y="$LCTL_TEST_STACK/compose.yml" out rc
+  local url='https://github.com/franzmoca/muse-glimmer-gufo-extension@d13081140a96c32a291b989871da3e7aee9a6361'
+  local run="podman run --rm --userns=keep-id:uid=1000,gid=1000 -v $ext:/home/gufo/.local/share/gufo/extensions"
+  # the declaration + the render (the store mount only here)
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(profile_extension glimmer)|$(profile_extension qwen4-35b)|$(profile_unsupported_reason glimmer)~"') || return 1
+  [ "$out" = "muse_glimmer=$url||~" ] || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer; gufo_render_compose glimmer 262144' >/dev/null 2>&1 || return 1
+  grep -qF -- '- ".data/gufo/models/glimmer:/models:ro"' "$y" || return 1
+  grep -qF -- '- ".data/gufo/extensions:/home/gufo/.local/share/gufo/extensions"' "$y" || return 1
+  grep -qF -- '--model /models/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf --speculative dflash2 --dflash-model /models/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf --mmproj /models/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf --log-progress --served-model-name muse-glimmer-1.5-30b --sessions 4 --context 262144' "$y" || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen4-35b; gufo_render_compose qwen4-35b 262144' >/dev/null 2>&1 || return 1
+  ! grep -q 'extensions' "$y" || return 1   # a profile without an extension — no store line
+  # a profile without an extension — nothing to deliver, no container
+  out=$(LCTL_TEST_ENGINE=gufo hf 'engine_pull_extras qwen4-35b' 2>&1); rc=$?
+  [ "$rc" = 0 ] && ! grep -q 'podman' "$FAUXLOG" || return 1
+  # the first build: one one-shot container of the pinned image, the stamp written
+  out=$(LCTL_TEST_ENGINE=gufo hf 'engine_pull_extras glimmer' 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'building the module for gufo 0.45.0' || return 1
+  [ "$(grep -c 'podman run' "$FAUXLOG")" = 1 ] || return 1
+  grep -qF "$run ghcr.io/gufo-org/toolboxes/gufo-runtime:0.45.0 gufo extension install --yes $url" "$FAUXLOG" || return 1
+  [ "$(cat "$c")" = "GUFO_EXT_MUSE_GLIMMER=0.45.0|d13081140a96c32a291b989871da3e7aee9a6361" ] || return 1
+  # the module in the store + the stamp → a skip without a container
+  mkdir -p "$ext/muse_glimmer"; fresh_log
+  out=$(LCTL_TEST_ENGINE=gufo hf 'engine_pull_extras glimmer' 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '— skip' && ! grep -q 'podman' "$FAUXLOG" || return 1
+  # the store directory gone → a rebuild, the same stamp after it
+  rmdir "$ext/muse_glimmer"; fresh_log
+  LCTL_TEST_ENGINE=gufo hf 'engine_pull_extras glimmer' >/dev/null 2>&1 || return 1
+  [ "$(grep -c 'podman run' "$FAUXLOG")" = 1 ] || return 1
+  grep -q '^GUFO_EXT_MUSE_GLIMMER=0.45.0|' "$c" || return 1
+  # another engine build → a rebuild by that image, the stamp moves
+  mkdir -p "$ext/muse_glimmer"; fresh_log
+  out=$(LCTL_TEST_ENGINE=gufo hf 'ENGINE_VERSION=9.9.9; IMAGE=ghcr.io/gufo-org/toolboxes/gufo-runtime:9.9.9; engine_pull_extras glimmer' 2>&1); rc=$?
+  [ "$rc" = 0 ] && grep -qF "$run ghcr.io/gufo-org/toolboxes/gufo-runtime:9.9.9 gufo extension install --yes $url" "$FAUXLOG" || return 1
+  grep -q '^GUFO_EXT_MUSE_GLIMMER=9.9.9|' "$c" || return 1
+  # a failed build — die naming the retry, the stamp untouched
+  fresh_log
+  out=$(LCTL_FAUX_RUN_FAIL=1 LCTL_TEST_ENGINE=gufo hf 'ENGINE_VERSION=8.8.8; engine_pull_extras glimmer' 2>&1); rc=$?
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'the module build failed' && printf '%s' "$out" | grep -q 'lctl pull gufo glimmer' \
+    && grep -q '^GUFO_EXT_MUSE_GLIMMER=9.9.9|' "$c" || return 1
+  # a malformed declaration — die naming the profile and the field
+  out=$(LCTL_TEST_ENGINE=gufo hf 'profile_extension() { printf "%s\n" "muse_glimmer=https://x/y"; }; engine_pull_extras glimmer' 2>&1); rc=$?
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'profile glimmer: P_EXTENSION must be' || return 1
+  # the doctor's section: the stale state (the stamp names another build than the store's fact can confirm) + the store size line
+  out=$(LCTL_TEST_ENGINE=gufo hf 'ENGINE_VERSION=7.7.7; gufo_extensions_report' 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^  muse_glimmer: STALE (built for 9.9.9|' \
+    && printf '%s' "$out" | grep -q '^store: '"$ext"' (' || return 1
+  # through the core: pull_profile_models ENDS with the hook — pin-sized
+  #     (sparse) files make the weights SKIP, the stamp of another build
+  #     makes the module build (the ext-hook mutation stands on this)
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer; weights_for glimmer | while IFS="|" read -r f size _r; do truncate -s "$size" "$MODELS_DIR/$f"; done' >/dev/null 2>&1 || return 1
+  fresh_log
+  LCTL_TEST_ENGINE=gufo hf 'pull_profile_models glimmer' >/dev/null 2>&1 || return 1
+  [ "$(grep -c 'podman run' "$FAUXLOG")" = 1 ] || return 1
+  grep -q '^GUFO_EXT_MUSE_GLIMMER=0.45.0|' "$c" || return 1
+  # the doctor's section now: built for this engine
+  out=$(LCTL_TEST_ENGINE=gufo hf 'gufo_extensions_report' 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q '^  muse_glimmer: built for gufo 0.45.0 (d13081140a96c32a291b989871da3e7aee9a6361)$' || return 1
+  return 0
 }
 
 ADAPTER_FUNCS+=" gufo_scenarios"
@@ -734,6 +814,7 @@ gufo_scenarios() {
   if scen_w1_selfcheck; then ok "W1: the gufo panel selfcheck — the frame 109/109 + the engine 60/60 (the §5 v2 method W3.3: the active window — the session ratio-of-sums over the per-second counters (gen/prefill/τ), the anti-wall \"2 min of 5\", the gauges-\"last\", uptime_from_log, the v2 scheme, the draft pulse ΔK_ROUNDS, the hold semantics (the Δseconds gates: a seed \"-\", a done → cache, a quiet one → holds, a recreate → a reset), the parsers+draft_limit, the plain pins)"; else bad "W1 selfcheck"; fi
   if scen_w1_dispatcher; then ok "W1: lctl watch via the real dispatcher — exec python ENGINE_WATCH_TUI (engine_watch_env → the frame PYTHONPATH, LCTL_WATCH_ENGINE from the core), the stream rc 0"; else bad "W1 watch dispatcher"; fi
   if scen_g19_inpod; then ok "fix-r1: the adapter compose global — gufo: '--in-pod false' BEFORE -f on up/stop/down; hipfire: a call without the flag (EXP-002: the pod wrapper × --userns are incompatible)"; else bad "fix-r1 in-pod"; fi
-  if scen_g_stubs; then ok "G21: the stub-gate data (fix:stub-gate) — the former stubs qwen4-35b/inkling2-mini are REAL on gufo (resolved as themselves, no reason, numeric RAM 50), the stubs remain on halogen (inkling2) /hipfire (qwen4+inkling2)"; else bad "G21 stubs"; fi
+  if scen_g_stubs; then ok "G21: the stub-gate data (fix:stub-gate) — the former stubs qwen4-35b/inkling2-mini are REAL on gufo (resolved as themselves, no reason, numeric RAM 50), glimmer real through its extension; the stubs remain on halogen (inkling2+glimmer) /hipfire (qwen4+inkling2+glimmer)"; else bad "G21 stubs"; fi
+  if scen_g_extensions; then ok "G22: glimmer + its source extension — the declaration, the serve line (dflash2 + --mmproj, the muse-glimmer-1.5-30b canon), the store mount ONLY in its render; engine_pull_extras — no extension: nothing; the first build: ONE one-shot container (keep-id, the store mounted, --yes, url@rev) + the stamp; the stamp + the store dir: a skip without a container; the store gone / another engine build: a rebuild; a failed build: die before the stamp; a malformed declaration: die; pull_profile_models ends with the hook (the weights SKIP, the module builds); the doctor's extensions section (STALE → built)"; else bad "G22 extensions"; fi
   if scen_g_bench_hooks; then ok "G20: the bench hooks (stage 7) — engine_bench_model the name from load_completed (including one with spaces), an empty route → die; engine_bench_extras the gen_avg 20.0 (the W3.2 uptime seam, the -t capture in the journal) + tau 12 + the route_spec from the log"; else bad "G20 bench hooks"; fi
 }

@@ -37,10 +37,12 @@ The command surface with the full flags and semantics is documented in
 agent-check/watch/bench/uninstall. The contract points here:
 
 - profiles are engine-agnostic names (`flash / qwen3.8-27b / qwen4-35b /
-  inkling2-mini`) plus per-engine stub ids — halogen keeps `inkling2-mini`
-  and hipfire keeps `qwen4-35b` + `inkling2-mini` (gufo serves both for
-  real; halogen serves qwen4-35b for real) — refused by the core stub
-  gate until the adapter wires the weights; the model is an adapter detail;
+  inkling2-mini / glimmer`) plus per-engine stub ids — halogen keeps
+  `inkling2-mini` + `glimmer`, hipfire keeps `qwen4-35b` + `inkling2-mini`
+  + `glimmer` (gufo serves all of them for real — glimmer through a source
+  extension module; halogen serves qwen4-35b for real) — refused by the
+  core stub gate until the adapter wires the weights; the model is an
+  adapter detail;
 - `start` is exclusive (the foreign-engine off → bootstrap / a no-op
   "already running" on a matching render / a re-create on a canon or render
   change — the render convergence) and honest (`stop` on nothing active is
@@ -72,11 +74,13 @@ adapter dialect; `PROFILE_LIST`/`PROFILE_DEFAULT`/`resolve_profile` stay
 in `profiles.sh`); the health dialect (what counts as healthy + the
 format); the metrics sources for the watch panels; the doctor checklist;
 the engine config keys; the image/model pins; the smoke dialect; the
-canon state schema.
+canon state schema; the source extensions a profile is served through
+(gufo: `P_EXTENSION` in the profile file, the module delivered by the
+optional `engine_pull_extras` hook in the pull phase — NOTES).
 
 ### R4 — state and switching
 
-`.data/<engine>/{models,profiles,logs}` + `.env` at the clone root
+`.data/<engine>/{models,profiles,logs,extensions}` + `.env` at the clone root
 (gitignored) — the active engine; `.data` is not removed by uninstall.
 Cache — per-profile `config/kernel` inside `profiles/<prof>/` (no separate
 `cache` dir — the architect 1.1 clarification; the cache moves together
@@ -114,7 +118,8 @@ machine.
 
 - **Core/adapter**: the adapter globals `ENGINE_*` (13 — verified against
   the code 2026-11-25, the full list: adapter-contract.md §Globals) + the
-  hooks `engine_*` (14: §Hooks there) — the contract; the core computes
+  hooks `engine_*` (15: §Hooks there; `engine_pull_extras` — optional,
+  under `declare -F`) — the contract; the core computes
   `UNIT_NAME="$ENGINE-compose"`, `STOP_MARKER/LOCK_FILE/MODELS_BASE/STATE_BASE/LOG_DIR/LIMITS_FILE`
   from the engine id. The self-healing functions keep the historic `hf_`
   prefix (a rename is cosmetic debt).
@@ -134,9 +139,24 @@ machine.
   `engines/hipfire/tests/adapter_checks.sh` (the engine dialect); the rest
   of the faux substitutes — in the battery skeleton.
 - **Only the canonical profile ids resolve** (qwen3.8-27b / flash /
-  qwen4-35b / inkling2-mini); a legacy name in the `.env` canon is
+  qwen4-35b / inkling2-mini / glimmer); a legacy name in the `.env` canon is
   reported verbatim by `cur_profile` and errors at the first
   `profile_field` — the fix is one `lctl start <engine> <profile>`.
+- **Engine extensions (gufo, 2026-12-27):** a profile may be served
+  through a source extension — `P_EXTENSION="name=<https-url>@<rev>"` in
+  its profile file (the adapter dialect, read by `profile_extension`).
+  `pull_profile_models` ends with the optional `engine_pull_extras` hook,
+  so every start/use/pull path delivers the module BEFORE any container
+  is raised; a failed build stops the command like a failed weight
+  download. gufo: the module is built inside the pinned runtime image (its
+  SDK and toolchain — no host build) by the documented
+  `gufo extension install --yes <url>@<rev>`, stored in
+  `.data/gufo/extensions` (the engine's store, mounted only into the
+  profiles that name an extension) and stamped
+  `GUFO_EXT_<NAME>=<ENGINE_VERSION>|<rev>` in canon.env — a module matches
+  one engine build, so an image bump means a rebuild at the next
+  start/pull. No user-facing verb: the revision is edited in the profile
+  file; `lctl doctor` shows the state.
 
 ## Debt / notes (live)
 

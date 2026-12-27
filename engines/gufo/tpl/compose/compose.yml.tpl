@@ -27,5 +27,5 @@ services:
       - "__BIND__:__PORT__:__PORT__"
     volumes:
       - "__MODELS_DIR__:/models:ro"
-      - "__CACHE_DIR__:/cache"
+      - "__CACHE_DIR__:/cache"__EXT_VOLUME__
     command: __SERVE_ARGS__

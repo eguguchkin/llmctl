@@ -85,7 +85,9 @@ ORPHAN_ID="dccea132feedbeef00112233445566778899aabbccddeeff00112233445566"
 #             hex-ID (LCTL_FAUX_INSPECT_ID=running → rc 0);
 #             pod inspect → LCTL_FAUX_POD_INFRA=absent(rc 1, default) |
 #             empty(rc 0, empty) | full(rc 0, an ID); pod rm / ps / rm /
-#             stop rc 0; compose stop — LCTL_FAUX_STOPFAIL=1 → rc 1 with
+#             stop rc 0; run (a one-shot container — the extension module
+#             build) rc 0, LCTL_FAUX_RUN_FAIL=1 → rc 1; compose stop —
+#             LCTL_FAUX_STOPFAIL=1 → rc 1 with
 #             an error.
 #   containers-storage — journals delete-container <ID>;
 #             LCTL_FAUX_CS_FAIL=1 → rc 1; a missing binary = not putting
@@ -869,12 +871,25 @@ scen_n13_stub_gate() {
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
     bash "$run/lctl" pull hipfire inkling2-mini 2>&1); rc=$?
   [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'is a stub' || return 1
+  # 2b) glimmer — a stub on hipfire AND halogen: pull refuses with the
+  #     engine's own reason (hipfire: the 1.0 registry only; halogen: no
+  #     Muse Glimmer engine)
+  local e
+  for e in hipfire halogen; do
+    out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
+      LCTL_DIR="$LCTL_TEST_STACK" \
+      LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
+      bash "$run/lctl" pull "$e" glimmer 2>&1); rc=$?
+    [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'is a stub' || return 1
+  done
+  printf '%s' "$out" | grep -q 'halogen has no Muse Glimmer engine' || return 1
   # 3) the listings: doctor / models show the STUB marker, not "available"
   out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
     LCTL_DIR="$LCTL_TEST_STACK" \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
     bash "$run/lctl" doctor 2>&1)
   printf '%s' "$out" | grep -q 'qwen4-35b: STUB' || return 1
+  printf '%s' "$out" | grep -q 'glimmer: STUB' || return 1
   out=$(env PATH="$FAUX_FULL:$PATH" HOME="$TMP/home" USER=tester \
     LCTL_DIR="$LCTL_TEST_STACK" \
     LCTL_FAUX_LOG="$FAUXLOG" LCTL_FAUX_CNT="$FAUXCNT" LCTL_FAUX_ORPHAN_ID="$ORPHAN_ID" LCTL_FAUX_TMP="$TMP" \
@@ -1553,6 +1568,15 @@ check_mutation "no-recreate"     "$(mutant_marker no-recreate no-recreate)"     
 check_mutation "stub-gate"       "$(mutant_marker stub-gate stub-gate)"         scen_n13_stub_gate
 check_mutation "autostart-heal"  "$(mutant_marker autostart-heal autostart-heal)" scen_s2_autostart_heal
 check_mutation "in-pod" "$(mutant_sed in-pod engines/gufo/adapter.sh '/# fix:in-pod/d')" scen_g19_inpod
+# the glimmer extension mutations (the pull-phase delivery of a profile's
+#     source extension): the core's hook call cut (the module is never
+#     delivered), the stamp never written (a rebuild on every start), the
+#     store fact ignored (a gone module is never rebuilt), a failed build
+#     not fatal (a start without the module)
+check_mutation "ext-hook"  "$(mutant_sed ext-hook  core/models.sh            's/then engine_pull_extras "\$prof"/then true/')" scen_g_extensions
+check_mutation "ext-stamp" "$(mutant_sed ext-stamp engines/gufo/extensions.sh '/gufo_canon_set "GUFO_EXT_/d')" scen_g_extensions
+check_mutation "ext-store" "$(mutant_sed ext-store engines/gufo/extensions.sh 's/ && \[ -d "$dir\/$name" \]//')" scen_g_extensions
+check_mutation "ext-die"   "$(mutant_sed ext-die   engines/gufo/extensions.sh 's/die "extension \$name: the module build failed/warn "extension $name: the module build failed/')" scen_g_extensions
 # the W2 mutation: a cut of the hipfire panel's health-parser json.loads
 #     (the marker in a py — the marker Inventory does not count it: it is
 #     over core/) → the panel's selfcheck fails
@@ -1677,7 +1701,7 @@ if scen_n10_e2e_dispatcher; then ok "N10: a faux end-to-end via the real dispatc
 if scen_n11_switch; then ok "N11: the §A-1 switch — a start with another one active = an honest off stub (its container) BEFORE the first up, the canon rewritten to hipfire"; else bad "N11 switch"; fi
 if scen_n11b_gate_first; then ok "N11b: the target validation BEFORE the §A-1 off (fix:gate-before-off) — an unknown profile with the stub active refuses without off-ing (no podman stop, the stub canon intact)"; else bad "N11b gate-first"; fi
 if scen_n12_port_conflict; then ok "N12: a foreign listener on the port → the start's bootstrap phase dies with a hint before the first up; a free port — the pipeline goes"; else bad "N12 port conflict"; fi
-if scen_n13_stub_gate; then ok "N13: the stub profiles (fix:stub-gate) — start/use/pull of qwen4-35b/inkling2-mini refuse with the adapter's reason BEFORE any action (--force does not bypass), doctor/models show the STUB marker"; else bad "N13 stub gate"; fi
+if scen_n13_stub_gate; then ok "N13: the stub profiles (fix:stub-gate) — start/use/pull of qwen4-35b/inkling2-mini/glimmer refuse with the adapter's reason BEFORE any action (--force does not bypass), doctor/models show the STUB marker"; else bad "N13 stub gate"; fi
 if scen_n13_env_model; then ok "N13: env-model (fix:env-model) — the write_env hipfire flash: HIPFIRE_MODEL in .env == LCTL_MODEL == the profile's registry model (not the compose default)"; else bad "N13 env-model"; fi
 
 echo "== 10. the layout mutations + the negative test of the bash -n fix"

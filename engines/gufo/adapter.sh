@@ -3,7 +3,8 @@
 # The dispatcher sources ONLY this file (engine_load); the adapter's parts —
 # profiles.sh (the 9-field registry), models.sh (pins/delivery),
 # stack_files.sh (the compose goldens + serve_args), engine.sh (canon.env +
-# probe + apply_profile), health.sh (the /ready dialect + load_completed),
+# probe + apply_profile), extensions.sh (a profile's source extension
+# module: engine_pull_extras), health.sh (the /ready dialect + load_completed),
 # doctor.sh, agentcheck.sh, bench.sh (the stage-7 bench hooks) — are
 # included here. Assembled from the legacy pieces @ 462573f WITHOUT edits to the
 # core bodies (the R6 boundary criterion; the core edits are exactly the
@@ -45,8 +46,17 @@ ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch.py"   # (the W1 wave) the watch python p
 #   swap).
 #
 # @param 1: string       # the profile id (unknown → the 27b set)
-# @stdout '27b' | 'flash' # the set subdir name under $MODELS_BASE
-engine_model_set() { case "$1" in flash) echo flash ;; qwen4-35b) echo qwen4_35b ;; inkling2-mini) echo inkling2_mini ;; *) echo 27b ;; esac; }
+# @stdout '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer' # the set subdir name under $MODELS_BASE
+engine_model_set() { case "$1" in flash) echo flash ;; qwen4-35b) echo qwen4_35b ;; inkling2-mini) echo inkling2_mini ;; glimmer) echo glimmer ;; *) echo 27b ;; esac; }
+
+# The engine's extension-module store (a profile served through a source
+# extension — profiles/<id>.env P_EXTENSION — needs its module in this
+# store before the first serve; extensions.sh): on the host — a .data/<engine>/
+# sibling of models/profiles/logs; inside the image — gufo's default store
+# directory ($GUFO_EXTENSIONS_DIR default, gufo docs/extensions.md), the
+# mount of the serving container.
+ENGINE_EXTENSIONS_DIR="$DATA_DIR/$ENGINE/extensions"
+ENGINE_EXTENSIONS_MOUNT=/home/gufo/.local/share/gufo/extensions
 
 # Purpose: the env add-on for cmd_watch (the core execs ENGINE_WATCH_TUI):
 #   the gufo python panels import the core/py/watch frame — its
@@ -63,6 +73,7 @@ source "$ADAPTER_DIR/profiles.sh"      # the 9-field table + resolve + ref_get +
 source "$ADAPTER_DIR/models.sh"        # the pin tables + download_file + engine_pull_model
 source "$ADAPTER_DIR/stack_files.sh"   # engine_write_compose + serve_args (1:1)
 source "$ADAPTER_DIR/engine.sh"        # the canon.env reader/writer + probe + engine_apply_profile
+source "$ADAPTER_DIR/extensions.sh"     # engine_pull_extras (a profile's source extension module) + the doctor's extensions report
 source "$ADAPTER_DIR/health.sh"        # parse_route/engine_smoke/engine_check_route/engine_status_*
 source "$ADAPTER_DIR/doctor.sh"        # engine_doctor (inventory/types/cache/gpu-lock)
 source "$ADAPTER_DIR/agentcheck.sh"    # cmp_ref + engine_agent_check

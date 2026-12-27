@@ -18,12 +18,12 @@ chmod +x "$FAUX_HAL/curl"
 # ── H1: the registry/pins — the ids, the fields 1-9, the ladder, the pin sums ──
 scen_h1_registry() {
   local out
-  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile flash)/$(resolve_profile qwen3.8-27b)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)"') || return 1
-  [ "$out" = "flash/qwen3.8-27b/qwen4-35b/inkling2-mini" ] || return 1
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile flash)/$(resolve_profile qwen3.8-27b)/$(resolve_profile qwen4-35b)/$(resolve_profile inkling2-mini)/$(resolve_profile glimmer)"') || return 1
+  [ "$out" = "flash/qwen3.8-27b/qwen4-35b/inkling2-mini/glimmer" ] || return 1
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile 27b' >/dev/null 2>&1 && return 1   # a non-canonical id — rc 1
   LCTL_TEST_ENGINE=halogen hf 'resolve_profile nope' >/dev/null 2>&1 && return 1   # unknown — rc 1
   out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$PROFILE_DEFAULT|$PROFILE_LIST"') || return 1
-  [ "$out" = "flash|flash qwen3.8-27b qwen4-35b inkling2-mini" ] || return 1   # the stub listed (fix:stub-gate)
+  [ "$out" = "flash|flash qwen3.8-27b qwen4-35b inkling2-mini glimmer" ] || return 1   # the stubs listed (fix:stub-gate)
   # qwen3.8-27b: the fields (draft '-', the gate 56 = the 55.4 ledger EXP-015,
   # 2 slots, ctx 210000), the halogen_27b set, the refs not taken, the model
   # canon, the pool force FIT=0
@@ -460,6 +460,9 @@ scen_h_stubs() {
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile now — no reason
   out=$(LCTL_TEST_ENGINE=halogen hf 'profile_unsupported_reason inkling2-mini') || return 1
   printf '%s' "$out" | grep -q '0.20.7-inkling-preview' || return 1
+  # glimmer — a stub with the halogen reason (no Muse Glimmer engine), the RAM gate 40
+  out=$(LCTL_TEST_ENGINE=halogen hf 'echo "$(resolve_profile glimmer)|$(profile_field glimmer 4)|$(profile_unsupported_reason glimmer)"') || return 1
+  [ "$out" = "glimmer|48|halogen has no Muse Glimmer engine (its checkpoints are flash-next, qwen3.8-27b and qwen4-35b); a Loom package of the model is not wired in llmctl" ] || return 1
 }
 
 ADAPTER_FUNCS+=" halogen_scenarios"
