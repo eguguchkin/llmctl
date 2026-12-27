@@ -130,11 +130,10 @@ engine_write_compose() {
   prof=$(cur_profile)
   req=$(profile_field "$prof" 7)
   ctx=$(gufo_canon_context "$prof")
-  # the canon's accepted context is sticky only for the same request: a
-  # profile's field-7 change re-opens the probe ladder (a stale accepted
-  # step of an older request must not hide the new one); a step-down the
-  # ladder accepted for THIS request re-probes on every restart — the
-  # honest cost of running at the edge
-  [ "$ctx" = "$req" ] || ctx=$req
+  # the accepted context answers the request stamped beside it
+  # (GUFO_CONTEXT_REQ_<prof>): sticky only while that stamp equals the
+  # profile's request — a changed request re-renders from field 7 (until
+  # the first probe there is no stamp, the same fallback)
+  [ "$(gufo_canon_context_req "$prof")" = "$req" ] || ctx=$req
   gufo_render_compose "$prof" "$ctx" "$d"
 }

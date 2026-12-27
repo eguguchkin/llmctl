@@ -202,7 +202,7 @@ scen_g1_compose() {
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; engine_write_compose' >/dev/null 2>&1 || return 1
   grep -qF -e '--sessions 2 --context 210000' "$y" || return 1
   # the equal canon sticks — a plain restart without a re-probe
-  printf 'GUFO_CONTEXT_qwen3.8_27b=210000\n' > "$c"
+  printf 'GUFO_CONTEXT_qwen3.8_27b=210000\nGUFO_CONTEXT_REQ_qwen3.8_27b=210000\n' > "$c"
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; engine_write_compose' >/dev/null 2>&1 || return 1
   grep -qF -e '--sessions 2 --context 210000' "$y" || return 1
   # LCTL_SESSIONS — an adapter env override (OQ-1), zero core surface
@@ -233,6 +233,7 @@ scen_g1_probe_ok() {
   grep -q 'no pair canon (qwen3.8-27b × 2) — probing the ladder: 210000 196608 163840 131072' <<<"$out" || return 1
   [ "$(ups_count)" = 2 ] || return 1
   grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_REQ_qwen3.8_27b=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   grep -q 'step 210000: a load attempt (sessions 2)' "$j" && \
     grep -q 'step 210000: REFUSED — load_failed (admission/load refusal)' "$j" && \
     grep -q 'step 196608: the engine came up with the actual 163840 — accepting the fact' "$j" || return 1
@@ -253,6 +254,7 @@ scen_g1_probe_fact() {
   grep -q 'WARN: probe: requested context 210000, the server came up at 163840' <<<"$out" || return 1
   grep -qF 'F21' <<<"$out" || return 1                            # the WARN does not blame the engine
   grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_REQ_qwen3.8_27b=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   [ "$(ups_count)" = 1 ] || return 1                              # the ladder STOPS
   ! grep -q 'step 196608: a load attempt' "$j" || return 1            # no smaller steps were made
   return 0
@@ -285,7 +287,28 @@ scen_g1_probe_single() {
   rm -f "$ROOT/engines/gufo/profiles/probe.env"
   [ "$rc" = 0 ] && [ "$(ups_count)" = 0 ] || return 1
   grep -q '^GUFO_CONTEXT_probe=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_REQ_probe=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
   grep -qF -e '--context 210000' "$LCTL_TEST_STACK/compose.yml" || return 1
+  return 0
+}
+
+# G1-probe re-open (fix:canon-req): a pair canon of an OLDER request
+#     (163840 of a ctx-163840 request) does not answer the profile's
+#     210000 — the ladder re-opens from the request's head and the stamp
+#     moves to the new request (the glimmer 524288 bump case)
+scen_g1_probe_reopen() {
+  new_stack g1probe5; fresh_log
+  local out rc j="$LCTL_TEST_STACK/.data/gufo/logs/probe-qwen3.8-27b-2.log"
+  mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles"
+  printf 'GUFO_CONTEXT_qwen3.8_27b=163840\nGUFO_CONTEXT_REQ_qwen3.8_27b=163840\n' \
+    > "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
+  out=$(LCTL_TEST_ENGINE=gufo LCTL_LOADFAIL_AFTER=0 LCTL_FAUX_UP_LOGS="$GLOG1638" \
+    hf 'engine_apply_profile qwen3.8-27b' 2>&1); rc=$?
+  [ "$rc" = 0 ] || return 1
+  grep -q 'answers a ctx-163840 request, the profile asks 210000 — re-probing the ladder: 210000 196608 163840 131072' <<<"$out" || return 1
+  grep -q '^GUFO_CONTEXT_qwen3.8_27b=163840$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  grep -q '^GUFO_CONTEXT_REQ_qwen3.8_27b=210000$' "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env" || return 1
+  [ "$(ups_count)" = 1 ] || return 1     # step 210000: the fact 163840 accepted (2.1-F4)
   return 0
 }
 
@@ -493,7 +516,7 @@ scen_g3_switch() {
   truncate -s 362124704   "$m/flash/Qwen3.8-Flash-Next-DFlash2-Q4_K_M.gguf"   # the 6th file of the flash pull list — the flash draft
   # the former window's probe canon: the state survives a switch (§1.6)
   mkdir -p "$LCTL_TEST_STACK/.data/gufo/profiles"
-  printf 'GUFO_CONTEXT_flash=131072\n' > "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
+  printf 'GUFO_CONTEXT_flash=131072\nGUFO_CONTEXT_REQ_flash=131072\n' > "$LCTL_TEST_STACK/.data/gufo/profiles/canon.env"
   local lim="$TMP/limits-g3sw.conf"
   limits_bytes tester 1318060032 > "$lim"
   local out rc stop_ln up1_ln
@@ -800,11 +823,12 @@ gufo_scenarios() {
   if scen_g0_check_types; then ok "G3: check_types on the gguf fixtures — green/RED/'nothing to check'"; else bad "G3 check_types"; fi
   if scen_g1_serve_args; then ok "G4: serve_args — the qwen3.8-27b canon byte-for-byte (with --mmproj, fix:w43), the parallel/flash role tokens + the cache tiers, the cleanliness, a foreign token → die"; else bad "G4 serve_args"; fi
   if scen_g1_canon; then ok "G5: canon.env — an upsert without duplicates, foreign keys intact, a read, unknown → ''"; else bad "G5 canon.env"; fi
-  if scen_g1_compose; then ok "G6: the compose golden — name: gufo, the journald log pin (fix:log-pin), the F9 flags, the mounts/port, the field-7 fallback, the canon.env context wins, the LCTL_SESSIONS override; the stage-8 contract: a target directory gets compose.yml (the tpl+canon.env inputs), without an argument — \$STACK_DIR"; else bad "G6 compose render"; fi
+  if scen_g1_compose; then ok "G6: the compose golden — name: gufo, the journald log pin (fix:log-pin), the F9 flags, the mounts/port, the field-7 fallback, the pair-canon stickiness (the REQ stamp), the LCTL_SESSIONS override; the stage-8 contract: a target directory gets compose.yml (the tpl+canon.env inputs), without an argument — \$STACK_DIR"; else bad "G6 compose render"; fi
   if scen_g1_probe_ok; then ok "G7: the probe ladder ok — 196608(load_failed)→163840(ok): exactly 2 ups, the canon 163840, the journal with verdicts, 131072 not reached"; else bad "G7 probe ok"; fi
   if scen_g1_probe_fact; then ok "G8: the probe fact≠request (2.1-F4) — the canon = the fact 163840 + the WARN F21, the ladder STOPS (1 up)"; else bad "G8 probe fact"; fi
   if scen_g1_probe_die; then ok "G9: the probe full refusal — die \"this too is a result\" (not the rc1 branch), canon.env not created, the journal 3 refusals"; else bad "G9 probe die"; fi
   if scen_g1_probe_single; then ok "G10: single (the ladder '-') — the probe not called (0 ups), the canon = field 7, the compose rendered"; else bad "G10 probe single"; fi
+  if scen_g1_probe_reopen; then ok "G10b: the pair canon re-open (fix:canon-req) — an older request's canon does not answer the new one: the ladder re-probes, the REQ stamp moves"; else bad "G10b probe reopen"; fi
   if scen_g2_health_path_gufo; then ok "G11: the K-1 gufo side — wait_health curls /ready (ENGINE_HEALTH_PATH), /health not called"; else bad "G11 health-path gufo"; fi
   if scen_g2_health; then ok "G12: the health dialect — parse_route a name with spaces, engine_health_ok unconditional, the smoke 3 prompts + exactly 1 retry + the die branches, hline+JSON"; else bad "G12 health dialect"; fi
   if scen_g2_route_cache; then ok "G12c: the route cache (fix:route-cache) — a stamp hit: ZERO log reads; a mismatch: the windowed --since read + a re-store; a non-stamp: the legacy full parse, no store"; else bad "G12c route cache"; fi

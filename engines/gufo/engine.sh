@@ -44,6 +44,37 @@ gufo_canon_set() {
   mv -f "$STATE_BASE/canon.env.tmp" "$STATE_BASE/canon.env"
 }
 
+# Purpose: the profile's canon request — the last
+#   GUFO_CONTEXT_REQ_<norm-profile>=… line: the field-7 request the accepted
+#   GUFO_CONTEXT_<norm-profile> answers (the stickiness stamp of the pair
+#   canon). No file/key → empty (the caller treats the pair as not sticky).
+#
+# Side effects: only reading the file and printing to stdout.
+#
+# @param 1: profile_id      # the canonical id (hyphens → underscores in the key)
+# @stdout /^[0-9]*$/        # the request or ''
+# @returns integer          # always 0 — a grep refusal silenced
+gufo_canon_context_req() {
+  local key="GUFO_CONTEXT_REQ_$(printf '%s' "$1" | tr '-' '_')"
+  [ -f "$STATE_BASE/canon.env" ] || return 0
+  grep -E "^$key=" "$STATE_BASE/canon.env" 2>/dev/null | tail -n 1 | cut -d= -f2- || true
+}
+
+# Purpose: accept a probed context — the pair canon: the accepted context
+#   AND the request it answers (the stickiness stamp). The stamp is what
+#   makes a profile's field-7 change re-open the ladder instead of
+#   silently keeping the old accepted context (fix:canon-req — the host
+#   acceptance of the glimmer 524288 bump, 2026-12-27).
+#
+# @param 1: profile_id      # the canonical profile id
+# @param 2: /^[0-9]+$/      # the accepted context (in tokens)
+# @returns integer          # 0 on return — a write failure terminates (set -e)
+gufo_canon_accept() {
+  gufo_write_canon "$1" "$2"
+  gufo_canon_set "GUFO_CONTEXT_REQ_$(printf '%s' "$1" | tr '-' '_')" \
+    "$(profile_field "$1" 7)"
+}
+
 # Purpose: write the profile's context canon into $STATE_BASE/canon.env.
 #
 # @param 1: profile_id      # the canonical profile id
@@ -96,7 +127,7 @@ gufo_route_cache_store() {
 #   timeout, success. A success is cross-checked with the order: ROUTE_CTX
 #   (the fact from load_completed) ≠ the ordered step → the canon = the FACT
 #   + a WARN, the ladder STOPS (the 2.1-F4 insurance; the engine does NOT
-#   truncate — F21). A success/fact → gufo_write_canon + rc 0. A failure of
+#   truncate — F21). A success/fact → gufo_canon_accept (the pair: the context + the REQ stamp) + rc 0. A failure of
 #   the WHOLE ladder → the attempts table (the journal) to stderr + die
 #   "this too is a result" (OQ-2: loud, NOT the rc 1 "partial key refusal"
 #   branch).
@@ -109,7 +140,7 @@ gufo_route_cache_store() {
 # Limitations/assumptions: called from engine_apply_profile only when the
 #   profile has no ladder = '-' → rc 1 without actions (single — not an
 #   error); requires CONTAINER/LOG_DIR (dispatcher), compose (the core),
-#   parse_route/gufo_wait_load (health.sh), gufo_write_canon (above). The
+#   parse_route/gufo_wait_load (health.sh), gufo_canon_accept (above). The
 #   poll step/early-exit — env LCTL_HEALTH_POLL/LCTL_LOADFAIL_AFTER (the
 #   battery speeds them up).
 #
@@ -135,10 +166,10 @@ gufo_probe() {
         # actual state; we do not continue with the bigger steps
         printf '%s\n' "step $step: the engine came up with the actual $ROUTE_CTX — accepting the fact" | tee -a "$journal"
         warn "probe: requested context $step, the server came up at $ROUTE_CTX — the request diverges from the fact; the engine does NOT downsize (F21: only validation with an explicit refusal) — a typical cause: the machine runs an old dispatcher, update the tree (git pull of the clone); canon $ROUTE_CTX, not continuing with the bigger ladder steps"
-        gufo_write_canon "$prof" "$ROUTE_CTX"
+        gufo_canon_accept "$prof" "$ROUTE_CTX"
         return 0
       fi
-      gufo_write_canon "$prof" "$step"
+      gufo_canon_accept "$prof" "$step"
       printf '%s\n' "step $step: OK — canon" | tee -a "$journal"
       return 0
     fi
@@ -167,7 +198,7 @@ gufo_probe() {
 #   table's field 7. Then a canon.env upsert and a compose re-render for the
 #   final context (the core does the final --force-recreate right after).
 #
-# Side effects: gufo_write_canon; on a probe — up to N recreates (see
+# Side effects: gufo_canon_accept; on a probe — up to N recreates (see
 #   gufo_probe); gufo_render_compose (compose.yml for the final context);
 #   log lines; podman logs (the parse_route/healthy gate).
 #
@@ -182,21 +213,33 @@ gufo_probe() {
 #   1 — a full ladder failure (rc, not death: the caller's recreate +
 #   wait_health fail rolls the switch back per cmd_use)
 engine_apply_profile() {
-  local prof="$1" sessions ladder ctx healthy=0
+  local prof="$1" sessions ladder ctx req reqc
   sessions="${LCTL_SESSIONS:-$(profile_field "$prof" 6)}"
   ladder=$(profile_ladder "$prof")
+  req=$(profile_field "$prof" 7)
   ctx=$(gufo_canon_context "$prof")
+  reqc=$(gufo_canon_context_req "$prof")
   gufo_route_fresh "$prof"   # fix:route-cache — the cache → the window → the full scan (the healthy gate reads ROUTE_SPEC)
-  [ -n "$ROUTE_SPEC" ] && healthy=1
-  if [ "$healthy" = 0 ] && [ -n "$ladder" ] && [ "$ladder" != "-" ] && [ -z "$ctx" ]; then
-    log "gufo: no pair canon ($prof × $sessions) — probing the ladder: $ladder"
+  # the pair canon is runtime state of the ladder for THIS request: the
+  # accepted context sticks while its REQ stamp equals the profile's field
+  # 7 (a restart or an engine switch without a re-probe); an empty or
+  # divergent pair — a profile's field-7 change — re-opens the ladder from
+  # the request's top (a stale accepted step of an older request must not
+  # hide the new one)
+  if [ -n "$ladder" ] && [ "$ladder" != "-" ] \
+     && { [ -z "$ctx" ] || [ "$reqc" != "$req" ]; }; then
+    if [ -z "$ctx" ]; then
+      log "gufo: no pair canon ($prof × $sessions) — probing the ladder: $ladder"
+    else
+      log "gufo: the pair canon ($prof × $sessions) answers a ctx-$reqc request, the profile asks $req — re-probing the ladder: $ladder"
+    fi
     ( gufo_probe "$prof" "$sessions" "$ladder" ) || return 1   # the subshell turns the probe's die into rc 1 (the contract: not death)
     ctx=$(gufo_canon_context "$prof")
   elif [ -n "$ctx" ]; then
     log "gufo: the pair canon ($prof × $sessions): context $ctx — probe skipped"
   else
-    ctx=$(profile_field "$prof" 7)
+    ctx=$req
   fi
-  gufo_write_canon "$prof" "$ctx"
+  gufo_canon_accept "$prof" "$ctx"
   gufo_render_compose "$prof" "$ctx"
 }
