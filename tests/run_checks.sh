@@ -1267,8 +1267,12 @@ scen_w0_selfcheck() {
 #     dialects — the boundary invariant for the future (a new R6 check of
 #     the battery)
 scen_w0_r6_watch() {
-  ! grep -rniE 'gufo|hipfire' "$ROOT/core/py/watch/" || return 1
-  return 0
+  # the source invariant: bytecode is not source — a stale __pycache__ pyc
+  # of an older tree must not fail it (the hosts' GNU grep reads binaries:
+  # "Binary file …\.pyc: matches" carries the name)
+  local m
+  m=$(grep -rniE 'gufo|hipfire' "$ROOT/core/py/watch/" 2>/dev/null || true)
+  ! printf '%s' "$m" | grep -qv '\.pyc'
 }
 
 # the Core-R6 statics (the 2026-11-25 audit): the shell core (lctl +

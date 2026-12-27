@@ -5,8 +5,8 @@
 # bootstrap/use (K-2: use re-renders). The serve line is assembled ONLY from
 # the profiles.sh table (fields 1/6/7/8/9 + the @DRAFT@/@MTP@ tokens →
 # /models/<file>, the set's models:ro mount) — a 1:1 serve_args port.
-# The context at render: GUFO_CONTEXT_<prof> from canon.env → field 7 (the
-# fallback).
+# The context at render: GUFO_CONTEXT_<prof> from canon.env when it equals
+# the profile's field 7 (a sticky restart), the field 7 otherwise.
 
 # Purpose: print the engine's arguments (`gufo serve llm …`) as ONE line:
 #   --host 0.0.0.0 always (F2: the 127.0.0.1 default in a container =
@@ -111,8 +111,10 @@ gufo_render_compose() {
 # Purpose: the engine_write_compose hook (contract §2.3; called by the core
 #   from write_stack_files and — with K-2 — from cmd_use; stage 8 — from
 #   converge_render with a buffer dir): render compose.yml for the stack's
-#   CANONICAL profile: the context — GUFO_CONTEXT_<prof> from canon.env,
-#   else the table's field 7 (the fallback until the first probe). The
+#   CANONICAL profile: the context — GUFO_CONTEXT_<prof> from canon.env
+#   when it matches the profile's request (field 7 — sticky restarts), the
+#   field 7 itself otherwise (a changed request re-opens the probe ladder;
+#   until the first probe — the same fallback). The
 #   profile — cur_profile (.env; at bootstrap before write_env — the
 #   default/previous one — the core's semantics, engine_apply_profile then
 #   re-renders for the target profile). The hook does NOT read from the
@@ -124,9 +126,15 @@ gufo_render_compose() {
 # @returns integer          # always 0 on return — render_tpl's die
 #   terminates the process (set -e)
 engine_write_compose() {
-  local d="${1:-$STACK_DIR}" prof ctx
+  local d="${1:-$STACK_DIR}" prof ctx req
   prof=$(cur_profile)
+  req=$(profile_field "$prof" 7)
   ctx=$(gufo_canon_context "$prof")
-  [ -n "$ctx" ] || ctx=$(profile_field "$prof" 7)
+  # the canon's accepted context is sticky only for the same request: a
+  # profile's field-7 change re-opens the probe ladder (a stale accepted
+  # step of an older request must not hide the new one); a step-down the
+  # ladder accepted for THIS request re-probes on every restart — the
+  # honest cost of running at the edge
+  [ "$ctx" = "$req" ] || ctx=$req
   gufo_render_compose "$prof" "$ctx" "$d"
 }

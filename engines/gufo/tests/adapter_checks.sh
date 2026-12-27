@@ -195,10 +195,16 @@ scen_g1_compose() {
   grep -qF '".data/gufo/models/27b:/models:ro"' "$y" || return 1
   grep -qF '".data/gufo/profiles/qwen3.8-27b:/cache"' "$y" || return 1
   grep -qF -e '--sessions 2 --context 210000' "$y" || return 1       # the field-7 fallback (no canon.env)
-  # the canon.env context beats field 7 on a re-render
+  # the canon.env accepted context is sticky only for the same request:
+  # 196608 (an accepted step of an older request) does NOT hide the
+  # profile's 210000 — the re-render re-opens the probe ladder
   printf 'GUFO_CONTEXT_qwen3.8_27b=196608\n' > "$c"
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; engine_write_compose' >/dev/null 2>&1 || return 1
-  grep -qF -e '--sessions 2 --context 196608' "$y" || return 1
+  grep -qF -e '--sessions 2 --context 210000' "$y" || return 1
+  # the equal canon sticks — a plain restart without a re-probe
+  printf 'GUFO_CONTEXT_qwen3.8_27b=210000\n' > "$c"
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir qwen3.8-27b; engine_write_compose' >/dev/null 2>&1 || return 1
+  grep -qF -e '--sessions 2 --context 210000' "$y" || return 1
   # LCTL_SESSIONS — an adapter env override (OQ-1), zero core surface
   LCTL_SESSIONS=4 LCTL_TEST_ENGINE=gufo hf 'gufo_render_compose qwen3.8-27b 163840' >/dev/null 2>&1 || return 1
   grep -qF -- '--sessions 4 --context 163840' "$y" || return 1
@@ -209,7 +215,7 @@ scen_g1_compose() {
   local d="$TMP/wt-gufo"; rm -rf "$d"; mkdir -p "$d"
   LCTL_TEST_ENGINE=gufo hf "engine_write_compose '$d'" >/dev/null 2>&1 || return 1
   grep -q '^name: gufo$' "$d/compose.yml" || return 1
-  grep -qF -e '--sessions 2 --context 196608' "$d/compose.yml" || return 1
+  grep -qF -e '--sessions 2 --context 210000' "$d/compose.yml" || return 1
   grep -qF '".data/gufo/profiles/qwen3.8-27b:/cache"' "$d/compose.yml" || return 1
   return 0
 }
