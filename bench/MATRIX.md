@@ -1,6 +1,6 @@
 # bench matrix — the latest run of every combination
 
-- snapshot dates: 2026-12-08, 2026-12-22
+- snapshot dates: 2026-12-08, 2026-12-22, 2026-12-27
 - WARNING: snapshot dates span several days — a cross-session comparison is conditional (cache/warm hardware)
 - methodology and caveats: bench/README.md
 
@@ -11,6 +11,12 @@
 | gufo 0.44.0 | 116.42 | 52.69 | 8.82 | 4.09 | 14.70 → 1 842 tok/s | 0.73 | 69.46 | 87.32 |
 | halogen 0.23.12 | 125.63 | 67.32 | 7.44 | 5.13 | 13.05 → 2 075 tok/s | 0.48 | 82.35 | 112.81 |
 | hipfire 0.4.8 | 76.32 | 47.87 | 10.82 | 10.74 | 13.94 → 1 942 tok/s | 0.60 | 54.70 | 57.43 |
+
+## profile glimmer
+
+| engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
+|---|---|---|---|---|---|---|---|---|
+| gufo 0.45.0 | 156.15 | 25.86 | 14.49 | 2.88 | 63.07 → 431 tok/s | 1.68 | 35.36 | 65.91 |
 
 ## profile inkling2-mini
 
@@ -30,8 +36,8 @@
 
 | engine | solo tok/s | prose tok/s | session miss, s | session hit, s | 25k prefill (miss), s → tok/s | 25k cache hit, s | par-2 tok/s | par-4 tok/s |
 |---|---|---|---|---|---|---|---|---|
-| gufo 0.44.0 | 226.48 | 85.47 | 7.99 | 5.68 | 10.12 → 2 676 tok/s | 0.60 | 114.01 | 193.87 |
-| halogen 0.23.12 | 227.38 | 108.49 | 4.43 | 3.22 | 8.61 → 3 148 tok/s | 0.67 | 141.61 | 215.69 |
+| gufo 0.45.0 | 242.73 | 91.56 | 6.70 | 4.42 | 9.33 → 2 903 tok/s | 0.38 | 116.41 | 207.48 |
+| halogen 0.25.0 | 217.42 | 115.82 | 4.39 | 2.94 | 8.05 → 3 366 tok/s | 0.66 | 144.57 | 213.06 |
 
 ## How to read
 
