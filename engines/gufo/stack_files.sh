@@ -35,7 +35,7 @@
 serve_args() {
   local prof="$1" sessions="$2" context="$3" set_name extra model draft mtp mmproj
   set_name=$(engine_model_set "$prof") || die "serve_args: unknown profile '$prof' — available: $PROFILE_LIST"
-  model=$(set_file_role "$set_name" main) || die "set $set_name has no main-role file (cannot build --model)"
+  model=$(profile_field "$prof" 1)   # P_MODEL — the main file name, or the set-relative dir for dir sets
   draft=$(set_file_role "$set_name" draft) || true
   mtp=$(set_file_role "$set_name" mtp) || true
   mmproj=$(set_file_role "$set_name" mmproj) || true

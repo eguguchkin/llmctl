@@ -47,7 +47,7 @@ ENGINE_WATCH_TUI="$ADAPTER_DIR/py/watch.py"   # (the W1 wave) the watch python p
 #
 # @param 1: string       # the profile id (unknown → the 27b set)
 # @stdout '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer' # the set subdir name under $MODELS_BASE
-engine_model_set() { case "$1" in flash) echo flash ;; qwen4-35b) echo qwen4_35b ;; inkling2-mini) echo inkling2_mini ;; glimmer) echo glimmer ;; *) echo 27b ;; esac; }
+engine_model_set() { case "$1" in flash) echo flash ;; qwen4-35b) echo qwen4_35b ;; inkling2-mini) echo inkling2_mini ;; glimmer) echo glimmer ;; glimmer_int4) echo glimmer_int4 ;; *) echo 27b ;; esac; }
 
 # The engine's extension-module store (a profile served through a source
 # extension — profiles/<id>.env P_EXTENSION — needs its module in this

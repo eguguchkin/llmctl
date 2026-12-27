@@ -110,6 +110,7 @@ any download if the machine has less memory.
 | `qwen4-35b` | Qwen4 35B-A3B | 262144–300000 | 4 | 2–4 clients |
 | `inkling2-mini` | Inkling-2 Mini (26B MoE) | 262144 | 2 | 2 clients |
 | `glimmer` | Muse Glimmer 1.5 30B (dense, vision) | 524288 | 4 | 4 clients |
+| `glimmer_int4` | Muse Glimmer 1.5 30B — Meta's own INT4 | 524288 | 4 | 4 clients |
 
 The `qwen3.8-27b` and `inkling2-mini` profiles are calibrated for a
 **60–64 GB** machine; the `flash` profile expects **128 GB**;
@@ -119,7 +120,14 @@ shrinking the pool to one full-length session; the full pool on 128 GB);
 `glimmer` is a gufo profile of the 60 GiB class (a dense 30B:
 ~46 GiB of GPU memory at load with 4 sessions × 524288 and the 12 GiB RAM
 cache; the 4×262144 form measured ~41, a live window 2026-12-27 — KV
-2.45 GB a session at 524288, 4.7 at the native 1048576). A profile that would not fit the
+2.45 GB a session at 524288, 4.7 at the native 1048576). `glimmer_int4`
+is the same form from Meta's native QAT weights, read as released from
+**directories** (a dir set: the pin field 1 carries a path inside the
+set, `--model` points at the `INT4` dir, the vision tower lives inside —
+no `mmproj`); the prefill is ~1.5× of the GGUF build. Meta region-blocks
+huggingface from our machines, so the set's pins carry the ModelScope
+mirror URLs (rev-pinned, verified byte-identical by sha256); the pull's
+SHA-MISMATCH check keeps the honesty. A profile that would not fit the
 machine's memory pool is refused before any download; `--force` bypasses
 with a warning. Sessions vary slightly per engine (2–4) and the exact
 weights, draft models, cache budgets and probe ladders live in the

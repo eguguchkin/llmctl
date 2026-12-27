@@ -46,6 +46,37 @@ set_glimmer="Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf|15686273120|638bff03d01a73b9a6
 dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf|1883987232|06617fd223cfaaa9ced6eb06d926a63e28b91f3ddfe9601de39933203f0e4be9|https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/3fd47b689ebdc2e160b537717cae869a85e1811a/dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf|draft
 mmproj-Muse-Glimmer-1.5-30B-BF16.gguf|3852786720|96ae317bb6741636efe642451abe709c223b6d435977b0ba3134e0483ad2f057|https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/3fd47b689ebdc2e160b537717cae869a85e1811a/mmproj-Muse-Glimmer-1.5-30B-BF16.gguf|mmproj"
 
+# glimmer_int4 — the same model from Meta's own INT4 packed safetensors
+# (the native QAT weights, read as released; the muse_glimmer extension
+# measured the prefill ~1.5× of the GGUF build). The releases are
+# DIRECTORIES (the text model + vision encoder + tokenizer + chat
+# template in one, the DFlash2 drafter in the other): a dir set — field 1
+# is a path relative to the set dir, the role is dir for every line,
+# --model points at the INT4 dir and --mmproj does not exist. Delivery
+# note: Meta region-blocks huggingface from our machines (403 «not
+# available in your region», 2026-12-27) — the pins carry the ModelScope
+# mirror URLs, pinned per file to the immutable upload commit; the mirror
+# verified byte-identical to the HF revisions a40eef96/1966a87a (6/6 LFS
+# sha256 MATCH, tokenizer.json included); the sha honesty stays with the
+# pull (a SHA-MISMATCH removes the file).
+set_glimmer_int4="INT4/config.json|5428|b528fab55c1add21d3620bd6cb65b5e84d132db9930d1be86ad51563885f2711|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/config.json|dir
+INT4/chat_template.jinja|17034|ea996e9c9830d740c1527fbd51a3dd88ef2633bbfce9a6e969b2d617af5f5be3|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/chat_template.jinja|dir
+INT4/generation_config.json|178|2d4f50d0d337945659503d0f6398e624cb38b7d43f9efb61272dac9851c6cff9|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/generation_config.json|dir
+INT4/model.safetensors.index.json|270425|c1dc3841b27efd919ea124e048b4222a1091caa250a2caf1ade50bc515a804c0|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/model.safetensors.index.json|dir
+INT4/packed_quant_config.json|4524|063f279b034c50326929bfde66c07a1ca3303e14388c5ba735f97a87d63bf791|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/packed_quant_config.json|dir
+INT4/processor_config.json|1119|784f0c92dc2a04ba1656d5b7f76be180d3d53a28eb20be83d1b11f8bee6849f8|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/processor_config.json|dir
+INT4/qat_quantization_spec.json|4856|2b69af0930bc4a62cf8756f9c9e586fe32a20131d05e2e65ce07030e583fd87a|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/qat_quantization_spec.json|dir
+INT4/tokenizer.json|28129897|c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/tokenizer.json|dir
+INT4/tokenizer_config.json|79967|69a5398d64dd4b539c8dda2cd66a36397950241d6846acd3e24c75ef3586137f|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/tokenizer_config.json|dir
+INT4/model-00001-of-00004.safetensors|5365367904|86f1da0b23f94cb766313474d805bf10638b0e6fe5506bc3a3562404023b84c5|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/model-00001-of-00004.safetensors|dir
+INT4/model-00002-of-00004.safetensors|5325425088|2c2ada974242d0d6b67197770fcbe385422a58d6cd1aaa1277f98f2827b3d926|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/model-00002-of-00004.safetensors|dir
+INT4/model-00003-of-00004.safetensors|3674087016|f2e095e0014e501e72918e99f9c3dbd87198326778285f4b4df0ee9c051a0b03|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/model-00003-of-00004.safetensors|dir
+INT4/model-00004-of-00004.safetensors|1655356584|6508c18bc571cbda27c20d9108741641b9ac0cf4bc180efc1cf032512650acd5|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4/resolve/c1cafa02a1dc1b3451f2c611da95f3116d87510d/model-00004-of-00004.safetensors|dir
+assistant/config.json|1356|f513e471699003d152b5bebebe8c79eae13847deb014818500339fa0d6b6cf34|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/resolve/eea981c23a033d918d943ae4d6776bdb0cc6b8a6/config.json|dir
+assistant/model.safetensors.index.json|10047|7878963f57d684a9d35d4f8685e4af302aa9bdbf9f814bc0b403348ee5af37a4|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/resolve/eea981c23a033d918d943ae4d6776bdb0cc6b8a6/model.safetensors.index.json|dir
+assistant/packed_quant_config.json|1503|825d068c2cc2506fb5ad0335a963bf6013ee655392c0dea5016e8aa65359714d|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/resolve/eea981c23a033d918d943ae4d6776bdb0cc6b8a6/packed_quant_config.json|dir
+assistant/model.safetensors|1750416504|65247c973f2469b9766c89d3792a57f58977aef0231b0509dab86810ba5d962e|https://modelscope.cn/models/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/resolve/eea981c23a033d918d943ae4d6776bdb0cc6b8a6/model.safetensors|dir"
+
 # @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer'
 
 set_27b="qwen3.8-27b-IQ4_XS-pure.gguf|14534384640|ea5a3c45d407f9b9e5d2c0d647f0ea600f486f6b86b92b56d0823ba073dae675|https://huggingface.co/jpetrina/Qwen3.8-27B-IQ4_XS-pure-GGUF/resolve/main/qwen3.8-27b-IQ4_XS-pure.gguf|main
@@ -119,6 +150,7 @@ download_file() {
   local url="$1" dest="$2" size="$3" sha="$4"
   local part="$dest.part" attempt remaining psz need_gib have_gib ok got
   local mirror="${LCTL_MIRROR_BASE:-${GFCTL_MIRROR_BASE:-}}" try_url mrc http_code pre_size
+  mkdir -p "${dest%/*}" 2>/dev/null || true   # field 1 may carry a path (dir sets) — the parent for .part/dest
   if [ -f "$dest" ] && [ "$(stat -L -c %s "$dest")" = "$size" ]; then
     echo "SKIP: $(basename "$dest") (the size matched — the honest sha status comes from: lctl doctor)"
     return 0
@@ -281,6 +313,7 @@ check_types() {
   while IFS='|' read -r f _size _sha _url role; do
     [ -n "$f" ] || continue
     [ "$role" = "mmproj" ] && continue   # the BF16 sidecar: check_types judges the TRUNK (FFN), the tower would be a false red
+    case "$f" in *.gguf) ;; *) continue ;; esac   # dir sets (safetensors) carry no gguf trunk — the honesty is the pull sha
     [ -f "$dir/$f" ] || continue
     any=1
     rc_file=0
@@ -293,6 +326,15 @@ check_types() {
     fi
   done < <(weights_for "$set")
   if [ "$any" = 0 ]; then
+    local missing=0 f2
+    while IFS='|' read -r f2 _s _sh _u _r; do
+      [ -n "$f2" ] || continue
+      [ -f "$dir/$f2" ] || missing=1
+    done < <(weights_for "$set")
+    if [ "$missing" = 0 ] && [ -n "$(weights_for "$set")" ]; then
+      echo "green — set $set is a dir set (no gguf trunk to type-check; the honesty is the pull sha)"
+      return 0
+    fi
     die "nothing to check — the weights of set $set are not downloaded ($dir)"
   fi
   if [ "$red" = 1 ] || [ "$err" = 1 ]; then

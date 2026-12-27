@@ -9,10 +9,10 @@
 # machine form). The values are the lib/profiles.sh lineage
 # (AGENT-CONFIGS pp.3–4; a divergence without a new window is forbidden).
 #
-# @typedef profile_id: 'qwen3.8-27b' | 'flash' | 'qwen4-35b' | 'inkling2-mini' | 'glimmer'
-# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer'
+# @typedef profile_id: 'qwen3.8-27b' | 'flash' | 'qwen4-35b' | 'inkling2-mini' | 'glimmer' | 'glimmer_int4'
+# @typedef weight_set: '27b' | 'flash' | 'qwen4_35b' | 'inkling2_mini' | 'glimmer' | 'glimmer_int4'
 
-PROFILE_LIST="qwen3.8-27b flash qwen4-35b inkling2-mini glimmer"
+PROFILE_LIST="qwen3.8-27b flash qwen4-35b inkling2-mini glimmer glimmer_int4"
 # @type profile_id PROFILE_DEFAULT=qwen3.8-27b
 PROFILE_DEFAULT=qwen3.8-27b
 # qwen4-35b, inkling2-mini and glimmer are REAL on gufo (the weights pinned

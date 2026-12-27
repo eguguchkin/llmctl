@@ -815,6 +815,36 @@ scen_g_extensions() {
   return 0
 }
 
+# G23 the dir set (glimmer_int4): the declaration resolves (field 1 = the
+#     INT4 dir, the gate 56), the serve line points at /models/INT4 and
+#     /models/assistant with no --mmproj, the pull delivers the nested
+#     paths (every pin SKIPs on the size, without the network), check_types
+#     is green on a full dir set without a gguf trunk and dies on a hole
+scen_g_dirset() {
+  new_stack dirset; fresh_log
+  local y="$LCTL_TEST_STACK/compose.yml" out rc
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(engine_model_set glimmer_int4)|$(profile_field glimmer_int4 1)|$(profile_field glimmer_int4 4)|$(profile_unsupported_reason glimmer_int4)~"') || return 1
+  [ "$out" = "glimmer_int4|INT4|56|~" ] || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; gufo_render_compose glimmer_int4 262144' >/dev/null 2>&1 || return 1
+  grep -qF -- '--model /models/INT4 --speculative dflash2 --dflash-model /models/assistant --log-progress --served-model-name muse-glimmer-1.5-30b --sessions 4 --context 262144' "$y" || return 1
+  ! grep -q -- '--mmproj' "$y" || return 1
+  # the pull: fake the full set at the nested paths — every pin SKIPs without the network
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; weights_for glimmer_int4 | while IFS="|" read -r f size _s _u _r; do mkdir -p "$MODELS_DIR/$(dirname "$f")"; truncate -s "$size" "$MODELS_DIR/$f"; done' >/dev/null 2>&1 || return 1
+  fresh_log
+  out=$(LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; pull_profile_models glimmer_int4' 2>&1) || return 1
+  [ "$(printf '%s' "$out" | grep -c '^SKIP:')" = 17 ] || return 1
+  [ "$(grep -c 'curl' "$FAUXLOG")" = 0 ] || return 1
+  # check_types: a full dir set is green without a gguf trunk; a hole dies
+  out=$(LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; check_types glimmer_int4' 2>&1); rc=$?
+  [ "$rc" = 0 ] && printf '%s' "$out" | grep -q 'dir set' || return 1
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; rm -f "$MODELS_DIR/INT4/config.json"' >/dev/null 2>&1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; check_types glimmer_int4' 2>&1); rc=$?
+  [ "$rc" != 0 ] && printf '%s' "$out" | grep -q 'not downloaded' || return 1
+  # an unknown name (with a path shape) — die
+  LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; engine_pull_model bogus/path glimmer_int4' >/dev/null 2>&1 && return 1
+  return 0
+}
+
 ADAPTER_FUNCS+=" gufo_scenarios"
 
 gufo_scenarios() {
@@ -846,5 +876,6 @@ gufo_scenarios() {
   if scen_g19_inpod; then ok "fix-r1: the adapter compose global — gufo: '--in-pod false' BEFORE -f on up/stop/down; hipfire: a call without the flag (EXP-002: the pod wrapper × --userns are incompatible)"; else bad "fix-r1 in-pod"; fi
   if scen_g_stubs; then ok "G21: the stub-gate data (fix:stub-gate) — the former stubs qwen4-35b/inkling2-mini are REAL on gufo (resolved as themselves, no reason, numeric RAM 50), glimmer real through its extension; the stubs remain on halogen (inkling2+glimmer) /hipfire (qwen4+inkling2+glimmer)"; else bad "G21 stubs"; fi
   if scen_g_extensions; then ok "G22: glimmer + its source extension — the declaration, the serve line (dflash2 + --mmproj, the muse-glimmer-1.5-30b canon), the store mount ONLY in its render; engine_pull_extras — no extension: nothing; the first build: ONE one-shot container (keep-id, the store mounted, --yes, url@rev) + the stamp; the stamp + the store dir: a skip without a container; the store gone / another engine build: a rebuild; a failed build: die before the stamp; a malformed declaration: die; pull_profile_models ends with the hook (the weights SKIP, the module builds); the doctor's extensions section (STALE → built)"; else bad "G22 extensions"; fi
+  if scen_g_dirset; then ok "G23: the dir set (glimmer_int4) — field 1 carries paths (the INT4 dir), the serve line /models/INT4 + /models/assistant with no --mmproj, the pull delivers the nested paths (17 SKIP without the network), check_types green on a full dir set / dies on a hole, an unknown path → die"; else bad "G23 dir set"; fi
   if scen_g_bench_hooks; then ok "G20: the bench hooks (stage 7) — engine_bench_model the name from load_completed (including one with spaces), an empty route → die; engine_bench_extras the gen_avg 20.0 (the W3.2 uptime seam, the -t capture in the journal) + tau 12 + the route_spec from the log"; else bad "G20 bench hooks"; fi
 }
