@@ -75,9 +75,9 @@ scen_g0_registry() {
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes qwen4_35b)|$(serve_args qwen4-35b 4 262144 | grep -cE "speculative dflash2|dflash-model")"') || return 1
   [ "$out" = "37382543136|1" ] || return 1
   # glimmer: main + dflash2 draft + mmproj = 21 423 047 072 B (catches a
-  #     pin carry typo); the RAM gate 40, the glimmer set
+  #     pin carry typo); the RAM gate 53, the glimmer set
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(set_total_bytes glimmer)|$(profile_field glimmer 4)|$(engine_model_set glimmer)|$(profile_ladder glimmer)"') || return 1
-  [ "$out" = "21423047072|48|glimmer|262144 196608 163840" ] || return 1
+  [ "$out" = "21423047072|53|glimmer|524288 393216 262144 196608 163840" ] || return 1
   return 0
 }
 
@@ -708,9 +708,9 @@ scen_g_stubs() {
   [ -z "$out" ] || return 1   # qwen4-35b is a real profile — no reason
   out=$(LCTL_TEST_ENGINE=gufo hf 'profile_unsupported_reason inkling2-mini') || return 1
   [ -z "$out" ] || return 1   # inkling2-mini is a real profile now — no reason
-  # glimmer is real on gufo (through its source extension) — no reason, the RAM gate 40
+  # glimmer is real on gufo (through its source extension) — no reason, the RAM gate 53
   out=$(LCTL_TEST_ENGINE=gufo hf 'echo "[$(profile_unsupported_reason glimmer)]|$(profile_field glimmer 4)|$(resolve_profile glimmer)"') || return 1
-  [ "$out" = "[]|48|glimmer" ] || return 1
+  [ "$out" = "[]|53|glimmer" ] || return 1
 }
 
 # G22 the glimmer profile + its source extension: the declaration; the
