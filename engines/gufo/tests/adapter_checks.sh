@@ -823,8 +823,8 @@ scen_g_extensions() {
 scen_g_dirset() {
   new_stack dirset; fresh_log
   local y="$LCTL_TEST_STACK/compose.yml" out rc
-  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(engine_model_set glimmer_int4)|$(profile_field glimmer_int4 1)|$(profile_field glimmer_int4 4)|$(profile_unsupported_reason glimmer_int4)~"') || return 1
-  [ "$out" = "glimmer_int4|INT4|56|~" ] || return 1
+  out=$(LCTL_TEST_ENGINE=gufo hf 'echo "$(resolve_profile glimmer_int4)|$(engine_model_set glimmer_int4)|$(profile_field glimmer_int4 1)|$(profile_field glimmer_int4 4)|$(profile_unsupported_reason glimmer_int4)~"') || return 1
+  [ "$out" = "glimmer_int4|glimmer_int4|INT4|56|~" ] || return 1
   LCTL_TEST_ENGINE=gufo hf 'set_models_dir glimmer_int4; gufo_render_compose glimmer_int4 262144' >/dev/null 2>&1 || return 1
   grep -qF -- '--model /models/INT4 --speculative dflash2 --dflash-model /models/assistant --log-progress --served-model-name muse-glimmer-1.5-30b --sessions 4 --context 262144' "$y" || return 1
   ! grep -q -- '--mmproj' "$y" || return 1

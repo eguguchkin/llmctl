@@ -73,7 +73,7 @@ profile_extension() {
 # @returns integer          # 0 — the canon printed; 1 — an unknown value
 resolve_profile() {
   case "$1" in
-    flash|qwen3.8-27b|qwen4-35b|inkling2-mini|glimmer) echo "$1" ;;
+    flash|qwen3.8-27b|qwen4-35b|inkling2-mini|glimmer|glimmer_int4) echo "$1" ;;
     *) return 1 ;;
   esac
 }
